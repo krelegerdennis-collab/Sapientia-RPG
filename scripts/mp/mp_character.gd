@@ -26,6 +26,8 @@ var bag: Dictionary = {}
 var gold := 0
 var profile_exp := 0
 var best_floor: Dictionary = {}
+## D16 (fase 6): hoogste ge-ACKte Colosseum-golf per modus. Alleen een host-bundel zet hem.
+var colo_best: Dictionary = {}
 var runs := 0
 var unlocks: Array = []
 var applied_grants: Array = []
@@ -84,6 +86,9 @@ static func from_slot(slot: Dictionary) -> MpCharacter:
 	var bf: Variant = slot.get("best_floor", {})
 	if bf is Dictionary:
 		c.best_floor = (bf as Dictionary).duplicate()
+	var cb: Variant = slot.get("colo_best", {})
+	if cb is Dictionary:
+		c.colo_best = (cb as Dictionary).duplicate()
 	for key in ["unlocks", "applied_grants"]:
 		var arr: Variant = slot.get(key, [])
 		if arr is Array:
@@ -141,7 +146,11 @@ func stat_key() -> Dictionary:
 		var id := str(equip.get(s, ""))
 		if id != "":
 			eq.append(id)
-	return {"lv": level, "eq": eq}
+	var key := {"lv": level, "eq": eq}
+	# Fase 6 (D16): colo_best gaat mee in de sleutel; de host leest het uit de roster. Leeg = weggelaten.
+	if not colo_best.is_empty():
+		key["cb"] = colo_best.duplicate()
+	return key
 
 
 func to_dict() -> Dictionary:

@@ -43,7 +43,29 @@ static func sanitize(class_id: String, raw: Variant) -> Dictionary:
 		if not allowed:
 			return fallback()
 		eq.append(g)
-	return {"lv": lv, "eq": eq}
+	var out := {"lv": lv, "eq": eq}
+	# Fase 6 (D16): optioneel colo_best per modus, geklemd 0..10; onbekende modi vallen weg.
+	var cb := _colo_best(d.get("cb", null))
+	if not cb.is_empty():
+		out["cb"] = cb
+	return out
+
+
+static func _colo_best(raw: Variant) -> Dictionary:
+	var out := {}
+	if not (raw is Dictionary):
+		return out
+	for m in ["easy", "normal", "hard"]:
+		var v: Variant = (raw as Dictionary).get(m, 0)
+		var n := 0
+		if v is int:
+			n = v
+		elif v is float and is_finite(v) and float(int(v)) == v:
+			n = int(v)
+		n = clampi(n, 0, 10)
+		if n > 0:
+			out[m] = n
+	return out
 
 
 static func _id_ok(id: String) -> bool:

@@ -13,6 +13,9 @@ const EmoteGateScript := preload("res://scripts/net/emote_gate.gd")
 const RewardAckScript := preload("res://scripts/net/reward_ack.gd")
 const OnlineRewardScript := preload("res://scripts/net/online_reward.gd")
 const OnlineProfileScript := preload("res://scripts/online/online_profile.gd")
+const MpRewardRulesC := preload("res://scripts/mp/mp_reward_rules.gd")
+const MpProgressC := preload("res://scripts/mp/mp_progress.gd")
+const MpLevelC := preload("res://scripts/mp/mp_level.gd")
 
 signal assigned(slot: int, character_id: String)
 signal refused(reason: int)
@@ -739,6 +742,47 @@ func send_reward(peer_id: int, bundle: Dictionary) -> String:
 	return str(offered.get("grant_key", ""))
 
 
+## MP-split fase 6 (D9): MP-bundel voor één gast (vloer-clear of run-einde). mp = MpRunLedger.take_mp(...).
+## Zelfde REWARD_BUNDLE + REWARD_ACK als send_reward; het optionele "mp"-veld rijdt mee (geen versie-bump).
+## De pending-kopie draagt het veld ook, zodat een resend na rejoin dezelfde bundel is.
+func send_mp_reward(peer_id: int, session_id: int, host_tick: int, mp: Dictionary) -> String:
+	if protocol_version != Protocol.VERSION_ONLINE or not is_host or _rewards == null:
+		return ""
+	if not bool(MpRewardRulesC.read_mp(mp).get("ok", false)):
+		return ""
+	var uid := _uid_of_peer(peer_id)
+	if uid == "":
+		return ""
+	var offered: Dictionary = _rewards.offer(uid, {"session_id": maxi(0, session_id), "host_tick": maxi(0, host_tick),
+			"profile_exp": 0, "unlocks": []})
+	if not bool(offered.get("ok", false)):
+		return ""
+	var body: Dictionary = offered.get("body", {})
+	body["mp"] = mp.duplicate(true)
+	_send_to(peer_id, Protocol.Kind.REWARD_BUNDLE, body, Protocol.VERSION_ONLINE)
+	return str(offered.get("grant_key", ""))
+
+
+## Gast (fase 6): MP-bundel toepassen op de eigen MP-voortgang, opslaan, dan ACK. Ongeldig of niet
+## opgeslagen: geen ACK (de host houdt hem pending). duplicate: niets schrijven, wel ACK.
+func _on_mp_reward(raw: Variant, uid: String, wire_key: String) -> void:
+	var mp := MpRewardRulesC.read_mp(raw)
+	if not bool(mp.get("ok", false)):
+		reward_handled.emit(OnlineRewardScript.STATUS_REJECTED, wire_key)
+		return
+	var res := MpProgressC.apply(uid, mp, wire_key)
+	var status := str(res.get("status", MpProgressC.STATUS_REJECTED))
+	if status != MpProgressC.STATUS_APPLIED and status != MpProgressC.STATUS_DUPLICATE:
+		reward_handled.emit(status, wire_key)
+		return
+	if GameState.in_mp() and GameState.mp != null and GameState.mp.seats.has(local_slot):
+		MpLevelC.set_level(GameState.mp.seat_hero(local_slot), int(mp["level"]))
+	_send_to(Protocol.HOST_PEER_ID, Protocol.Kind.REWARD_ACK, {
+		"grant_key": wire_key,
+	}, Protocol.VERSION_ONLINE)
+	reward_handled.emit(status, wire_key)
+
+
 func _resend_unacked(peer_id: int, uid: String) -> void:
 	if _rewards == null:
 		return
@@ -776,6 +820,10 @@ func _on_reward_bundle(body: Dictionary) -> void:
 	# Alleen de eigen stoel. Het profielbestand kan ook andere lokale slots hebben.
 	if own_uid == "" or uid != own_uid:
 		reward_handled.emit(OnlineRewardScript.STATUS_REJECTED, wire_key)
+		return
+	# MP-split fase 6: MP-bundel (optioneel "mp"-veld) → MpProgress (user://mp/), daarna pas ACK.
+	if body.has("mp"):
+		_on_mp_reward(body.get("mp"), uid, wire_key)
 		return
 	var store := profile_store
 	if store == null:
