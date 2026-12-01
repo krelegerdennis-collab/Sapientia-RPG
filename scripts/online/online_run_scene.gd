@@ -259,7 +259,11 @@ func _on_link_lost() -> void:
 
 
 ## Host: iedereen terug (SESSION_END), dan zelf terug. Zachte reden = zelfde kamer, anders hard.
+## Alleen de run-scène van de host interpreteert de SESSION_END van een gast (terug-naar-lobby-verzoek).
 func _end_run(reason: String, message: String) -> void:
+	# Tegen een dubbele zachte SESSION_END: de run is al aan het eindigen.
+	if leaving:
+		return
 	if lobby != null and lobby.is_host and lobby.phase == LanLobby.Phase.IN:
 		lobby.broadcast_session_end(reason)
 	if Protocol.session_end_is_soft(reason):
