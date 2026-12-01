@@ -17,6 +17,7 @@ const Icons := preload("res://scripts/coop/online_icon_paths.gd")
 const AiSeats := preload("res://scripts/coop/online_ai_seats.gd")
 const SeatController := preload("res://scripts/coop/seat_controller.gd")
 const LobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
+const MpSession := preload("res://scripts/mp/mp_session.gd")
 const ReleaseFlags := preload("res://scripts/data/release_flags.gd")
 const UiMenu := preload("res://scripts/ui/ui_menu.gd")
 const MenuColors := preload("res://scripts/ui/menu_colors.gd")
@@ -80,6 +81,8 @@ var _balloon_left: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if not GameState.in_mp():
+		GameState.enter_mp(MpSession.new())
 	if not entry_profile.is_empty():
 		profile = entry_profile.duplicate()
 		entry_profile = {}
@@ -568,6 +571,7 @@ func _detach() -> void:
 
 
 func _exit_to_title() -> void:
+	GameState.exit_mp()
 	if is_inside_tree():
 		get_tree().change_scene_to_file(GameState.TITLE_SCENE)
 
