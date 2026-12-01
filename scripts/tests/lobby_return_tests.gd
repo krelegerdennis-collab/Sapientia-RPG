@@ -134,7 +134,7 @@ func _rounds() -> void:
 	if hal == null:
 		return
 	check("ronde 4: zelfde kamercode, host alleen in de kamer", hal.lobby.room_code == _code and hal.lobby.player_count() == 1 and hal.lobby.phase == LanLobby.Phase.IN)
-	check("ronde 4: melding 'De andere speler is weggegaan.'", hal.last_notice == "De andere speler is weggegaan.")
+	check("ronde 4: melding 'The other player has left.'", hal.last_notice == "The other player has left.")
 	var notice := hal.find_child("HallNotice", true, false) as Label
 	check("ronde 4: melding staat in beeld", notice != null and notice.visible and notice.text == hal.last_notice)
 	check("ronde 4: geen run meer actief", not OnlineDlsRun.active and GameState.coop_role == "")

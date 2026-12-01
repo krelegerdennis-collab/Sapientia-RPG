@@ -658,7 +658,7 @@ func _resume_lobby(lob: LanLobby) -> void:
 		show_notice(msg)
 
 
-## Korte melding bovenin de hal (bv. "De andere speler is weggegaan.").
+## Korte melding bovenin de hal (bv. "The other player has left.").
 func show_notice(text: String) -> void:
 	last_notice = text
 	if _notice_label == null:

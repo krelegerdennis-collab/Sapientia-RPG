@@ -25,7 +25,7 @@ const MSG_LINK_LOST := "Connection to the host lost."
 const MSG_RUN_DONE := "Run finished. Back in the lobby."
 const MSG_NO_LOBBY := "No connection to the room."
 ## Host alleen over in de run (de laatste gast is weg): terug naar de kamer met deze melding.
-const MSG_PARTNER_LEFT := "De andere speler is weggegaan."
+const MSG_PARTNER_LEFT := "The other player has left."
 ## Gast: zo lang wachten op het "terug naar lobby" van de host; daarna toch zelf (hard) weg.
 const RETURN_WAIT_SEC := 5.0
 const LEAVE_W := 92.0
