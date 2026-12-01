@@ -43,12 +43,19 @@ func _check_export_filter(t: Node) -> void:
 	t.check("Web include_filter aanwezig", not filt.is_empty())
 	for rel in _rel_paths():
 		t.check("Web-filter dekt %s" % rel, _filter_covers(filt, rel))
+	for naam in ["Android", "Android arm64", "Android AAB"]:
+		var other := _preset_include_filter(txt, naam)
+		t.check("%s include_filter zonder huis_interieur" % naam, other != "" and "huis_interieur" not in other)
 
 
 func _web_include_filter(txt: String) -> String:
+	return _preset_include_filter(txt, "Web")
+
+
+func _preset_include_filter(txt: String, naam: String) -> String:
 	var parts := txt.split("[preset.")
 	for p in parts:
-		if not p.contains("name=\"Web\""):
+		if not p.contains("name=\"%s\"" % naam):
 			continue
 		for line in p.split("\n"):
 			var s := line.strip_edges()

@@ -54,15 +54,16 @@ func bind(arena: Node) -> void:
 func _refresh(_phase: String) -> void:
 	if not is_inside_tree() or box == null or run == null:
 		return
-	# Niet de boom uit tijdens pressed (golfwissel): anders is_inside_tree-waarschuwing.
-	# queue_free alleen is te laat voor de layout; reparent houdt is_inside_tree waar.
+	# Tijdens pressed (golfwissel): eerst verbergen/uitschakelen, dan uit de box,
+	# queue_free pas in de volgende idle zodat de knop niet midden in het signaal wordt vrijgegeven.
 	for c in box.get_children():
-		box.remove_child(c)
-		add_child(c)
 		c.visible = false
+		if c is BaseButton:
+			(c as BaseButton).disabled = true
 		if c is Control:
 			(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-		c.queue_free()
+		box.remove_child(c)
+		c.queue_free.call_deferred()
 	var phase := str(run.phase)
 	panel.visible = phase == RunScript.PHASE_CHOICE or phase == RunScript.PHASE_RESULTS
 	banner.visible = false
