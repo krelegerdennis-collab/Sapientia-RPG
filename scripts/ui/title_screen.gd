@@ -692,7 +692,7 @@ func _on_mp_play(index: int) -> void:
 		return
 	OnlineHalScript.entry_profile = CoopLobbyScreen.online_packet(row)
 	OnlineHalScript.entry_slot_index = index
-	if not GameState.enter_mp(MpSession.new()):
+	if not GameState.enter_mp(MpSession.new(), true):
 		return
 	set_process(false)
 	get_tree().change_scene_to_file(ONLINE_HALL_SCENE)

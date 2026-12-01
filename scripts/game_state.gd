@@ -80,15 +80,27 @@ func in_mp() -> bool:
 	return mp != null
 
 
-## Alleen op titel of online hal (R1); geen andere scène mag de switch doen.
-func _mp_switch_scene_ok() -> bool:
+## Alleen op online hal; titel alleen met expliciet allow_title (vóór scene_load).
+func _mp_switch_scene_ok(allow_title := false) -> bool:
 	if not is_inside_tree():
 		return false
 	var sc: Node = get_tree().current_scene
 	if sc == null:
 		return false
 	var path := String(sc.scene_file_path)
-	return path == TITLE_SCENE or path == ONLINE_HALL_SCENE
+	if path == ONLINE_HALL_SCENE:
+		return true
+	if allow_title and path == TITLE_SCENE:
+		return true
+	return false
+
+
+func _facade_player() -> PlayerState:
+	return active if active != null else solo_player
+
+
+func _facade_world() -> WorldState:
+	return world if world != null else solo_world
 
 
 func _mp_story_world_write_trap(field: String) -> void:
@@ -96,12 +108,12 @@ func _mp_story_world_write_trap(field: String) -> void:
 		push_warning("MP-split R11: WorldState write '%s' tijdens MP" % field)
 
 
-func enter_mp(session: MpSession) -> bool:
+func enter_mp(session: MpSession, allow_title := false) -> bool:
 	if session == null:
 		push_error("enter_mp: null session")
 		return false
-	if not _mp_switch_scene_ok():
-		push_error("enter_mp: alleen op titel of MP-hub (R1)")
+	if not _mp_switch_scene_ok(allow_title):
+		push_error("enter_mp: alleen op titel (expliciet) of MP-hub (R1)")
 		return false
 	if mp != null:
 		push_warning("enter_mp: sessie was al actief")
@@ -397,57 +409,56 @@ var pending_tutorial := {}
 
 ## MP-split fase 3: actieve player/world (solo of MP); de facade hieronder delegeert hiernaartoe.
 var solo_player: PlayerState = PlayerStateC.new()
-var active: PlayerState
+var solo_world: WorldState = WorldStateC.new()
+var active: PlayerState = solo_player
+var world: WorldState = solo_world
 ## MP-split fase 3: null = solo.
 var mp: MpSession = null
 
 var leader_id: String:
 	get:
-		return active.leader_id
+		return _facade_player().leader_id
 	set(v):
-		active.leader_id = v
+		_facade_player().leader_id = v
 
 var player_name: String:
 	get:
-		return active.player_name
+		return _facade_player().player_name
 	set(v):
-		active.player_name = v
+		_facade_player().player_name = v
 
 var party: Array:
 	get:
-		return active.party
+		return _facade_player().party
 	set(v):
-		active.party = v
+		_facade_player().party = v
 
 ## Rustkamer: helden die niet meevechten. Gaat mee in de save als "party_bank".
 var party_bench: Array:
 	get:
-		return active.party_bench
+		return _facade_player().party_bench
 	set(v):
-		active.party_bench = v
+		_facade_player().party_bench = v
 
 var inventory: Dictionary:
 	get:
-		return active.inventory
+		return _facade_player().inventory
 	set(v):
-		active.inventory = v
+		_facade_player().inventory = v
 
 var gold: int:
 	get:
-		return active.gold
+		return _facade_player().gold
 	set(v):
-		active.gold = v
+		_facade_player().gold = v
 
 ## Colosseum-munt. Oude saves zonder sleutel laden als 0. Alleen verdiend als de arena aan staat.
 var arena_tokens: int:
 	get:
-		return active.arena_tokens
+		return _facade_player().arena_tokens
 	set(v):
-		active.arena_tokens = v
+		_facade_player().arena_tokens = v
 
-## MP-split fase 2: solo-wereld; verhaal/kaart/Codex/D100/koopman via facade hieronder.
-var solo_world: WorldState = WorldStateC.new()
-var world: WorldState
 const _MP_STORY_WORLD_TRAP := {
 	"story_step": true, "story_flags": true, "quest_progress": true, "scenes_seen": true,
 	"unique_done": true, "puzzle_latched": true, "kernfragmenten": true, "pending_kern_absorb": true,
@@ -458,233 +469,233 @@ const _MP_STORY_WORLD_TRAP := {
 
 var bestiary: Dictionary:
 	get:
-		return world.bestiary
+		return _facade_world().bestiary
 	set(v):
-		world.bestiary = v
+		_facade_world().bestiary = v
 
 var puzzle_latched: Dictionary:
 	get:
-		return world.puzzle_latched
+		return _facade_world().puzzle_latched
 	set(v):
 		_mp_story_world_write_trap("puzzle_latched")
-		world.puzzle_latched = v
+		_facade_world().puzzle_latched = v
 
 var kernfragmenten: Dictionary:
 	get:
-		return world.kernfragmenten
+		return _facade_world().kernfragmenten
 	set(v):
 		_mp_story_world_write_trap("kernfragmenten")
-		world.kernfragmenten = v
+		_facade_world().kernfragmenten = v
 
 var pending_kern_absorb: String:
 	get:
-		return world.pending_kern_absorb
+		return _facade_world().pending_kern_absorb
 	set(v):
 		_mp_story_world_write_trap("pending_kern_absorb")
-		world.pending_kern_absorb = v
+		_facade_world().pending_kern_absorb = v
 
 var archief2: Dictionary:
 	get:
-		return world.archief2
+		return _facade_world().archief2
 	set(v):
 		_mp_story_world_write_trap("archief2")
-		world.archief2 = v
+		_facade_world().archief2 = v
 
 var archief2_temp_ally: Dictionary:
 	get:
-		return world.archief2_temp_ally
+		return _facade_world().archief2_temp_ally
 	set(v):
 		_mp_story_world_write_trap("archief2_temp_ally")
-		world.archief2_temp_ally = v
+		_facade_world().archief2_temp_ally = v
 
 var archief2_party_filter: String:
 	get:
-		return world.archief2_party_filter
+		return _facade_world().archief2_party_filter
 	set(v):
 		_mp_story_world_write_trap("archief2_party_filter")
-		world.archief2_party_filter = v
+		_facade_world().archief2_party_filter = v
 
 var pending_story_loss: bool:
 	get:
-		return world.pending_story_loss
+		return _facade_world().pending_story_loss
 	set(v):
 		_mp_story_world_write_trap("pending_story_loss")
-		world.pending_story_loss = v
+		_facade_world().pending_story_loss = v
 
 var archief2_lotte_join: bool:
 	get:
-		return world.archief2_lotte_join
+		return _facade_world().archief2_lotte_join
 	set(v):
 		_mp_story_world_write_trap("archief2_lotte_join")
-		world.archief2_lotte_join = v
+		_facade_world().archief2_lotte_join = v
 
 var archief2_last_open: Dictionary:
 	get:
-		return world.archief2_last_open
+		return _facade_world().archief2_last_open
 	set(v):
 		_mp_story_world_write_trap("archief2_last_open")
-		world.archief2_last_open = v
+		_facade_world().archief2_last_open = v
 
 var archief2_last_leech: Dictionary:
 	get:
-		return world.archief2_last_leech
+		return _facade_world().archief2_last_leech
 	set(v):
 		_mp_story_world_write_trap("archief2_last_leech")
-		world.archief2_last_leech = v
+		_facade_world().archief2_last_leech = v
 
 var codex_pages: Array:
 	get:
-		return world.codex_pages
+		return _facade_world().codex_pages
 	set(v):
 		_mp_story_world_write_trap("codex_pages")
-		world.codex_pages = v
+		_facade_world().codex_pages = v
 
 var codex_active: String:
 	get:
-		return world.codex_active
+		return _facade_world().codex_active
 	set(v):
 		_mp_story_world_write_trap("codex_active")
-		world.codex_active = v
+		_facade_world().codex_active = v
 
 var codex_next_id: int:
 	get:
-		return world.codex_next_id
+		return _facade_world().codex_next_id
 	set(v):
 		_mp_story_world_write_trap("codex_next_id")
-		world.codex_next_id = v
+		_facade_world().codex_next_id = v
 
 var unique_done: Dictionary:
 	get:
-		return world.unique_done
+		return _facade_world().unique_done
 	set(v):
 		_mp_story_world_write_trap("unique_done")
-		world.unique_done = v
+		_facade_world().unique_done = v
 
 var dungeon100_floor: int:
 	get:
-		return world.dungeon100_floor
+		return _facade_world().dungeon100_floor
 	set(v):
-		world.dungeon100_floor = v
+		_facade_world().dungeon100_floor = v
 
 var dungeon100_seed: int:
 	get:
-		return world.dungeon100_seed
+		return _facade_world().dungeon100_seed
 	set(v):
-		world.dungeon100_seed = v
+		_facade_world().dungeon100_seed = v
 
 var dungeon100_checkpoint: int:
 	get:
-		return world.dungeon100_checkpoint
+		return _facade_world().dungeon100_checkpoint
 	set(v):
-		world.dungeon100_checkpoint = v
+		_facade_world().dungeon100_checkpoint = v
 
 var dungeon100_best: int:
 	get:
-		return world.dungeon100_best
+		return _facade_world().dungeon100_best
 	set(v):
-		world.dungeon100_best = v
+		_facade_world().dungeon100_best = v
 
 var dungeon100_warpers: Array[int]:
 	get:
-		return world.dungeon100_warpers
+		return _facade_world().dungeon100_warpers
 	set(v):
-		world.dungeon100_warpers = v
+		_facade_world().dungeon100_warpers = v
 
 var dungeon100_permanent: Dictionary:
 	get:
-		return world.dungeon100_permanent
+		return _facade_world().dungeon100_permanent
 	set(v):
-		world.dungeon100_permanent = v
+		_facade_world().dungeon100_permanent = v
 
 var dungeon100_delivered: Dictionary:
 	get:
-		return world.dungeon100_delivered
+		return _facade_world().dungeon100_delivered
 	set(v):
-		world.dungeon100_delivered = v
+		_facade_world().dungeon100_delivered = v
 
 var dungeon100_snapshot: Dictionary:
 	get:
-		return world.dungeon100_snapshot
+		return _facade_world().dungeon100_snapshot
 	set(v):
-		world.dungeon100_snapshot = v
+		_facade_world().dungeon100_snapshot = v
 
 var koopman_bezoeken: int:
 	get:
-		return world.koopman_bezoeken
+		return _facade_world().koopman_bezoeken
 	set(v):
-		world.koopman_bezoeken = v
+		_facade_world().koopman_bezoeken = v
 
 var koopman_laatste: String:
 	get:
-		return world.koopman_laatste
+		return _facade_world().koopman_laatste
 	set(v):
-		world.koopman_laatste = v
+		_facade_world().koopman_laatste = v
 
 var koopman_token: bool:
 	get:
-		return world.koopman_token
+		return _facade_world().koopman_token
 	set(v):
-		world.koopman_token = v
+		_facade_world().koopman_token = v
 
 var koopman_gekocht: Array:
 	get:
-		return world.koopman_gekocht
+		return _facade_world().koopman_gekocht
 	set(v):
-		world.koopman_gekocht = v
+		_facade_world().koopman_gekocht = v
 
 var story_step: int:
 	get:
-		return world.story_step
+		return _facade_world().story_step
 	set(v):
 		_mp_story_world_write_trap("story_step")
-		world.story_step = v
+		_facade_world().story_step = v
 
 var story_flags: Dictionary:
 	get:
-		return world.story_flags
+		return _facade_world().story_flags
 	set(v):
 		_mp_story_world_write_trap("story_flags")
-		world.story_flags = v
+		_facade_world().story_flags = v
 
 var time_of_day: String:
 	get:
-		return world.time_of_day
+		return _facade_world().time_of_day
 	set(v):
-		world.time_of_day = v
+		_facade_world().time_of_day = v
 
 var scenes_seen: Array:
 	get:
-		return world.scenes_seen
+		return _facade_world().scenes_seen
 	set(v):
 		_mp_story_world_write_trap("scenes_seen")
-		world.scenes_seen = v
+		_facade_world().scenes_seen = v
 
 var heard_music: Array:
 	get:
-		return world.heard_music
+		return _facade_world().heard_music
 	set(v):
-		world.heard_music = v
+		_facade_world().heard_music = v
 
 var quest_progress: Dictionary:
 	get:
-		return world.quest_progress
+		return _facade_world().quest_progress
 	set(v):
 		_mp_story_world_write_trap("quest_progress")
-		world.quest_progress = v
+		_facade_world().quest_progress = v
 
 ## Paden van kaarten waar de speler geweest is (warp-filter). "bezocht" in de save.
 var bezochte_kaarten: Array[String]:
 	get:
-		return world.bezochte_kaarten
+		return _facade_world().bezochte_kaarten
 	set(v):
-		world.bezochte_kaarten = v
+		_facade_world().bezochte_kaarten = v
 
 ## Voltooide Diepe-Grot-runs (ECHO's kisten lichten één voor één op).
 var echo_grot_voltooid: int:
 	get:
-		return world.echo_grot_voltooid
+		return _facade_world().echo_grot_voltooid
 	set(v):
-		world.echo_grot_voltooid = v
+		_facade_world().echo_grot_voltooid = v
 ## SoM-proef (scripts/data/som_data.gd): realtime gevecht in de SoM-kamers. Alleen aan via de knop
 ## "SoM" op het titelscherm; niet in de save, uit bij elk nieuw/geladen spel.
 var som_mode := false
@@ -697,9 +708,9 @@ var steps_until_encounter_possible: int = GameData.SAFE_STEPS
 ## Huidige map (pad naar de .tscn) en het spawnpunt voor de volgende map.
 var current_map: String:
 	get:
-		return world.current_map
+		return _facade_world().current_map
 	set(v):
-		world.current_map = v
+		_facade_world().current_map = v
 ## Post-RC sfx: laatst gehoorde opdrachtenstand (zie _quest_klank).
 var _quest_klank_stand := {}
 var pending_spawn := ""
@@ -719,34 +730,34 @@ var test_modus := false
 ## (intro, nieuw spel, wilgendal.tscn, oude save zonder sleutel) -> uitgang zoals vroeger.
 var huis_herkomst: String:
 	get:
-		return world.huis_herkomst
+		return _facade_world().huis_herkomst
 	set(v):
-		world.huis_herkomst = v
+		_facade_world().huis_herkomst = v
 
 ## Positie op de map waar het gevecht begon (om daarna terug te keren).
 var has_return_point: bool:
 	get:
-		return world.has_return_point
+		return _facade_world().has_return_point
 	set(v):
-		world.has_return_point = v
+		_facade_world().has_return_point = v
 
 var return_map: String:
 	get:
-		return world.return_map
+		return _facade_world().return_map
 	set(v):
-		world.return_map = v
+		_facade_world().return_map = v
 
 var return_tile: Vector2i:
 	get:
-		return world.return_tile
+		return _facade_world().return_tile
 	set(v):
-		world.return_tile = v
+		_facade_world().return_tile = v
 
 var return_facing: Vector2i:
 	get:
-		return world.return_facing
+		return _facade_world().return_facing
 	set(v):
-		world.return_facing = v
+		_facade_world().return_facing = v
 ## Gevechtsachtergrond voor het volgende gevecht (pad naar een plaatje).
 var pending_backdrop := ""
 ## v0.10: id van die achtergrond ("grass", "sand", "boss", "library") en of het een baas is.
@@ -793,9 +804,9 @@ var defeated_map_monsters := {}
 ## {} = nog geen (dan de oude regel: Wilgendal, helft van het goud kwijt).
 var checkpoint: Dictionary:
 	get:
-		return world.checkpoint
+		return _facade_world().checkpoint
 	set(v):
-		world.checkpoint = v
+		_facade_world().checkpoint = v
 ## Hoe de volgende map binnenkomt: "door" (uitgang/mapwissel), "battle" (terug na winst/vlucht),
 ## "respawn" (na game over), "load" (save geladen) of "" (onbekend, bv. direct een scène geladen).
 ## map.gd leest en wist dit in _ready.
@@ -3177,9 +3188,9 @@ func _mark_opening_drift_done() -> void:
 
 ## Terug naar het titelscherm (bv. vanuit het veldmenu, en in de autotest).
 func go_to_title(force := false) -> void:
-	exit_mp()
 	if not force and scene_busy():
 		return
+	exit_mp()
 	if force:
 		in_battle = false
 		changing_map = false

@@ -81,7 +81,8 @@ var _balloon_left: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if not GameState.in_mp():
+	# Alleen als de hal de hoofdscène is (niet ingebed in onlinelobbytest e.d.).
+	if not GameState.in_mp() and get_tree().current_scene == self:
 		GameState.enter_mp(MpSession.new())
 	if not entry_profile.is_empty():
 		profile = entry_profile.duplicate()

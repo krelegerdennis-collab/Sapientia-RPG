@@ -64,16 +64,16 @@ func _solo_rich_story() -> Dictionary:
 
 
 func _boundary_r1() -> void:
-	check("titel-scène ok voor enter_mp", GameState._mp_switch_scene_ok())
+	check("titel-scène ok voor enter_mp", GameState._mp_switch_scene_ok(true))
 	var sess := MpSession.new()
-	check("enter_mp op titel", GameState.enter_mp(sess))
+	check("enter_mp op titel", GameState.enter_mp(sess, true))
 	GameState.exit_mp()
 	check("niet in_mp na exit", not GameState.in_mp())
 
 
 func _switch_fresh_mp(snap: Dictionary) -> void:
 	var sess := MpSession.new()
-	check("enter_mp", GameState.enter_mp(sess))
+	check("enter_mp", GameState.enter_mp(sess, true))
 	check("in_mp", GameState.in_mp())
 	check("active is mp.player", GameState.active == sess.player)
 	check("world is mp.world", GameState.world == sess.world)
