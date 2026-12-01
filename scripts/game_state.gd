@@ -38,6 +38,7 @@ const Dungeon100Reward := preload("res://scripts/data/dungeon100_reward.gd")
 const PartyBenchLib := preload("res://scripts/party_bench.gd")
 const PartyActions := preload("res://scripts/party_actions.gd")
 const PartyLimiet := preload("res://scripts/party_limiet.gd")   # v0.22 max 4 helden + 1 monster
+const PlayerStateC := preload("res://scripts/mp/player_state.gd")   # MP-split fase 1: solo-voortgang
 const ScenesData := preload("res://scripts/data/scenes_data.gd")   # v0.22 veldmenu > Scenes
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
@@ -50,7 +51,6 @@ const NAME_MAX := 10
 const MAIN_HERO := "dennis"
 ## Action-modus: wie je bestuurt (SWAP in som_arena.gd). Blijft over warps/kamers, opslaan/laden en
 ## Classic<->Action. Opgeslagen als "leader"; oude saves zonder veld = MAIN_HERO (Dax).
-var leader_id := MAIN_HERO
 ## Fase B co-op: "host", "guest", of leeg (solo). Gasten schrijven nooit som_save_1.json.
 var coop_role := ""
 const COOP_SANDBOX_SCENE := "res://scenes/coop/action_sandbox.tscn"
@@ -301,7 +301,6 @@ var _autosave_request := ""
 var last_autosave_reason := ""
 var autosave_count := 0
 
-var player_name := DEFAULT_NAME
 ## Speeltijd in seconden: opgeteld bij laden + tijd sinds _clock_start.
 var _play_time_base := 0.0
 var _clock_start_ms := 0
@@ -401,17 +400,57 @@ const WorldSfx := preload("res://scripts/audio/world_sfx.gd")
 ## v0.11: opties voor het volgende gevecht als het een oefengevecht is ({} = gewoon)
 var pending_tutorial := {}
 
-var party: Array = []          # Array van Dictionaries (kopie van GameData.HEROES)
+## MP-split fase 1: solo-voortgang; party/tas/goud/naam/leider via facade hieronder.
+var solo_player: PlayerState = PlayerStateC.new()
+
+var leader_id: String:
+	get:
+		return solo_player.leader_id
+	set(v):
+		solo_player.leader_id = v
+
+var player_name: String:
+	get:
+		return solo_player.player_name
+	set(v):
+		solo_player.player_name = v
+
+var party: Array:
+	get:
+		return solo_player.party
+	set(v):
+		solo_player.party = v
+
 ## Rustkamer: helden die niet meevechten. Gaat mee in de save als "party_bank".
-var party_bench: Array = []
+var party_bench: Array:
+	get:
+		return solo_player.party_bench
+	set(v):
+		solo_player.party_bench = v
+
+var inventory: Dictionary:
+	get:
+		return solo_player.inventory
+	set(v):
+		solo_player.inventory = v
+
+var gold: int:
+	get:
+		return solo_player.gold
+	set(v):
+		solo_player.gold = v
+
+## Colosseum-munt. Oude saves zonder sleutel laden als 0. Alleen verdiend als de arena aan staat.
+var arena_tokens: int:
+	get:
+		return solo_player.arena_tokens
+	set(v):
+		solo_player.arena_tokens = v
+
 ## Paden van kaarten waar de speler geweest is (warp-filter). "bezocht" in de save.
 var bezochte_kaarten: Array[String] = []
 ## Voltooide Diepe-Grot-runs (ECHO's kisten lichten één voor één op).
 var echo_grot_voltooid := 0
-var inventory := {}            # item-id -> aantal
-var gold := 0
-## Colosseum-munt. Oude saves zonder sleutel laden als 0. Alleen verdiend als de arena aan staat.
-var arena_tokens := 0
 ## SoM-proef (scripts/data/som_data.gd): realtime gevecht in de SoM-kamers. Alleen aan via de knop
 ## "SoM" op het titelscherm; niet in de save, uit bij elk nieuw/geladen spel.
 var som_mode := false
@@ -637,6 +676,7 @@ func _ready() -> void:
 	# Online co-op via de relay (start de Node-relay lokaal, 4 spelers): of  godot -- --relaytest  (scripts/tests/relay_tests.gd).
 	# M8b buit per stoel + run-resultaat + reward-bundle (puur, geen netwerk): of  godot -- --onlinerewardtest  (scripts/tests/online_reward_tests.gd).
 	# MP-split fase 0 solo-baseline (golden save-bytes + state-hash, runner-only): of  godot -- --mpsolobaselinetest  (scripts/tests/mp_solo_baseline_tests.gd).
+	# MP-split fase 1 PlayerState-facade (identiteit + golden bytes, runner-only): of  godot -- --playerstatefacadetest  (scripts/tests/player_state_facade_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -834,7 +874,8 @@ func _ready() -> void:
 			["--coopguesthudsynctest", "res://scripts/tests/coop_guest_hud_sync_tests.gd", "CoopGuestHudSyncTest", "coopguesthudsynctest"],
 			["--coopplaytestgast", "res://scripts/tests/coop_playtest_guest.gd", "CoopPlaytestGast", "coopplaytestgast"],
 			["--liveseatloottest", "res://scripts/tests/live_seat_loot_tests.gd", "LiveSeatLootTest", "liveseatloottest"],
-			["--mpsolobaselinetest", "res://scripts/tests/mp_solo_baseline_tests.gd", "MpSoloBaselineTest", "mpsolobaselinetest"]]:
+			["--mpsolobaselinetest", "res://scripts/tests/mp_solo_baseline_tests.gd", "MpSoloBaselineTest", "mpsolobaselinetest"],
+			["--playerstatefacadetest", "res://scripts/tests/player_state_facade_tests.gd", "PlayerStateFacadeTest", "playerstatefacadetest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
@@ -1124,12 +1165,11 @@ func huis_route(van: String, path: String, spawn_name: String) -> Array:
 ## Nieuw spel (v0.10): de party is alleen de hoofdpersoon (held 'dennis') met
 ## de gekozen naam. Noor en Lotte komen later via add_member("noor") / add_member("lotte").
 func new_game(hero_name := DEFAULT_NAME) -> void:
+	solo_player.reset_for_new_game()
 	huis_herkomst = ""
 	som_mode = false
 	leader_id = MAIN_HERO
 	player_name = clean_name(hero_name)
-	party.clear()
-	party_bench = []
 	bezochte_kaarten = []
 	echo_grot_voltooid = 0
 	add_member(MAIN_HERO)
@@ -1137,7 +1177,6 @@ func new_game(hero_name := DEFAULT_NAME) -> void:
 	map_monster_battle = {}
 	defeated_map_monsters = {}
 	gold = GameData.START_GOLD
-	arena_tokens = 0
 	_drop_arena_run()
 	steps_until_encounter_possible = GameData.SAFE_STEPS
 	bestiary.clear()
