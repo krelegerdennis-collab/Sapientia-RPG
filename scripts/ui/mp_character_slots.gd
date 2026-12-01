@@ -1,6 +1,6 @@
 class_name MpCharacterSlots
 extends PanelContainer
-## Co-op-only titelmenu: drie online-profielslots (OnlineProfile), los van verhaal-saves.
+## Co-op-only titelmenu: drie MP-slots (MpStore), los van verhaal-saves.
 
 signal play_slot(index: int)
 signal create_slot(index: int)
@@ -8,13 +8,13 @@ signal delete_slot(index: int)
 
 const UiMenu := preload("res://scripts/ui/ui_menu.gd")
 const UiStyleC := preload("res://scripts/ui/ui_style.gd")
-const Profile := preload("res://scripts/online/online_profile.gd")
+const MpStore := preload("res://scripts/mp/mp_store.gd")
 const ReleaseFlags := preload("res://scripts/data/release_flags.gd")
 
 const TOUCH_H := 25.0
 const ROW_GAP := 1.0
 
-var _store: OnlineProfile
+var _store: MpStore
 var _rows: VBoxContainer
 var _slot_buttons: Array[Button] = []
 var _delete_buttons: Array[Button] = []
@@ -29,7 +29,7 @@ func _init() -> void:
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", ROW_GAP)
 	col.add_child(_rows)
-	for i in Profile.SLOT_COUNT:
+	for i in MpStore.SLOT_COUNT:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 2)
 		_rows.add_child(row)
@@ -46,21 +46,21 @@ func _init() -> void:
 		_delete_buttons.append(del)
 
 
-func bind_store(store: OnlineProfile) -> void:
+func bind_store(store: MpStore) -> void:
 	_store = store
 
 
 func refresh() -> void:
 	if _store == null:
-		_store = Profile.new()
+		_store = MpStore.new()
 	if not _store.document().has("slots"):
 		_store.load_profile()
-	for i in Profile.SLOT_COUNT:
+	for i in MpStore.SLOT_COUNT:
 		var main := _slot_buttons[i]
 		var del := _delete_buttons[i]
 		if _store.has_slot(i):
 			var row := _store.get_slot(i)
-			var role := Profile.role_for(str(row.get("class", "")))
+			var role := MpStore.role_for(str(row.get("class", "")))
 			main.text = "%s  (%s)" % [str(row.get("name", "?")), role]
 			del.visible = true
 			del.disabled = false
@@ -75,7 +75,7 @@ func refresh() -> void:
 ## Slot/Del-knoppen in een ring (boven/onder wikkelen) voor pad-navigatie.
 func wire_focus_neighbors() -> void:
 	var chain: Array[Button] = []
-	for i in Profile.SLOT_COUNT:
+	for i in MpStore.SLOT_COUNT:
 		chain.append(_slot_buttons[i])
 		var del := _delete_buttons[i]
 		if del.visible and not del.disabled:
@@ -91,7 +91,7 @@ func wire_focus_neighbors() -> void:
 		var next: Button = chain[(j + 1) % chain.size()]
 		b.focus_neighbor_top = prev.get_path()
 		b.focus_neighbor_bottom = next.get_path()
-	for i in Profile.SLOT_COUNT:
+	for i in MpStore.SLOT_COUNT:
 		var main := _slot_buttons[i]
 		var del := _delete_buttons[i]
 		if del.visible and not del.disabled:
