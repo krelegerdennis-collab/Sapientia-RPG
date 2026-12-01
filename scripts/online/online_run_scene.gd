@@ -10,6 +10,7 @@ const Session := preload("res://scripts/net/action_coop_session.gd")
 const Run := preload("res://scripts/online/online_dls_run.gd")
 const Floor := preload("res://scripts/online/online_dls_floor.gd")
 const Protocol := preload("res://scripts/net/net_protocol.gd")
+const MpPartyBuilderC := preload("res://scripts/mp/mp_party_builder.gd")
 const LobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
 const UiMenu := preload("res://scripts/ui/ui_menu.gd")
 const UiStyleC := preload("res://scripts/ui/ui_style.gd")
@@ -146,6 +147,9 @@ func _boot() -> void:
 	lobby.member_left.connect(_on_member_left)
 	lobby.start_game_received.connect(_on_start_game)
 	lobby.return_requested.connect(_on_return_requested)
+	# MP-split fase 5: elke peer bouwt dezelfde stoel-helden uit de roster (stat-sleutel, PLAN §4).
+	if GameState.in_mp():
+		MpPartyBuilderC.fill_session(GameState.mp, lobby.slots, lobby.local_slot)
 	session = Session.start_session(get_tree(), lobby.enet_peer(), _roster(), lobby.local_slot, false, lobby)
 	session.arena_drive = true
 	session.own_peer = false
@@ -255,7 +259,11 @@ func _on_link_lost() -> void:
 
 
 ## Host: iedereen terug (SESSION_END), dan zelf terug. Zachte reden = zelfde kamer, anders hard.
+## Alleen de run-scène van de host interpreteert de SESSION_END van een gast (terug-naar-lobby-verzoek).
 func _end_run(reason: String, message: String) -> void:
+	# Tegen een dubbele zachte SESSION_END: de run is al aan het eindigen.
+	if leaving:
+		return
 	if lobby != null and lobby.is_host and lobby.phase == LanLobby.Phase.IN:
 		lobby.broadcast_session_end(reason)
 	if Protocol.session_end_is_soft(reason):

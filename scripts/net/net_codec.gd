@@ -6,6 +6,7 @@ extends RefCounted
 const Protocol := preload("res://scripts/net/net_protocol.gd")
 const AvatarBlob := preload("res://scripts/net/avatar_blob.gd")
 const EmoteTable := preload("res://scripts/net/emote_table.gd")
+const MpStatKeyC := preload("res://scripts/mp/mp_stat_key.gd")
 
 ## Zelfde nummers als NetProtocol.Kind. Hier zodat encode/decode van v2 op één plek staat.
 const KIND_READY := 9
@@ -415,23 +416,30 @@ static func normalize_profile(profile: Dictionary) -> Dictionary:
 		return {"ok": false}
 	if not bool(decoded.get("ok", false)) or str(decoded.get("class_id", "")) != class_id:
 		return {"ok": false}
-	return {
+	var out := {
 		"ok": true,
 		"uid": uid,
 		"name": name,
 		"class_id": class_id,
 		"look": look,
 	}
+	# MP-split fase 5: stat-sleutel alleen als de afzender hem stuurt (additief in v2; host valideert).
+	if profile.has("stat"):
+		out["stat"] = MpStatKeyC.sanitize(class_id, profile["stat"])
+	return out
 
 
 static func hello_body(norm: Dictionary) -> Dictionary:
 	var look: PackedByteArray = norm.get("look", PackedByteArray())
-	return {
+	var body := {
 		"uid": str(norm.get("uid", "")),
 		"name": str(norm.get("name", "")),
 		"class": str(norm.get("class_id", "")),
 		"look": look_to_wire(look),
 	}
+	if norm.has("stat"):
+		body["stat"] = (norm["stat"] as Dictionary).duplicate(true)
+	return body
 
 
 static func read_hello_v2(body: Dictionary) -> Dictionary:
@@ -453,6 +461,8 @@ static func roster_body_from_slots(slots: Array) -> Dictionary:
 			"controller": str(d.get("wire_controller", d.get("controller", ""))),
 			"look": look_to_wire(look),
 		})
+		if d.get("stat", null) is Dictionary:
+			roster[roster.size() - 1]["stat"] = (d["stat"] as Dictionary).duplicate(true)
 	return {"roster": roster}
 
 
@@ -495,6 +505,8 @@ static func read_roster_v2(body: Dictionary) -> Dictionary:
 			"controller": ctrl,
 			"look": norm.get("look", PackedByteArray()),
 		})
+		if norm.has("stat"):
+			seats[seats.size() - 1]["stat"] = norm["stat"]
 	return {"ok": true, "seats": seats}
 
 

@@ -7,6 +7,7 @@ const UiMenu := preload("res://scripts/ui/ui_menu.gd")
 const UiStyleC := preload("res://scripts/ui/ui_style.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Protocol := preload("res://scripts/net/net_protocol.gd")
+const MpCharacterC := preload("res://scripts/mp/mp_character.gd")
 const LobbyScript := preload("res://scripts/net/lan_lobby.gd")
 const DiscoveryScript := preload("res://scripts/net/lan_discovery.gd")
 const UiTouchC := preload("res://scripts/ui/ui_touch.gd")
@@ -340,14 +341,16 @@ static func online_packet(src: Dictionary) -> Dictionary:
 		return {}
 	var class_id := str(row.get("class", ""))
 	var look_v: Variant = row.get("look", {})
+	# MP-split fase 5: stat-sleutel (lv + gear) van het MP-personage; de host valideert.
+	var stat := MpCharacterC.from_slot(row).stat_key()
 	if look_v is PackedByteArray:
-		return {"uid": str(row.get("uid", "")), "name": str(row.get("name", "")), "class": class_id, "look": look_v}
+		return {"uid": str(row.get("uid", "")), "name": str(row.get("name", "")), "class": class_id, "look": look_v, "stat": stat}
 	var look := {}
 	if look_v is Dictionary:
 		look = (look_v as Dictionary).duplicate()
 	if class_id != "":
 		look["class"] = class_id
-	return {"uid": str(row.get("uid", "")), "name": str(row.get("name", "")), "class": class_id, "look": look}
+	return {"uid": str(row.get("uid", "")), "name": str(row.get("name", "")), "class": class_id, "look": look, "stat": stat}
 
 
 static func _default_online_name() -> String:

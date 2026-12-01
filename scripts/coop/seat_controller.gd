@@ -40,6 +40,8 @@ var local_slot := 0
 var tick_i := 0
 var seats: Array = []
 var _claims: Array = []
+## MP-split fase 5: stoel (int) → gebouwde MP-held (GameState.mp.seats). Leeg = gedrag vóór fase 5.
+var mp_heroes: Dictionary = {}
 
 
 func configure(room: String, host: bool, local: int) -> void:
@@ -311,7 +313,7 @@ func hud_rows() -> Array:
 			continue
 		var label := hud_name(i)
 		if label == "":
-			label = _hero_name(hero_of(i))
+			label = _seat_name(i)
 		out.append({
 			"slot": i,
 			"name": label,
@@ -594,7 +596,7 @@ func _uid_seated(uid: String) -> bool:
 
 
 func _write_seat(slot: int, hero: String, ctrl: String, uid: String, row: Dictionary) -> void:
-	var vit := _base_vitals(hero)
+	var vit := _seat_vitals(slot, hero)
 	var hp := int(row.get("hp", -1))
 	var mp := int(row.get("mp", -1))
 	if hp < 0:
@@ -646,6 +648,27 @@ func _blank(slot: int) -> Dictionary:
 		"drop_reason": "",
 		"ai_index": 0,
 	}
+
+
+## MP-split fase 5: in MP de gebouwde held van de stoel (max_hp/max_mp, naam) i.p.v. GameData lv 1.
+func _seat_vitals(slot: int, hero_id: String) -> Vector2i:
+	var h := _mp_hero(slot)
+	if not h.is_empty():
+		return Vector2i(maxi(1, int(h.get("max_hp", 1))), maxi(0, int(h.get("max_mp", 0))))
+	return _base_vitals(hero_id)
+
+
+## Geen story-naam in MP: de naam van het personage (of de AI-naam uit de stoel-held).
+func _seat_name(slot: int) -> String:
+	var h := _mp_hero(slot)
+	if not h.is_empty() and str(h.get("name", "")) != "":
+		return str(h["name"])
+	return _hero_name(hero_of(slot))
+
+
+func _mp_hero(slot: int) -> Dictionary:
+	var h: Variant = mp_heroes.get(slot, null)
+	return h if h is Dictionary else {}
 
 
 static func _base_vitals(hero_id: String) -> Vector2i:

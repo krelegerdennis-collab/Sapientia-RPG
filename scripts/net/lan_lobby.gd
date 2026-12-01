@@ -910,6 +910,8 @@ func _apply_roster_v2(body: Dictionary) -> void:
 			"controller": Codec.view_controller(wire, seat, local_slot),
 			"look": look,
 		})
+		if seat_row.get("stat", null) is Dictionary:
+			next[next.size() - 1]["stat"] = (seat_row["stat"] as Dictionary).duplicate(true)
 	slots = next
 	_prune_ready()
 	roster_changed.emit()
@@ -971,6 +973,9 @@ func _add_online_slot(peer_id: int, seat: int, norm: Dictionary, controller: Str
 		"wire_controller": controller,
 		"look": look,
 	})
+	# MP-split fase 5: door de host gevalideerde stat-sleutel (Codec.normalize_profile).
+	if norm.get("stat", null) is Dictionary:
+		slots[slots.size() - 1]["stat"] = (norm["stat"] as Dictionary).duplicate(true)
 	roster_changed.emit()
 
 
