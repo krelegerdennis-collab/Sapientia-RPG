@@ -145,45 +145,33 @@ func _playtest() -> void:
 	if not await _start_round(hal, "A"):
 		return
 	await _run_input("A")
-	# Gast verlaat de run: hij is terug in de hal, de host speelt door met een stoel minder.
+	# Gast drukt "Terug naar lobby": iedereen terug in DEZELFDE kamer (zachte SESSION_END), geen Host/Join-menu.
 	_cmd("leave")
 	var guest_back := await wait_until(func() -> bool:
 		var g := _guest()
-		return bool(g.get("in_hal", false)) and bool(g.get("menu", false)) and int(g.get("phase", -1)) == LanLobby.Phase.IDLE
+		return bool(g.get("in_hal", false)) and bool(g.get("folded", false)) and not bool(g.get("menu", true)) and int(g.get("phase", -1)) == LanLobby.Phase.IN and int(g.get("slot", -1)) == 1
 	, STEP)
-	check("gast: Terug naar lobby -> online hal, Host/Join-menu, verbinding dicht", guest_back)
-	var run := _run_scene()
-	var host_alive := await wait_until(func() -> bool:
-		return run != null and run.lobby != null and run.lobby.player_count() == 1
-	, STEP)
-	check("host: speelt door na vertrek van de gast (1 speler)", host_alive and run.is_live())
-	# Host verlaat de run via de knop.
-	run.leave_button().pressed.emit()
+	check("gast: Terug naar lobby -> zelfde kamer in de online hal (geen Host/Join-menu)", guest_back)
 	var host_back := await wait_until(func() -> bool:
 		var h := _hal()
-		return h != null and _menu_open(h)
+		return h != null and h.resumed and h.lobby != null and h.lobby.room_code == code and h.lobby.player_count() == 2 and not _menu_open(h)
 	, STEP)
-	check("host: Terug naar lobby -> online hal met Host/Join-menu", host_back)
-	var fresh := GameState.coop_lobby()
-	check("host: geen open sessie of run meer na verlaten", GameState.coop_role == "" and not OnlineDlsRun.active
-			and (fresh == null or fresh.phase == LanLobby.Phase.IDLE) and get_tree().root.find_child("ActionCoopSession", true, false) == null)
-	# Ronde B: zelfde gast joint opnieuw vanuit de hal; nu stopt de host met de gast nog in de run.
+	check("host: mee terug naar dezelfde kamer (zelfde code, 2 spelers)", host_back)
+	check("host: geen run meer, kamer blijft open", GameState.coop_role == "" and not OnlineDlsRun.active
+			and _hal() != null and _hal().lobby != null and _hal().lobby.phase == LanLobby.Phase.IN)
+	# Ronde B: tweede run in dezelfde kamer (geen nieuwe code, geen nieuwe join); nu stopt de host met de gast nog in de run.
 	hal = _hal()
 	if hal == null:
 		return
-	code = await _host_room(hal)
-	if code == "":
-		return
-	_cmd("join %s" % code)
 	var rejoined := await wait_until(func() -> bool:
 		return hal.lobby != null and hal.lobby.player_count() == 2 and int(_guest().get("slot", -1)) == 1 and bool(_guest().get("folded", false))
 	, 20.0)
-	check("ronde B: gast joint opnieuw vanuit de hal", rejoined)
+	check("ronde B: gast nog in dezelfde kamer", rejoined)
 	if not rejoined:
 		return
 	if not await _start_round(hal, "B"):
 		return
-	run = _run_scene()
+	var run := _run_scene()
 	# Trap omhoog: alleen de host wisselt, de gast volgt naar dezelfde verdieping.
 	run.room_exit("omhoog", Floor.ONLINE_SCENE)
 	var floor2 := await wait_until(func() -> bool:
@@ -194,10 +182,21 @@ func _playtest() -> void:
 	var both_back := await wait_until(func() -> bool:
 		var g := _guest()
 		var h := _hal()
-		return h != null and _menu_open(h) and bool(g.get("in_hal", false)) and str(g.get("message", "")) != "" and int(g.get("phase", -1)) == LanLobby.Phase.IDLE
+		return h != null and h.resumed and h.lobby != null and h.lobby.room_code == code and not _menu_open(h) \
+				and bool(g.get("in_hal", false)) and bool(g.get("folded", false)) and int(g.get("phase", -1)) == LanLobby.Phase.IN
 	, STEP)
 	print("INFO  gast-staat: %s" % JSON.stringify(_guest()))
-	check("host stopt de run: host en gast terug in de online hal, gast krijgt een melding", both_back)
+	check("host stopt de run: host en gast terug in dezelfde kamer in de online hal", both_back)
+	# Kamer dicht via Verlaten in de hal (hard), zodat ronde C met een verse kamer begint.
+	hal = _hal()
+	if hal == null:
+		return
+	(hal.button_named("LeaveButton") as Button).pressed.emit()
+	var closed := await wait_until(func() -> bool:
+		var g := _guest()
+		return _menu_open(hal) and hal.lobby == null and str(g.get("message", "")) != "" and int(g.get("phase", -1)) == LanLobby.Phase.IDLE
+	, STEP)
+	check("ronde B: host Verlaten in de hal sluit de kamer, gast krijgt een melding", closed)
 	# Ronde C: verlaten in de hal zelf (voor Start), ook geen soft lock.
 	hal = _hal()
 	if hal == null:
