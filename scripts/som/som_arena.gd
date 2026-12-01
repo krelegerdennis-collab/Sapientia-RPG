@@ -589,6 +589,7 @@ func switch_hero(to := "") -> String:
 	active_id = nxt
 	GameState.set_leader(nxt)
 	a.set_hero(old)
+	_ensure_attack_sheets(nxt)
 	_apply_player_sheet()
 	var c := charge
 	charge = a.charge
@@ -1045,13 +1046,12 @@ func _laad_step_sheets(id: String) -> void:
 
 ## Aanvalsheets (hit1 + hit2/finisher) voor held 'id'; setup(), co-op-roster en lazy _swing.
 func _ensure_attack_sheets(id: String) -> void:
-	if id == "" or not SomData.ATTACK_ANIMS.has(id):
+	if id == "" or not SomData.ATTACK_ANIMS.has(id) or attack_texs.has(id):
 		return
-	if not attack_texs.has(id):
-		_laad_sheet(id)
-		var sheet := str(SomData.ATTACK_ANIMS.get(id, {}).get("sheet", ""))
-		if sheet != "" and ResourceLoader.exists(sheet):
-			attack_texs[id] = load(sheet)
+	_laad_sheet(id)
+	var sheet := str(SomData.ATTACK_ANIMS.get(id, {}).get("sheet", ""))
+	if sheet != "" and ResourceLoader.exists(sheet):
+		attack_texs[id] = load(sheet)
 	_laad_step_sheets(id)
 
 
@@ -1087,12 +1087,19 @@ func anim_seconds(id: String) -> float:
 ## Slag van een held-node (speler of bondgenoot) in zijn kijkrichting. Met een aanvalssheet valt de treffer
 ## pas op het hit-frame (SomFx.Anim 'hit'); dan geeft dit -1 terug en volgt swing_landed. Zonder art: meteen.
 func _swing(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
-	if not attack_texs.has(id):
+	if not is_instance_valid(n):
+		return _land(id, n, mult, step, heavy)
+	if not attack_texs.has(id) and (coop_mode or not _held_ids_nodig().has(id)):
 		_ensure_attack_sheets(id)
 	if attack_texs.has(id):
 		# zware slag: placeholder = de finisher-placeholder (TODO RPG ART: <held>_heavy.png)
 		var def := _attack_def(id, SomChainData.STEP_FINISHER if heavy > 0 else step)
-		var anim: Node = _drive(SomFx.attack_anim(n, attack_tex_for(id, def), def))
+		var tex: Texture2D = attack_tex_for(id, def)
+		if tex == null:
+			return _land(id, n, mult, step, heavy)
+		var anim: Node = _drive(SomFx.attack_anim(n, tex, def))
+		if anim == null:
+			return _land(id, n, mult, step, heavy)
 		if heavy > 0:
 			anim.set_meta("chain_state", SomHeavyData.state_for(heavy))
 		elif step >= 0:
