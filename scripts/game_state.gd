@@ -39,6 +39,7 @@ const PartyBenchLib := preload("res://scripts/party_bench.gd")
 const PartyActions := preload("res://scripts/party_actions.gd")
 const PartyLimiet := preload("res://scripts/party_limiet.gd")   # v0.22 max 4 helden + 1 monster
 const PlayerStateC := preload("res://scripts/mp/player_state.gd")   # MP-split fase 1: solo-voortgang
+const WorldStateC := preload("res://scripts/mp/world_state.gd")   # MP-split fase 2: solo-wereld
 const ScenesData := preload("res://scripts/data/scenes_data.gd")   # v0.22 veldmenu > Scenes
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
@@ -304,24 +305,6 @@ var autosave_count := 0
 ## Speeltijd in seconden: opgeteld bij laden + tijd sinds _clock_start.
 var _play_time_base := 0.0
 var _clock_start_ms := 0
-## Bestiarium: vijand-id -> {"seen": bool, "defeated": int}
-var bestiary := {}
-## Puzzels: kamer-id -> Array van poort-ids die voor altijd open zijn (latch). Gaat mee in de save.
-var puzzle_latched := {}
-## v0.15 KERNFRAGMENTEN (scripts/data/kern_data.gd): id -> {"bron": baas-id, "stap": 1}. Gaat mee
-## in de save ("kernen"). Eenmalig per fragment (grant_kern). Latere stappen (archiveren, fusie)
-## kunnen per fragment eigen velden toevoegen.
-var kernfragmenten := {}
-## v0.15: net geabsorbeerde kern; map.gd speelt dan het absorptie-moment af (niet in de save).
-var pending_kern_absorb := ""
-## Archief 2: plaat-stadia ("platen") gaan mee in de save. De rest is alleen dit gevecht.
-var archief2 := {"platen": {}}
-var archief2_temp_ally := {}
-var archief2_party_filter := ""
-var pending_story_loss := false
-var archief2_lotte_join := false
-var archief2_last_open := {}
-var archief2_last_leech := {}
 ## Codex (Kernfragment stap 2): ingeschreven monsters (pagina's, zie codex_data.gd), de uid van
 ## de actieve bondgenoot ("" = geen) en de teller voor unieke ids (nooit hergebruikt).
 ## codex_changed: de actieve bondgenoot (of de lijst) is veranderd. De volger op de kaart luistert.
@@ -341,60 +324,11 @@ signal game_loaded(path: String, ok: bool)
 ## De hoofd-save was kapot en load_game gebruikte de reservekopie (.bak).
 signal save_recovered(path: String, backup_path: String)
 signal menu_opened(which: String)
-var codex_pages: Array = []
-var codex_active := ""
-var codex_next_id := 1
-## v0.19 UNIEKE monsters (GameData.ENEMIES "unique": true, bv. de Inktwurm; beslissing Dennis): id ->
-## "verslagen" / "gevangen". Staat erin = komt nooit meer terug. In de save als "uniek".
-var unique_done := {}
 ## Uniek monster net voor het eerst weg (verslagen of gevangen). Story luistert (StoryData.AFTER_UNIQUE).
 signal unique_marked(id: String, how: String)
 ## HD-2D: dag/nacht (alleen "day" / "night"; wanneer het wisselt is nog designwerk).
 signal time_of_day_changed(phase: String)
-
-## 100-verdiepingen-kerker (de Diepe Grot): alles gaat mee in de save, blok "dungeon100"
-## (Dungeon100Rules.save_data/load_data). Zie HANDOFF_DUNGEON100*.md.
-## huidige verdieping 1..100, 0 = niet in de kerker
-var dungeon100_floor: int = 0
-## run-seed van de generator (0 = nog niet gekozen; de eerste keer binnenkomen kiest hem)
-var dungeon100_seed: int = 0
-## laatst geactiveerd rustpunt (0, 10, ... 100) en hoogste bereikte verdieping
-var dungeon100_checkpoint := 0
-var dungeon100_best := 0
-## Open warpers van deze run (verdiepingen 1, 25, 50, 75, 99). Mee in het dungeon100-blok van de save.
-var dungeon100_warpers: Array[int] = []
-## HET GESIMULEERDE ARCHIEF (Blauwe Kisten, zie HANDOFF_DUNGEON100_BLUECHEST.md):
-## PERMANENTE items uit Blauwe Kisten (id -> aantal): overleven de dood en elke nieuwe run.
-var dungeon100_permanent := {}
-## hoeveel van elk permanent item al in de echte tas is gelegd (door een geslaagde Warp)
-var dungeon100_delivered := {}
-## Momentopname van de echte party/tas/goud/Codex tijdens een run ({} = geen run bezig). Tijdens een run
-## zijn party/inventory/gold/codex_pages die van de SIMULATIE (level 1, geen uitrusting).
-var dungeon100_snapshot := {}
-## DE KOOPMAN (H-5, CANON §12, scripts/data/koopman_data.gd): aantal bezoeken (blijft over runs en
-## nederlagen heen), sleutel van het laatst getelde bezoek ("<seed>_<verdieping>") en of de speler
-## "H-5's Token" heeft. In de save als blok "koopman".
-var koopman_bezoeken := 0
-var koopman_laatste := ""
-var koopman_token := false
-## Unieke stukken (uitrusting, rotatie-item) die dit bezoek al gekocht zijn; leeg bij een nieuw bezoek/nieuwe run.
-var koopman_gekocht: Array = []
-## v0.11 verhaal: stap (zie scripts/data/story_data.gd) en flags (naam -> true)
-var story_step := 0
-var story_flags := {}
-## HD-2D mapverlichting: opgeslagen in de save; oude saves zonder veld = dag.
-var time_of_day := "day"
-## v0.22 Veldmenu > Scenes: ids van bekeken cutscenes (scripts/data/scenes_data.gd). Gaat mee in de save
-## als "scenes_seen"; oude saves worden gemigreerd via de vlaggen die de cutscenes zelf zetten.
-var scenes_seen: Array = []
-## Gehoorde Suno-tracks (scripts/data/music_tracks.gd ids) voor Menu > Scenes > Music. In de save.
-var heard_music: Array = []
 const MusicTracks := preload("res://scripts/data/music_tracks.gd")
-## v0.25 Quest Log (scripts/data/quest_data.gd, res://data/quests.json): voortgang per opdracht
-## ({quest_id: {"steps": [...], "done": bool}}). In de save als "quests"; oude saves zonder dat veld
-## worden aangevuld uit de vlaggen en de verhaalstap. Stappen met een event worden klaar via
-## Story.event_finished (quest_event).
-var quest_progress := {}
 const QuestData := preload("res://scripts/data/quest_data.gd")
 const WorldSfx := preload("res://scripts/audio/world_sfx.gd")
 ## v0.11: opties voor het volgende gevecht als het een oefengevecht is ({} = gewoon)
@@ -447,10 +381,220 @@ var arena_tokens: int:
 	set(v):
 		solo_player.arena_tokens = v
 
+## MP-split fase 2: solo-wereld; verhaal/kaart/Codex/D100/koopman via facade hieronder.
+var solo_world: WorldState = WorldStateC.new()
+
+var bestiary: Dictionary:
+	get:
+		return solo_world.bestiary
+	set(v):
+		solo_world.bestiary = v
+
+var puzzle_latched: Dictionary:
+	get:
+		return solo_world.puzzle_latched
+	set(v):
+		solo_world.puzzle_latched = v
+
+var kernfragmenten: Dictionary:
+	get:
+		return solo_world.kernfragmenten
+	set(v):
+		solo_world.kernfragmenten = v
+
+var pending_kern_absorb: String:
+	get:
+		return solo_world.pending_kern_absorb
+	set(v):
+		solo_world.pending_kern_absorb = v
+
+var archief2: Dictionary:
+	get:
+		return solo_world.archief2
+	set(v):
+		solo_world.archief2 = v
+
+var archief2_temp_ally: Dictionary:
+	get:
+		return solo_world.archief2_temp_ally
+	set(v):
+		solo_world.archief2_temp_ally = v
+
+var archief2_party_filter: String:
+	get:
+		return solo_world.archief2_party_filter
+	set(v):
+		solo_world.archief2_party_filter = v
+
+var pending_story_loss: bool:
+	get:
+		return solo_world.pending_story_loss
+	set(v):
+		solo_world.pending_story_loss = v
+
+var archief2_lotte_join: bool:
+	get:
+		return solo_world.archief2_lotte_join
+	set(v):
+		solo_world.archief2_lotte_join = v
+
+var archief2_last_open: Dictionary:
+	get:
+		return solo_world.archief2_last_open
+	set(v):
+		solo_world.archief2_last_open = v
+
+var archief2_last_leech: Dictionary:
+	get:
+		return solo_world.archief2_last_leech
+	set(v):
+		solo_world.archief2_last_leech = v
+
+var codex_pages: Array:
+	get:
+		return solo_world.codex_pages
+	set(v):
+		solo_world.codex_pages = v
+
+var codex_active: String:
+	get:
+		return solo_world.codex_active
+	set(v):
+		solo_world.codex_active = v
+
+var codex_next_id: int:
+	get:
+		return solo_world.codex_next_id
+	set(v):
+		solo_world.codex_next_id = v
+
+var unique_done: Dictionary:
+	get:
+		return solo_world.unique_done
+	set(v):
+		solo_world.unique_done = v
+
+var dungeon100_floor: int:
+	get:
+		return solo_world.dungeon100_floor
+	set(v):
+		solo_world.dungeon100_floor = v
+
+var dungeon100_seed: int:
+	get:
+		return solo_world.dungeon100_seed
+	set(v):
+		solo_world.dungeon100_seed = v
+
+var dungeon100_checkpoint: int:
+	get:
+		return solo_world.dungeon100_checkpoint
+	set(v):
+		solo_world.dungeon100_checkpoint = v
+
+var dungeon100_best: int:
+	get:
+		return solo_world.dungeon100_best
+	set(v):
+		solo_world.dungeon100_best = v
+
+var dungeon100_warpers: Array[int]:
+	get:
+		return solo_world.dungeon100_warpers
+	set(v):
+		solo_world.dungeon100_warpers = v
+
+var dungeon100_permanent: Dictionary:
+	get:
+		return solo_world.dungeon100_permanent
+	set(v):
+		solo_world.dungeon100_permanent = v
+
+var dungeon100_delivered: Dictionary:
+	get:
+		return solo_world.dungeon100_delivered
+	set(v):
+		solo_world.dungeon100_delivered = v
+
+var dungeon100_snapshot: Dictionary:
+	get:
+		return solo_world.dungeon100_snapshot
+	set(v):
+		solo_world.dungeon100_snapshot = v
+
+var koopman_bezoeken: int:
+	get:
+		return solo_world.koopman_bezoeken
+	set(v):
+		solo_world.koopman_bezoeken = v
+
+var koopman_laatste: String:
+	get:
+		return solo_world.koopman_laatste
+	set(v):
+		solo_world.koopman_laatste = v
+
+var koopman_token: bool:
+	get:
+		return solo_world.koopman_token
+	set(v):
+		solo_world.koopman_token = v
+
+var koopman_gekocht: Array:
+	get:
+		return solo_world.koopman_gekocht
+	set(v):
+		solo_world.koopman_gekocht = v
+
+var story_step: int:
+	get:
+		return solo_world.story_step
+	set(v):
+		solo_world.story_step = v
+
+var story_flags: Dictionary:
+	get:
+		return solo_world.story_flags
+	set(v):
+		solo_world.story_flags = v
+
+var time_of_day: String:
+	get:
+		return solo_world.time_of_day
+	set(v):
+		solo_world.time_of_day = v
+
+var scenes_seen: Array:
+	get:
+		return solo_world.scenes_seen
+	set(v):
+		solo_world.scenes_seen = v
+
+var heard_music: Array:
+	get:
+		return solo_world.heard_music
+	set(v):
+		solo_world.heard_music = v
+
+var quest_progress: Dictionary:
+	get:
+		return solo_world.quest_progress
+	set(v):
+		solo_world.quest_progress = v
+
 ## Paden van kaarten waar de speler geweest is (warp-filter). "bezocht" in de save.
-var bezochte_kaarten: Array[String] = []
+var bezochte_kaarten: Array[String]:
+	get:
+		return solo_world.bezochte_kaarten
+	set(v):
+		solo_world.bezochte_kaarten = v
+
 ## Voltooide Diepe-Grot-runs (ECHO's kisten lichten één voor één op).
-var echo_grot_voltooid := 0
+var echo_grot_voltooid: int:
+	get:
+		return solo_world.echo_grot_voltooid
+	set(v):
+		solo_world.echo_grot_voltooid = v
 ## SoM-proef (scripts/data/som_data.gd): realtime gevecht in de SoM-kamers. Alleen aan via de knop
 ## "SoM" op het titelscherm; niet in de save, uit bij elk nieuw/geladen spel.
 var som_mode := false
@@ -461,7 +605,11 @@ var encounter_multiplier := 1.0
 var steps_until_encounter_possible: int = GameData.SAFE_STEPS
 
 ## Huidige map (pad naar de .tscn) en het spawnpunt voor de volgende map.
-var current_map := ""
+var current_map: String:
+	get:
+		return solo_world.current_map
+	set(v):
+		solo_world.current_map = v
 ## Post-RC sfx: laatst gehoorde opdrachtenstand (zie _quest_klank).
 var _quest_klank_stand := {}
 var pending_spawn := ""
@@ -479,13 +627,36 @@ var changing_map := false:
 var test_modus := false
 ## #166: waar kwam je het huis van Dax binnen? "dorp" = via DORP_MAP; "" = al het andere
 ## (intro, nieuw spel, wilgendal.tscn, oude save zonder sleutel) -> uitgang zoals vroeger.
-var huis_herkomst := ""
+var huis_herkomst: String:
+	get:
+		return solo_world.huis_herkomst
+	set(v):
+		solo_world.huis_herkomst = v
 
 ## Positie op de map waar het gevecht begon (om daarna terug te keren).
-var has_return_point := false
-var return_map := ""
-var return_tile := Vector2i.ZERO
-var return_facing := Vector2i.DOWN
+var has_return_point: bool:
+	get:
+		return solo_world.has_return_point
+	set(v):
+		solo_world.has_return_point = v
+
+var return_map: String:
+	get:
+		return solo_world.return_map
+	set(v):
+		solo_world.return_map = v
+
+var return_tile: Vector2i:
+	get:
+		return solo_world.return_tile
+	set(v):
+		solo_world.return_tile = v
+
+var return_facing: Vector2i:
+	get:
+		return solo_world.return_facing
+	set(v):
+		solo_world.return_facing = v
 ## Gevechtsachtergrond voor het volgende gevecht (pad naar een plaatje).
 var pending_backdrop := ""
 ## v0.10: id van die achtergrond ("grass", "sand", "boss", "library") en of het een baas is.
@@ -530,7 +701,11 @@ var defeated_map_monsters := {}
 ## allows_checkpoint; dungeon_room.gd: kamers met een "boss"-monster of "checkpoint": false), dus wie
 ## bij de baas sneuvelt, ontwaakt in de kamer ervoor. Gaat mee in de save ("checkpoint").
 ## {} = nog geen (dan de oude regel: Wilgendal, helft van het goud kwijt).
-var checkpoint := {}
+var checkpoint: Dictionary:
+	get:
+		return solo_world.checkpoint
+	set(v):
+		solo_world.checkpoint = v
 ## Hoe de volgende map binnenkomt: "door" (uitgang/mapwissel), "battle" (terug na winst/vlucht),
 ## "respawn" (na game over), "load" (save geladen) of "" (onbekend, bv. direct een scène geladen).
 ## map.gd leest en wist dit in _ready.
@@ -677,6 +852,7 @@ func _ready() -> void:
 	# M8b buit per stoel + run-resultaat + reward-bundle (puur, geen netwerk): of  godot -- --onlinerewardtest  (scripts/tests/online_reward_tests.gd).
 	# MP-split fase 0 solo-baseline (golden save-bytes + state-hash, runner-only): of  godot -- --mpsolobaselinetest  (scripts/tests/mp_solo_baseline_tests.gd).
 	# MP-split fase 1 PlayerState-facade (identiteit + golden bytes, runner-only): of  godot -- --playerstatefacadetest  (scripts/tests/player_state_facade_tests.gd).
+	# MP-split fase 2 WorldState-facade (identiteit + golden bytes, runner-only): of  godot -- --worldstatefacadetest  (scripts/tests/world_state_facade_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -875,7 +1051,8 @@ func _ready() -> void:
 			["--coopplaytestgast", "res://scripts/tests/coop_playtest_guest.gd", "CoopPlaytestGast", "coopplaytestgast"],
 			["--liveseatloottest", "res://scripts/tests/live_seat_loot_tests.gd", "LiveSeatLootTest", "liveseatloottest"],
 			["--mpsolobaselinetest", "res://scripts/tests/mp_solo_baseline_tests.gd", "MpSoloBaselineTest", "mpsolobaselinetest"],
-			["--playerstatefacadetest", "res://scripts/tests/player_state_facade_tests.gd", "PlayerStateFacadeTest", "playerstatefacadetest"]]:
+			["--playerstatefacadetest", "res://scripts/tests/player_state_facade_tests.gd", "PlayerStateFacadeTest", "playerstatefacadetest"],
+			["--worldstatefacadetest", "res://scripts/tests/world_state_facade_tests.gd", "WorldStateFacadeTest", "worldstatefacadetest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
@@ -1166,12 +1343,10 @@ func huis_route(van: String, path: String, spawn_name: String) -> Array:
 ## de gekozen naam. Noor en Lotte komen later via add_member("noor") / add_member("lotte").
 func new_game(hero_name := DEFAULT_NAME) -> void:
 	solo_player.reset_for_new_game()
-	huis_herkomst = ""
+	solo_world.reset_for_new_game()
 	som_mode = false
 	leader_id = MAIN_HERO
 	player_name = clean_name(hero_name)
-	bezochte_kaarten = []
-	echo_grot_voltooid = 0
 	add_member(MAIN_HERO)
 	inventory = GameData.START_INVENTORY.duplicate(true)
 	map_monster_battle = {}
@@ -1179,30 +1354,11 @@ func new_game(hero_name := DEFAULT_NAME) -> void:
 	gold = GameData.START_GOLD
 	_drop_arena_run()
 	steps_until_encounter_possible = GameData.SAFE_STEPS
-	bestiary.clear()
-	puzzle_latched.clear()
-	kernfragmenten = {}
-	pending_kern_absorb = ""
 	codex_reset()
-	unique_done = {}
-	checkpoint = {}
 	entry_kind = ""
 	pending_respawn_msg = []
 	last_respawn = {}
-	story_step = StoryData.START
-	story_flags = {}
-	time_of_day = "day"
-	scenes_seen = []
-	heard_music = []
-	quest_progress = {}
 	_hoor_huidige_muziek()     # bv. de titelmuziek die nu speelt
-	archief2 = {"platen": {}}
-	archief2_temp_ally = {}
-	archief2_party_filter = ""
-	pending_story_loss = false
-	archief2_lotte_join = false
-	archief2_last_open = {}
-	archief2_last_leech = {}
 	pending_tutorial = {}
 	dungeon100_load({})
 	koopman_load({})
@@ -1212,7 +1368,6 @@ func new_game(hero_name := DEFAULT_NAME) -> void:
 		var dlg: Node = get_node("/root/Dialog")
 		if dlg.has_method("close") and bool(dlg.get("is_open")):
 			dlg.close()
-	has_return_point = false
 	pending_spawn = ""
 	_play_time_base = 0.0
 	_clock_start_ms = Time.get_ticks_msec()
