@@ -1161,7 +1161,8 @@ func _ready() -> void:
 			["--playerstatefacadetest", "res://scripts/tests/player_state_facade_tests.gd", "PlayerStateFacadeTest", "playerstatefacadetest"],
 			["--worldstatefacadetest", "res://scripts/tests/world_state_facade_tests.gd", "WorldStateFacadeTest", "worldstatefacadetest"],
 			["--mpswitchtest", "res://scripts/tests/mp_switch_tests.gd", "MpSwitchTest", "mpswitchtest"],
-			["--mpstoretest", "res://scripts/tests/mp_store_tests.gd", "MpStoreTest", "mpstoretest"]]:
+			["--mpstoretest", "res://scripts/tests/mp_store_tests.gd", "MpStoreTest", "mpstoretest"],
+			["--lobbyreturntest", "res://scripts/tests/lobby_return_tests.gd", "LobbyReturnTest", "lobbyreturntest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):

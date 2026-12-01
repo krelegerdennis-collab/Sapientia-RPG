@@ -32,6 +32,9 @@ static var entry_profile: Dictionary = {}
 static var entry_slot_index := -1
 const MSG_HOST_LEFT := "The host left the room."
 const MSG_LINK_LOST := "Connection to the room lost."
+## Melding na een zachte terugkeer uit de run (zet OnlineRunScene). Leeg = geen melding.
+static var resume_notice := ""
+const NOTICE_SEC := 5.0
 
 const TRIAL_SIM := "dls"
 const TRIAL_MODE := "easy"
@@ -77,6 +80,12 @@ var _entered := false
 var _stick := Vector2.ZERO
 var _emotes: EmoteGate
 var _balloon_left: Dictionary = {}
+var _notice_label: Label
+var _notice_left := 0.0
+## Laatst getoonde melding (tests; het label verdwijnt na NOTICE_SEC).
+var last_notice := ""
+## true = deze hal pakte een nog open kamer op na een zachte terugkeer uit de run.
+var resumed := false
 
 
 func _ready() -> void:
@@ -100,7 +109,11 @@ func _ready() -> void:
 	_boot_bounds()
 	_build_hud()
 	if auto_lobby:
+		# Eerst ophalen: het code-scherm meldt bij _ready zijn eigen (lege) lobby aan bij GameState.
+		var keep := _resumable_lobby()
 		_open_code_screen()
+		if keep != null:
+			_resume_lobby(keep)
 
 
 func _exit_tree() -> void:
@@ -113,6 +126,10 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("interact"):
 		interact()
+	if _notice_left > 0.0:
+		_notice_left -= delta
+		if _notice_left <= 0.0 and _notice_label != null:
+			_notice_label.visible = false
 	if _balloon_left.is_empty():
 		return
 	var done: Array = []
@@ -538,7 +555,12 @@ func _launch_run(body: Dictionary) -> void:
 		_session.shutdown(true)
 	_session = null
 	if _code != null:
-		_code.hand_off_net()
+		if _code.lobby == lobby:
+			_code.hand_off_net()
+		else:
+			# Opgepakte kamer: die hangt al aan GameState. Het lege code-scherm mag bij het
+			# verlaten van de hal de GameState-verwijzing niet wissen.
+			_code.handed_off = true
 	GameState.coop_register_lobby(lobby, null)
 	GameState.coop_role = "host" if lobby.is_host else "guest"
 	Run.start(mode, seed)
@@ -547,6 +569,9 @@ func _launch_run(body: Dictionary) -> void:
 
 
 func _on_session_ended(reason: String) -> void:
+	# Zacht einde hoort bij de run; in de hal is er geen run meer om te stoppen.
+	if Protocol.session_end_is_soft(reason):
+		return
 	var msg := MSG_HOST_LEFT if reason == END_HOST_LEFT else GameState.coop_session_end_message(reason)
 	_reset_to_menu(msg)
 
@@ -583,7 +608,17 @@ func _reset_to_menu(message: String) -> void:
 		_session.shutdown(true)
 	_session = null
 	_detach()
+	var kept := lobby
 	lobby = null
+	# Opgepakte kamer (niet van het code-scherm): zelf dichtdoen; het code-scherm sluit alleen de zijne.
+	if resumed and kept != null and is_instance_valid(kept) and (_code == null or kept != _code.lobby):
+		kept.close()
+		kept.queue_free()
+		if _code != null:
+			GameState.coop_register_lobby(_code.lobby, _code.discovery)
+		else:
+			GameState.coop_clear_lobby_refs()
+	resumed = false
 	_entered = false
 	started = false
 	close_picker()
@@ -594,6 +629,43 @@ func _reset_to_menu(message: String) -> void:
 	if _code != null:
 		_code.unfold_for_hall(message)
 	_refresh_hud()
+
+
+## De lobby die de run (zacht) liet staan: nog open en van protocol v2. Anders null.
+func _resumable_lobby() -> LanLobby:
+	if get_tree().current_scene != self:
+		return null
+	var lob := GameState.coop_lobby()
+	if lob == null or not is_instance_valid(lob) or lob.phase != LanLobby.Phase.IN:
+		return null
+	if lob.protocol_version != Protocol.VERSION_ONLINE or lob.enet_peer() == null:
+		return null
+	return lob
+
+
+## Na "Terug naar lobby": zelfde kamer, zelfde stoelen; ready en Start beginnen opnieuw.
+func _resume_lobby(lob: LanLobby) -> void:
+	resumed = true
+	GameState.coop_register_lobby(lob, null)
+	if _code != null:
+		_code.fold_for_hall()
+	started = false
+	lob.reset_round()
+	attach(lob)
+	var msg := resume_notice
+	resume_notice = ""
+	if msg != "":
+		show_notice(msg)
+
+
+## Korte melding bovenin de hal (bv. "De andere speler is weggegaan.").
+func show_notice(text: String) -> void:
+	last_notice = text
+	if _notice_label == null:
+		return
+	_notice_label.text = text
+	_notice_label.visible = text != ""
+	_notice_left = NOTICE_SEC
 
 
 func _set_balloon(seat: int, on: bool) -> void:
@@ -796,6 +868,11 @@ func _build_hud() -> void:
 	_mode_label.name = "ModeLabel"
 	_mode_label.position = Vector2(4, 14)
 	root.add_child(_mode_label)
+	_notice_label = UiMenu.label("", MenuColors.TEXT, 10)
+	_notice_label.name = "HallNotice"
+	_notice_label.position = Vector2(4, 26)
+	_notice_label.visible = false
+	root.add_child(_notice_label)
 	_row = HBoxContainer.new()
 	_row.name = "ButtonRow"
 	_row.alignment = BoxContainer.ALIGNMENT_END
