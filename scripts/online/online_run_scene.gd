@@ -3,7 +3,8 @@ extends Node
 ## Online DLS-run na Start in de online hal (klus 8). Host en gast laden deze scène:
 ## lobby-peer (via GameState) + ActionCoopSession + OnlineDlsRoom met SomArena in co-op.
 ## Verdieping wisselen doet alleen de host; hij stuurt START_GAME {seed, mode, floor, spawn}
-## en elke gast laadt dezelfde verdieping. "Terug naar lobby" sluit de verbinding netjes.
+## en elke gast laadt dezelfde verdieping. "Terug naar lobby" brengt iedereen terug naar dezelfde
+## kamer in de online hal (zachte SESSION_END); verbinding, stoelen en kamercode blijven.
 
 const Session := preload("res://scripts/net/action_coop_session.gd")
 const Run := preload("res://scripts/online/online_dls_run.gd")
@@ -17,12 +18,17 @@ const THEME := preload("res://assets/theme.tres")
 
 const HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 const END_HOST_LEFT := "host_left"
-const END_RUN_DONE := "run_done"
+const END_RUN_DONE := Protocol.SESSION_END_RUN_DONE
+const END_RETURN := Protocol.SESSION_END_RETURN_TO_LOBBY
 const LEAVE_TEXT := "Back to lobby"
 const MSG_HOST_LEFT := "The host stopped the run."
 const MSG_LINK_LOST := "Connection to the host lost."
 const MSG_RUN_DONE := "Run finished. Back in the lobby."
 const MSG_NO_LOBBY := "No connection to the room."
+## Host alleen over in de run (de laatste gast is weg): terug naar de kamer met deze melding.
+const MSG_PARTNER_LEFT := "The other player has left."
+## Gast: zo lang wachten op het "terug naar lobby" van de host; daarna toch zelf (hard) weg.
+const RETURN_WAIT_SEC := 5.0
 const LEAVE_W := 92.0
 const LEAVE_H := 20.0
 ## Zo lang wachten we op de SomArena van een nieuwe kamer (frames).
@@ -40,6 +46,7 @@ var forced_stick := Vector2.ZERO
 var _hud: CanvasLayer
 var _leave_btn: Button
 var _loading := false
+var _return_asked := false
 
 
 func _ready() -> void:
@@ -89,12 +96,19 @@ func leave_button() -> Button:
 	return _leave_btn
 
 
-## "Terug naar lobby": host stopt de run voor iedereen, een gast vertrekt alleen zelf.
+## "Terug naar lobby": iedereen terug naar dezelfde kamer. De host stopt de run zacht voor iedereen;
+## een gast vraagt het de host (en vertrekt na RETURN_WAIT_SEC toch zelf als er geen antwoord komt).
 func leave() -> void:
-	if leaving:
+	if leaving or _return_asked:
 		return
 	if lobby != null and lobby.is_host:
-		_end_run(END_HOST_LEFT, "")
+		_end_run(END_RETURN, "")
+		return
+	if lobby != null and lobby.request_return_to_lobby():
+		_return_asked = true
+		if _leave_btn != null:
+			_leave_btn.disabled = true
+		get_tree().create_timer(RETURN_WAIT_SEC).timeout.connect(_on_return_wait_timeout)
 		return
 	_back_to_hall("", true)
 
@@ -132,6 +146,7 @@ func _boot() -> void:
 	lobby.roster_changed.connect(_on_roster_changed)
 	lobby.member_left.connect(_on_member_left)
 	lobby.start_game_received.connect(_on_start_game)
+	lobby.return_requested.connect(_on_return_requested)
 	# MP-split fase 5: elke peer bouwt dezelfde stoel-helden uit de roster (stat-sleutel, PLAN §4).
 	if GameState.in_mp():
 		MpPartyBuilderC.fill_session(GameState.mp, lobby.slots, lobby.local_slot)
@@ -206,9 +221,31 @@ func _on_roster_changed() -> void:
 func _on_member_left(peer_id: int) -> void:
 	if session != null:
 		session.simulate_peer_drop(peer_id)
+	# Host alleen over (de laatste gast is weg): niet alleen in de run blijven, terug naar de kamer.
+	# player_count() en niet remote_link_count(): na een LEAVE staat de relay-link nog even in de lijst.
+	if leaving or lobby == null or not lobby.is_host or lobby.player_count() > 1:
+		return
+	_end_run(END_RETURN, MSG_PARTNER_LEFT)
+
+
+## Host: een gast drukte "Terug naar lobby" in de run.
+func _on_return_requested(_peer_id: int) -> void:
+	if leaving or lobby == null or not lobby.is_host:
+		return
+	_end_run(END_RETURN, "")
+
+
+## Gast: de host antwoordde niet op het verzoek; dan toch zelf (hard) terug naar de hal.
+func _on_return_wait_timeout() -> void:
+	if leaving or not is_inside_tree():
+		return
+	_back_to_hall("", true)
 
 
 func _on_session_ended(reason: String) -> void:
+	if Protocol.session_end_is_soft(reason):
+		_return_to_room(MSG_RUN_DONE if reason == END_RUN_DONE else "")
+		return
 	var msg := MSG_HOST_LEFT
 	if reason == END_RUN_DONE:
 		msg = MSG_RUN_DONE
@@ -221,17 +258,37 @@ func _on_link_lost() -> void:
 	_back_to_hall(MSG_LINK_LOST, false)
 
 
-## Host: iedereen terug (SESSION_END), dan zelf terug.
+## Host: iedereen terug (SESSION_END), dan zelf terug. Zachte reden = zelfde kamer, anders hard.
 func _end_run(reason: String, message: String) -> void:
 	if lobby != null and lobby.is_host and lobby.phase == LanLobby.Phase.IN:
 		lobby.broadcast_session_end(reason)
-	_back_to_hall(message, false)
+	if Protocol.session_end_is_soft(reason):
+		_return_to_room(message)
+	else:
+		_back_to_hall(message, false)
 
 
-## Alles netjes dicht en naar de online hal (die opent met Host/Join of de melding).
-func _back_to_hall(message: String, send_leave: bool) -> void:
+## Zacht: alleen de run stopt. De lobby (verbinding, stoelen, kamercode) blijft bij GameState;
+## de online hal pakt haar weer op (OnlineHal._resume_lobby). Zonder open kamer: hard (_back_to_hall).
+func _return_to_room(message: String) -> void:
 	if leaving:
 		return
+	var lob := lobby
+	if lob == null or not is_instance_valid(lob) or lob.phase != LanLobby.Phase.IN:
+		_back_to_hall(message, false)
+		return
+	_stop_run()
+	_unhook(lob)
+	lob.reset_round()
+	GameState.coop_role = ""
+	Run.stop()
+	OnlineHal.resume_notice = message
+	if is_inside_tree() and get_tree().current_scene == self:
+		get_tree().change_scene_to_file.call_deferred(HALL_SCENE)
+
+
+## Run-deel van het vertrek: knop weg, gevechtssessie dicht. De lobby blijft (nog) staan.
+func _stop_run() -> void:
 	leaving = true
 	if _hud != null:
 		_hud.visible = false
@@ -240,15 +297,26 @@ func _back_to_hall(message: String, send_leave: bool) -> void:
 	session = null
 	GameState.coop_shutdown_session()
 	som = null
-	var lob := lobby
 	lobby = null
+
+
+func _unhook(lob: LanLobby) -> void:
+	for pair in [[lob.session_ended, _on_session_ended], [lob.link_lost, _on_link_lost],
+			[lob.roster_changed, _on_roster_changed], [lob.member_left, _on_member_left],
+			[lob.start_game_received, _on_start_game], [lob.return_requested, _on_return_requested]]:
+		var sig: Signal = pair[0]
+		if sig.is_connected(pair[1]):
+			sig.disconnect(pair[1])
+
+
+## Alles netjes dicht en naar de online hal (die opent met Host/Join of de melding).
+func _back_to_hall(message: String, send_leave: bool) -> void:
+	if leaving:
+		return
+	var lob := lobby
+	_stop_run()
 	if lob != null and is_instance_valid(lob):
-		for pair in [[lob.session_ended, _on_session_ended], [lob.link_lost, _on_link_lost],
-				[lob.roster_changed, _on_roster_changed], [lob.member_left, _on_member_left],
-				[lob.start_game_received, _on_start_game]]:
-			var sig: Signal = pair[0]
-			if sig.is_connected(pair[1]):
-				sig.disconnect(pair[1])
+		_unhook(lob)
 		if send_leave and not lob.is_host:
 			lob.leave_session()
 		else:

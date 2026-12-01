@@ -21,6 +21,8 @@ signal member_left(peer_id: int)
 signal link_lost
 signal start_game_received
 signal session_ended(reason: String)
+## Online v2 (host): een gast vraagt "Terug naar lobby" in de run (zachte SESSION_END). De run beslist.
+signal return_requested(peer_id: int)
 ## Relay-host: de relay gaf een kamercode. Alleen bij transport RELAY.
 signal room_ready(code: String)
 ## Online v2: de host heeft een emote doorgelaten. Tonen is M5.
@@ -396,10 +398,29 @@ func leave_session() -> void:
 
 
 ## Host: sessie beëindigen (bv. app op pauze). Gasten krijgen session_ended.
+## Een zachte reden (Protocol.session_end_is_soft) stopt alleen de run; de kamer blijft open.
 func broadcast_session_end(reason: String) -> void:
 	if not is_host or _peer == null:
 		return
 	_unicast_remotes(Protocol.Kind.SESSION_END, {"reason": reason})
+
+
+## Gast (online v2): vraag de host om iedereen terug naar de kamer te brengen. false = niet verstuurd.
+func request_return_to_lobby() -> bool:
+	if _peer == null or is_host or phase != Phase.IN or protocol_version != Protocol.VERSION_ONLINE:
+		return false
+	_send_to(Protocol.HOST_PEER_ID, Protocol.Kind.SESSION_END,
+			{"reason": Protocol.SESSION_END_RETURN_TO_LOBBY}, protocol_version)
+	return true
+
+
+## Na een zachte run-einde: nieuwe ronde in dezelfde kamer (ready-vinkjes en START_GAME-body weg).
+## Verbinding, stoelen, kamercode en gekozen simulatie blijven.
+func reset_round() -> void:
+	start_body = {}
+	if not _ready_by_seat.is_empty():
+		_ready_by_seat.clear()
+		ready_changed.emit()
 
 
 func remote_link_count() -> int:
@@ -597,6 +618,11 @@ func _on_host_v2(from_id: int, msg: Dictionary) -> void:
 			_on_ready_packet(from_id, msg["body"])
 		Protocol.Kind.REWARD_ACK:
 			_on_reward_ack(from_id, msg["body"])
+		Protocol.Kind.SESSION_END:
+			# Alleen "terug naar lobby" van een gast met een stoel; al het andere negeert de host.
+			var why := str((msg["body"] as Dictionary).get("reason", ""))
+			if why == Protocol.SESSION_END_RETURN_TO_LOBBY and _peer_slotted(from_id):
+				return_requested.emit(from_id)
 
 
 func _on_hello_v2(from_id: int, body: Dictionary) -> void:
@@ -996,6 +1022,11 @@ func _on_session_end(body: Dictionary) -> void:
 	if phase != Phase.IN and phase != Phase.JOINING:
 		return
 	var reason := str((body as Dictionary).get("reason", "ended"))
+	# Zacht (alleen de run stopt): verbinding, stoel en kamer blijven; de scène brengt ons terug naar de hal.
+	if Protocol.session_end_is_soft(reason) and phase == Phase.IN:
+		reset_round()
+		session_ended.emit(reason)
+		return
 	phase = Phase.LOST
 	local_slot = Protocol.NO_SLOT
 	local_character = ""

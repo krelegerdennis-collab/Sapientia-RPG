@@ -1163,6 +1163,7 @@ func _ready() -> void:
 			["--worldstatefacadetest", "res://scripts/tests/world_state_facade_tests.gd", "WorldStateFacadeTest", "worldstatefacadetest"],
 			["--mpswitchtest", "res://scripts/tests/mp_switch_tests.gd", "MpSwitchTest", "mpswitchtest"],
 			["--mpstoretest", "res://scripts/tests/mp_store_tests.gd", "MpStoreTest", "mpstoretest"],
+			["--lobbyreturntest", "res://scripts/tests/lobby_return_tests.gd", "LobbyReturnTest", "lobbyreturntest"],
 			["--mppartytest", "res://scripts/tests/mp_party_tests.gd", "MpPartyTest", "mppartytest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
