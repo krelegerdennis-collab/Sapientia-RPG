@@ -15,7 +15,8 @@ const CLASS_IDS: Array[String] = ["warrior", "mage", "priest", "psytech", "arche
 const TOUCH_H := 25.0
 
 var slot_index := 0
-var _store
+var _store: MpStore = null
+var _legacy: OnlineProfile = null
 var _edit: LineEdit
 var _class_id := "warrior"
 var _class_buttons: Dictionary = {}
@@ -24,9 +25,12 @@ var _error: Label
 
 func _ready() -> void:
 	layer = LAYER
-	if _store == null:
+	if _store == null and _legacy == null:
 		_store = MpStore.new()
-	_store.load_profile()
+	if _store != null:
+		_store.load_profile()
+	elif _legacy != null:
+		_legacy.load_profile()
 	var root := Control.new()
 	root.theme = load(UiMenu.THEME_PATH)
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -85,9 +89,15 @@ func _ready() -> void:
 	_edit.grab_focus.call_deferred()
 
 
+## MpStore op titel; runner (--cooponlymenutest) mag nog OnlineProfile meegeven.
 func setup(store, index: int) -> void:
-	_store = store
 	slot_index = index
+	_store = null
+	_legacy = null
+	if store is MpStore:
+		_store = store
+	elif store is OnlineProfile:
+		_legacy = store
 
 
 func _pick_class(cid: String) -> void:
@@ -113,7 +123,11 @@ func _on_create() -> void:
 	if naam == "":
 		_error.text = "Enter a name."
 		return
-	var res := _store.create_slot(slot_index, naam, _class_id)
+	var res: Dictionary
+	if _store != null:
+		res = _store.create_slot(slot_index, naam, _class_id)
+	else:
+		res = _legacy.create_slot(slot_index, naam, _class_id)
 	if not bool(res.get("ok", false)):
 		_error.text = "Could not create (%s)." % str(res.get("reason", "?"))
 		return
