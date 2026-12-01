@@ -1879,3 +1879,8 @@ assets/ui/icons/items/icons32/bg_g4_robes_benen.png
 assets/sprites/som/combat/orion_attack.png
 assets/sprites/som/combat/orion_attack2.png
 assets/sprites/som/combat/orion_finisher.png
+# P7 batch01 Orion G1 (RPG ART, 2026-12-01): 1:1 vervanging hurt/dodge/ko/cast, bow in hand.
+assets/sprites/som/combat/orion_hurt.png
+assets/sprites/som/combat/orion_dodge.png
+assets/sprites/som/combat/orion_ko.png
+assets/sprites/som/combat/orion_cast.png
