@@ -85,6 +85,33 @@ static func _read_json(path: String) -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 
+## Leest een Image uit een res://-textuur of (in de export) een meeverpakte PNG.
+## Image.load_from_file(globalize_path) faalt op web: de bron-PNG zit niet in het OS-pad.
+static func image_from_res(path: String) -> Image:
+	if path.is_empty():
+		return null
+	if ResourceLoader.exists(path):
+		var tex := ResourceLoader.load(path) as Texture2D
+		if tex != null:
+			var im: Image = tex.get_image()
+			if im != null and not im.is_empty():
+				im = im.duplicate()
+				if im.is_compressed():
+					im.decompress()
+				if im.get_format() != Image.FORMAT_RGBA8:
+					im.convert(Image.FORMAT_RGBA8)
+				return im
+	if FileAccess.file_exists(path):
+		var buf := FileAccess.get_file_as_bytes(path)
+		if not buf.is_empty():
+			var im2 := Image.new()
+			if im2.load_png_from_buffer(buf) == OK and not im2.is_empty():
+				if im2.get_format() != Image.FORMAT_RGBA8:
+					im2.convert(Image.FORMAT_RGBA8)
+				return im2
+	return null
+
+
 static func _prep_bake_tiles() -> void:
 	_bake_tiles.clear()
 	for key: String in _index:
@@ -94,18 +121,15 @@ static func _prep_bake_tiles() -> void:
 		if not rec.get("normal", false):
 			continue
 		var al_path := "res://" + key
-		if not ResourceLoader.exists(al_path):
+		var al := image_from_res(al_path)
+		if al == null:
 			continue
-		var al := Image.load_from_file(ProjectSettings.globalize_path(al_path))
-		al.convert(Image.FORMAT_RGBA8)
 		var nf: String = str(rec.get("normal_file", ""))
 		if nf.is_empty():
 			continue
-		var nm_path := "res://" + nf
-		if not ResourceLoader.exists(nm_path):
+		var nm := image_from_res("res://" + nf)
+		if nm == null:
 			continue
-		var nm := Image.load_from_file(ProjectSettings.globalize_path(nm_path))
-		nm.convert(Image.FORMAT_RGBA8)
 		var c := al.get_region(Rect2i(0, 0, 16, 16))
 		_bake_tiles[c.get_data().hex_encode().sha256_text()] = nm.get_region(Rect2i(0, 0, 16, 16))
 

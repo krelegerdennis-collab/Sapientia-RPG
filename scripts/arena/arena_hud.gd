@@ -52,12 +52,18 @@ func bind(arena: Node) -> void:
 
 
 func _refresh(_phase: String) -> void:
-	if box == null or run == null:
+	if not is_inside_tree() or box == null or run == null:
 		return
-	# Niet free() tijdens pressed: de knop zit dan nog in het signaal.
+	# Tijdens pressed (golfwissel): eerst verbergen/uitschakelen, dan uit de box,
+	# queue_free pas in de volgende idle zodat de knop niet midden in het signaal wordt vrijgegeven.
 	for c in box.get_children():
+		c.visible = false
+		if c is BaseButton:
+			(c as BaseButton).disabled = true
+		if c is Control:
+			(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.remove_child(c)
-		c.queue_free()
+		c.queue_free.call_deferred()
 	var phase := str(run.phase)
 	panel.visible = phase == RunScript.PHASE_CHOICE or phase == RunScript.PHASE_RESULTS
 	banner.visible = false
@@ -99,11 +105,16 @@ func _show_results() -> void:
 
 
 func _show_banner(text: String) -> void:
+	if not is_inside_tree() or banner == null:
+		return
 	banner.text = text
 	banner.visible = true
 	var shown := text
-	get_tree().create_timer(BANNER_SEC).timeout.connect(func() -> void:
-		if is_instance_valid(banner) and banner.text == shown:
+	var tree := get_tree()
+	if tree == null:
+		return
+	tree.create_timer(BANNER_SEC).timeout.connect(func() -> void:
+		if is_instance_valid(banner) and banner.is_inside_tree() and banner.text == shown:
 			banner.visible = false
 	)
 
@@ -141,6 +152,8 @@ func _on_leave() -> void:
 
 
 func _on_lobby() -> void:
+	if not is_inside_tree():
+		return
 	if run != null:
 		run.acknowledge()
 	var tree := get_tree()
