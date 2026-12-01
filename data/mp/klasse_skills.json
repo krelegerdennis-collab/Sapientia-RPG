@@ -1,0 +1,680 @@
+{
+  "_format": "MpClassData-waarden voor fase 5/5b. Sleutels van klassen zijn skill-arrays. Extra sleutels beginnen met _.",
+  "_bron": "P1_skills_per_klasse.md + P2_statgroei_lv1-30.md (D15). Klasse-ids: online_profile.gd CLASS_INFO op feature/mp-split 50618380.",
+  "_signatures": {
+    "warrior": {
+      "knockback_finisher_tegels": 3,
+      "knockback_heavy_l1_tegels": 3,
+      "knockback_heavy_l2_tegels": 4,
+      "stagger_fill_mult": 1.25,
+      "aggro_lock_ticks": 150,
+      "aggro_lock_icd_ticks": 240,
+      "bron": "P1 §3.3 keuze b (D15): Dax + Kael F3"
+    },
+    "priest": {
+      "finisher_heal_pct_max_hp": 0.04,
+      "finisher_heal_radius_px": 48,
+      "finisher_heal_icd_ticks": 120,
+      "bron": "P1 §3.3 keuze b (D15): Seren F3"
+    },
+    "mage": {
+      "slow_mult": 0.6,
+      "slow_ticks": 90,
+      "windup_extra_ticks": 6,
+      "niet_op_golem": true,
+      "bron": "P1 §3.3 keuze b (D15): Orion F3"
+    },
+    "archer": {
+      "backstab_mult": 1.5,
+      "bron": "P1 §3.3 keuze b (D15): backstab ×1,5 (Vesper F3). Drempel backstab_dot=0.5 is TEMPORARY ASSUMPTION uit som_signature_data.gd BACKSTAB_DOT (feature/mp-split).",
+      "backstab_dot": 0.5,
+      "backstab_dot_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)"
+    },
+    "psytech": {
+      "stagger_fill_mult_keten": 1.4,
+      "bron": "P1 §3.3 keuze b (D15): nieuw, hergebruikt dax_stagger_fill_mult-pad; wankel-schade x1.3 is bestaande som_stagger_data, geen nieuw P1-getal"
+    }
+  },
+  "_gemeenschappelijk": {
+    "keten": {
+      "stappen": 3,
+      "venster_ticks": 20,
+      "schade_mult": [
+        1.0,
+        1.1,
+        1.6
+      ],
+      "knockback_tegels": [
+        1,
+        1,
+        2
+      ],
+      "bron": "P1 §2/§3.1, som_chain_data.gd"
+    },
+    "zware_slag": {
+      "niveaus": 2,
+      "ticks": [
+        45,
+        100
+      ],
+      "schade_mult": [
+        1.7,
+        2.4
+      ],
+      "knockback_tegels": [
+        2,
+        3
+      ],
+      "mp": 0,
+      "bron": "P1 §2, som_heavy_data.gd"
+    },
+    "geen_mp_klassen": [
+      "warrior",
+      "archer"
+    ],
+    "unlock_levels": [
+      1,
+      6,
+      12,
+      18,
+      25
+    ],
+    "bron": "P1 §3.1"
+  },
+  "_rollen": {
+    "warrior": "Tank",
+    "mage": "Control",
+    "priest": "Heal",
+    "psytech": "Dps",
+    "archer": "Dps"
+  },
+  "warrior": [
+    {
+      "id": "wervelslag",
+      "naam": "Whirl Slash",
+      "unlock_lv": 1,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 0.9,
+        "radius_px": 30,
+        "doel": "rondom",
+        "bron_bestaand": "som_data.gd SKILLS dennis/wervelslag"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/wervelslag.png"
+    },
+    {
+      "id": "uitdaging",
+      "naam": "Challenge",
+      "unlock_lv": 6,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "taunt": true,
+        "radius_px": 64,
+        "duur_ticks": 240,
+        "doel": "vijanden_in_radius",
+        "id_status": "definitief, gekozen door RPG CODE (p5_skill_ids.md, 01-12-2026)"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/uitdaging.png"
+    },
+    {
+      "id": "schildstoot",
+      "naam": "Shield Bash",
+      "unlock_lv": 12,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 1.4,
+        "doel": "1",
+        "knockback_tegels": 2,
+        "stagger_vulling": 22,
+        "id_status": "definitief, gekozen door RPG CODE (p5_skill_ids.md, 01-12-2026)",
+        "stagger_vulling_als": "finisher",
+        "stagger_vulling_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "stagger_vulling_bron": "P1: 'stagger-vulling als finisher'; getal FILL_FINISHER := 22 in som_stagger_data.gd."
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/schildstoot.png"
+    },
+    {
+      "id": "bolwerk",
+      "naam": "Bulwark",
+      "unlock_lv": 18,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "duur_ticks": 180,
+        "inkomende_schade_mult": 0.7,
+        "doel": "zelf",
+        "id_status": "definitief, gekozen door RPG CODE (p5_skill_ids.md, 01-12-2026)"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/bolwerk.png"
+    },
+    {
+      "id": "aardespleet",
+      "naam": "Earthsplitter",
+      "unlock_lv": 25,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 1.6,
+        "radius_px": 36,
+        "knockback_tegels": 2,
+        "doel": "rondom",
+        "id_status": "definitief, gekozen door RPG CODE (p5_skill_ids.md, 01-12-2026)"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/aardespleet.png"
+    }
+  ],
+  "mage": [
+    {
+      "id": "vuur",
+      "naam": "Spark",
+      "unlock_lv": 1,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 4,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "vuur",
+        "type": "damage",
+        "doel": "1",
+        "power": 15,
+        "power_per_level": 2,
+        "element": "vuur",
+        "bron_bestaand": "spells.gd:8"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/vuur.png"
+    },
+    {
+      "id": "vonkstoot",
+      "naam": "Arc Jab",
+      "unlock_lv": 6,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 1.3,
+        "doel": "1",
+        "bron_bestaand": "som_data.gd SKILLS noor/vonkstoot"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/vonkstoot.png"
+    },
+    {
+      "id": "bliksem",
+      "naam": "Chain Lightning",
+      "unlock_lv": 12,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 8,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "bliksem",
+        "type": "damage",
+        "doel": "alle_vijanden",
+        "radius_px": 160,
+        "power": 24,
+        "power_per_level": 2.4,
+        "element": "bliksem",
+        "bron_bestaand": "spells.gd:45; radius 160 ook P1 en SomData.SPELL_RANGE"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/bliksem.png"
+    },
+    {
+      "id": "bevriezen",
+      "naam": "Frost Snare",
+      "unlock_lv": 18,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 8,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "bevriezen",
+        "type": "damage",
+        "doel": "1",
+        "power": 40,
+        "power_per_level": 4,
+        "element": "ijs",
+        "slow_mult": 0.6,
+        "slow_ticks": 90,
+        "bron_bestaand": "spells.gd:78 + Orion-slow (P1)"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/bevriezen.png"
+    },
+    {
+      "id": "vuurbal",
+      "naam": "Fireball",
+      "unlock_lv": 25,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 8,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "vuurbal",
+        "type": "damage",
+        "doel": "1",
+        "power": 40,
+        "power_per_level": 4,
+        "element": "vuur",
+        "bron_bestaand": "spells.gd:12"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/vuurbal.png"
+    }
+  ],
+  "priest": [
+    {
+      "id": "genees",
+      "naam": "Minor Heal",
+      "unlock_lv": 1,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 4,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "genees",
+        "type": "heal",
+        "doel": "1_laagste_hp",
+        "power": 15,
+        "power_per_level": 2,
+        "element": "licht",
+        "bron_bestaand": "spells.gd:56; MP-kost en naam in P1, power/power_per_level uit de aangehaalde spreuk"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/genees.png"
+    },
+    {
+      "id": "staafstoot",
+      "naam": "Staff Smash",
+      "unlock_lv": 6,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 1.5,
+        "doel": "1",
+        "bron_bestaand": "som_data.gd SKILLS lotte/staafstoot"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/staafstoot.png"
+    },
+    {
+      "id": "grote_genezing",
+      "naam": "Major Heal",
+      "unlock_lv": 12,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 8,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "grote_genezing",
+        "type": "heal",
+        "doel": "1_laagste_hp_pct",
+        "power": 40,
+        "power_per_level": 4,
+        "element": "licht",
+        "bron_bestaand": "spells.gd:61",
+        "doelkeuze_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "doelkeuze_bron": "Forge 1-12: gelijk aan Minor Heal, laagste HP% in de party."
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/grote_genezing.png"
+    },
+    {
+      "id": "glans",
+      "naam": "Group Heal",
+      "unlock_lv": 18,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 15,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "glans",
+        "type": "heal",
+        "doel": "alle_levende_helden",
+        "radius_px": 96,
+        "power": 40,
+        "power_per_level": 3,
+        "element": "licht",
+        "bron_bestaand": "spells.gd:65 (power); radius 96 en groeps-heal uit P1"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/glans.png"
+    },
+    {
+      "id": "lichtkolom",
+      "naam": "Pillar of Light",
+      "unlock_lv": 25,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 15,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "lichtkolom",
+        "type": "damage",
+        "doel": "1",
+        "power": 80,
+        "power_per_level": 6,
+        "element": "licht",
+        "bron_bestaand": "spells.gd:67"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/lichtkolom.png"
+    }
+  ],
+  "psytech": [
+    {
+      "id": "vonk",
+      "naam": "Arc",
+      "unlock_lv": 1,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 4,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "vonk",
+        "type": "damage",
+        "doel": "1",
+        "power": 15,
+        "power_per_level": 2,
+        "element": "bliksem",
+        "bron_bestaand": "spells.gd:43"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/vonk.png"
+    },
+    {
+      "id": "prismaring",
+      "naam": "Prism Ring",
+      "unlock_lv": 6,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 0.8,
+        "radius_px": 32,
+        "doel": "rondom",
+        "bron_bestaand": "som_data.gd SKILLS kael/prismaring"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/prismaring.png"
+    },
+    {
+      "id": "bliksemflits",
+      "naam": "Lightning Flash",
+      "unlock_lv": 12,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 8,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "bliksemflits",
+        "type": "damage",
+        "doel": "1",
+        "power": 40,
+        "power_per_level": 4,
+        "element": "bliksem",
+        "bron_bestaand": "spells.gd:44"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/bliksemflits.png"
+    },
+    {
+      "id": "overbelasting",
+      "naam": "Overload",
+      "unlock_lv": 18,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 1.8,
+        "doel": "1",
+        "stagger_vulling_mult": 1.5,
+        "id_status": "definitief, gekozen door RPG CODE (p5_skill_ids.md, 01-12-2026)"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/overbelasting.png"
+    },
+    {
+      "id": "storm",
+      "naam": "Thunderstorm",
+      "unlock_lv": 25,
+      "kosten": {
+        "bron": "mp",
+        "waarde": 15,
+        "cooldown_s": 1.0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "SomData.B_CAST_COOLDOWN = 1.0 s (bestaande Action-spreuk-CD)."
+      },
+      "effect": {
+        "soort": "spreuk",
+        "bron_spreuk": "storm",
+        "type": "damage",
+        "doel": "alle_vijanden",
+        "radius_px": 160,
+        "power": 48,
+        "power_per_level": 3.6,
+        "element": "bliksem",
+        "bron_bestaand": "spells.gd:48; radius 160 uit P1"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/storm.png"
+    }
+  ],
+  "archer": [
+    {
+      "id": "scherpschot",
+      "naam": "Piercing Shot",
+      "unlock_lv": 1,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 1.6,
+        "doel": "1",
+        "bron_bestaand": "som_data.gd SKILLS orion/scherpschot"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/scherpschot.png"
+    },
+    {
+      "id": "pijlsalvo",
+      "naam": "Volley",
+      "unlock_lv": 6,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 0.8,
+        "doel": "vijanden_rond_doel",
+        "radius_px": 48,
+        "id_status": "definitief, gekozen door RPG CODE (p5_skill_ids.md, 01-12-2026)"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/pijlsalvo.png"
+    },
+    {
+      "id": "pinpijl",
+      "naam": "Pinning Arrow",
+      "unlock_lv": 12,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 1.0,
+        "doel": "1",
+        "slow_mult": 0.6,
+        "slow_ticks": 90,
+        "id_status": "definitief, gekozen door RPG CODE (p5_skill_ids.md, 01-12-2026)"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/pinpijl.png"
+    },
+    {
+      "id": "ontwijkschot",
+      "naam": "Evasive Shot",
+      "unlock_lv": 18,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 1.2,
+        "doel": "1",
+        "daarna": "gratis_dodge_terug",
+        "stamina_kost": 0,
+        "id_status": "definitief, gekozen door RPG CODE (p5_skill_ids.md, 01-12-2026)",
+        "dodge_afstand_px": 28.0,
+        "dodge_duur_ticks": 13,
+        "dodge_iframe_ticks": 15,
+        "dodge_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "dodge_bron": "P1: hergebruik dodge-pad, geen stamina. Getallen uit som_data.gd DODGE_DISTANCE_PX 28 / DURATION 13 / IFRAME 15."
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/ontwijkschot.png"
+    },
+    {
+      "id": "pijlenregen",
+      "naam": "Rain of Arrows",
+      "unlock_lv": 25,
+      "kosten": {
+        "bron": "wapenmeter",
+        "waarde": "vol",
+        "cooldown_ticks": 0,
+        "cooldown_status": "TEMPORARY ASSUMPTION, kalibratie in fase 10 (battle-sim)",
+        "cooldown_bron": "P1 noemt geen extra CD; de volle wapenmeter is de poort."
+      },
+      "effect": {
+        "soort": "techniek",
+        "mult": 1.3,
+        "doel": "rondom_doel",
+        "radius_px": 40,
+        "id_status": "definitief, gekozen door RPG CODE (p5_skill_ids.md, 01-12-2026)"
+      },
+      "fx": "OPEN",
+      "fx_pad_zodra_art": "assets/fx/skills/pijlenregen.png"
+    }
+  ],
+  "_startuitrusting": {
+    "bron": "P3_startwapen_tiers.md §3.1-3.3, D15 (startwapen + T1 harnas gratis).",
+    "bestand": "startwapens.json"
+  }
+}

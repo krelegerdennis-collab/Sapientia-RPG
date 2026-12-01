@@ -25,6 +25,7 @@ const GradeGear := preload("res://scripts/data/grade_gear.gd")
 const BerggrotData := preload("res://scripts/data/berggrot_data.gd")
 const ReleaseFlags := preload("res://scripts/data/release_flags.gd")
 const ArenaGear := preload("res://scripts/data/arena_shop_data.gd")
+const MpClassDataC := preload("res://scripts/mp/mp_class_data.gd")
 
 const MSG_NOT_OWNED := "You don't have that."
 const MSG_WRONG_SLOT := "That doesn't fit this slot."
@@ -56,6 +57,9 @@ static func stat_label(stat: String) -> String:
 
 
 static func item(id: String) -> Dictionary:
+	# MP-split fase 5: MP-gear (mp_*, alleen klasse-ids in "wie"); solo heeft geen mp_-ids.
+	if id.begins_with("mp_") and MpClassDataC.has_gear(id):
+		return MpClassDataC.gear(id)
 	if GameData.EQUIPMENT.has(id):
 		var it = GameData.EQUIPMENT[id]
 		return it if it is Dictionary else {}
@@ -70,6 +74,8 @@ static func item(id: String) -> Dictionary:
 
 
 static func is_equipment(id: String) -> bool:
+	if id.begins_with("mp_") and MpClassDataC.has_gear(id):
+		return true
 	if GameData.EQUIPMENT.has(id) or BerggrotData.has_gear(id) or GradeGear.has_item(id):
 		return true
 	return ReleaseFlags.arena_enabled() and ArenaGear.has_gear(id)

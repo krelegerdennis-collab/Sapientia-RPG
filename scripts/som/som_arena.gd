@@ -572,15 +572,35 @@ func register(m: Node) -> void:
 
 # ---------------------------------------------------------------- party
 func member(id: String) -> Dictionary:
+	if mp_seats_live():
+		return _mp_seat_member(id)
 	return GameState.member(id) if GameState.has_member(id) else {}
 
 
-## De bestuurde held.
+## De bestuurde held. In MP geen terugval op party[0]/Dax (PLAN §4).
 func hero() -> Dictionary:
 	var h := member(active_id)
-	if h.is_empty() and not GameState.party.is_empty():
+	if h.is_empty() and not mp_seats_live() and not GameState.party.is_empty():
 		return GameState.party[0]
 	return h
+
+
+## MP-split fase 5: in MP met gebouwde stoelen leest de arena GameState.mp.seats.
+func mp_seats_live() -> bool:
+	return GameState.in_mp() and GameState.mp != null and GameState.mp.has_seats()
+
+
+## Seat-id ("mp_s1") of de arena-held-id van een stoel; bij dubbele klasse wint de eigen stoel.
+func _mp_seat_member(id: String) -> Dictionary:
+	var seat: int = GameState.mp.seat_of_id(id)
+	if seat < 0 and str(_coop_slots.get(coop_local_slot, "")) == id:
+		seat = coop_local_slot
+	if seat < 0:
+		for slot in _coop_slots.keys():
+			if str(_coop_slots[slot]) == id:
+				seat = int(slot)
+				break
+	return GameState.mp.seat_hero(seat) if seat >= 0 else {}
 
 
 func is_alive(id: String) -> bool:
@@ -3636,6 +3656,8 @@ func _roster_room(roster: Array) -> String:
 func _install_seats(session: Node, roster: Array) -> void:
 	var sc := SeatCtrl.new()
 	sc.configure(_roster_room(roster), coop_sim_host, coop_local_slot)
+	if mp_seats_live():
+		sc.mp_heroes = GameState.mp.seats
 	if session != null and "room_code" in session and str(session.room_code) != "":
 		sc.room_code = str(session.room_code)
 	sc.assign(roster)

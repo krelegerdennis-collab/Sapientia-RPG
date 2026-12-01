@@ -1,0 +1,205 @@
+{
+  "_bron": "P3_startwapen_tiers.md §3.1-3.3, goedgekeurd D15: startwapen + T1 helm/harnas (Warrior ook schild) gratis. Ids: mp_<klasse>_wapen_t1, mp_<lijn>_<vak>_t1. wie = klasse-id.",
+  "_niet_meer_open": true,
+  "items": [
+    {
+      "id": "mp_warrior_wapen_t1",
+      "naam": "Recruit Sword",
+      "slot": "wapen",
+      "tier": 1,
+      "wie": [
+        "warrior"
+      ],
+      "atk": 5
+    },
+    {
+      "id": "mp_archer_wapen_t1",
+      "naam": "Recruit Bow",
+      "slot": "wapen",
+      "tier": 1,
+      "wie": [
+        "archer"
+      ],
+      "atk": 5,
+      "type": "boog"
+    },
+    {
+      "id": "mp_mage_wapen_t1",
+      "naam": "Recruit Rod",
+      "slot": "wapen",
+      "tier": 1,
+      "wie": [
+        "mage"
+      ],
+      "atk": 2,
+      "mag": 5
+    },
+    {
+      "id": "mp_priest_wapen_t1",
+      "naam": "Recruit Scepter",
+      "slot": "wapen",
+      "tier": 1,
+      "wie": [
+        "priest"
+      ],
+      "atk": 3,
+      "mag": 4,
+      "mdef": 1
+    },
+    {
+      "id": "mp_psytech_wapen_t1",
+      "naam": "Recruit Prism",
+      "slot": "wapen",
+      "tier": 1,
+      "wie": [
+        "psytech"
+      ],
+      "atk": 5,
+      "mag": 3,
+      "type": "prisma"
+    },
+    {
+      "id": "mp_zwaar_schild_t1",
+      "naam": "Recruit Shield",
+      "slot": "schild",
+      "tier": 1,
+      "wie": [
+        "warrior"
+      ],
+      "def": 2,
+      "mdef": 0
+    },
+    {
+      "id": "mp_zwaar_helm_t1",
+      "naam": "Recruit Helm",
+      "slot": "helm",
+      "tier": 1,
+      "wie": [
+        "warrior"
+      ],
+      "def": 1,
+      "mdef": 1
+    },
+    {
+      "id": "mp_zwaar_harnas_t1",
+      "naam": "Recruit Armor",
+      "slot": "harnas",
+      "tier": 1,
+      "wie": [
+        "warrior"
+      ],
+      "def": 4,
+      "mdef": 1
+    },
+    {
+      "id": "mp_middel_helm_t1",
+      "naam": "Recruit Cap",
+      "slot": "helm",
+      "tier": 1,
+      "wie": [
+        "archer"
+      ],
+      "def": 1,
+      "mdef": 1
+    },
+    {
+      "id": "mp_middel_harnas_t1",
+      "naam": "Recruit Jacket",
+      "slot": "harnas",
+      "tier": 1,
+      "wie": [
+        "archer"
+      ],
+      "def": 3,
+      "mdef": 1
+    },
+    {
+      "id": "mp_licht_helm_t1",
+      "naam": "Recruit Hood",
+      "slot": "helm",
+      "tier": 1,
+      "wie": [
+        "mage",
+        "priest",
+        "psytech"
+      ],
+      "def": 1,
+      "mdef": 1,
+      "mag": 0
+    },
+    {
+      "id": "mp_licht_harnas_t1",
+      "naam": "Recruit Robe",
+      "slot": "harnas",
+      "tier": 1,
+      "wie": [
+        "mage",
+        "priest",
+        "psytech"
+      ],
+      "def": 1,
+      "mdef": 2,
+      "mag": 0
+    }
+  ],
+  "start_per_klasse": {
+    "warrior": {
+      "wapen": "mp_warrior_wapen_t1",
+      "schild": "mp_zwaar_schild_t1",
+      "helm": "mp_zwaar_helm_t1",
+      "harnas": "mp_zwaar_harnas_t1"
+    },
+    "archer": {
+      "wapen": "mp_archer_wapen_t1",
+      "helm": "mp_middel_helm_t1",
+      "harnas": "mp_middel_harnas_t1"
+    },
+    "mage": {
+      "wapen": "mp_mage_wapen_t1",
+      "helm": "mp_licht_helm_t1",
+      "harnas": "mp_licht_harnas_t1"
+    },
+    "priest": {
+      "wapen": "mp_priest_wapen_t1",
+      "helm": "mp_licht_helm_t1",
+      "harnas": "mp_licht_harnas_t1"
+    },
+    "psytech": {
+      "wapen": "mp_psytech_wapen_t1",
+      "helm": "mp_licht_helm_t1",
+      "harnas": "mp_licht_harnas_t1"
+    }
+  },
+  "startwapen_stats": {
+    "warrior": {
+      "naam": "Recruit Sword",
+      "atk": 5
+    },
+    "archer": {
+      "naam": "Recruit Bow",
+      "atk": 5
+    },
+    "mage": {
+      "naam": "Recruit Rod",
+      "atk": 2,
+      "mag": 5
+    },
+    "priest": {
+      "naam": "Recruit Scepter",
+      "atk": 3,
+      "mag": 4,
+      "mdef": 1
+    },
+    "psytech": {
+      "naam": "Recruit Prism",
+      "atk": 5,
+      "mag": 3
+    }
+  },
+  "notities": [
+    "T2-T5 staan in P3 §3.2-3.3 en P4 (fase 11), niet nodig om fase 5 te starten.",
+    "Harnas-namen (Recruit Helm/Cap/Hood/Armor/Jacket/Robe/Shield) zijn Engels naar het P3-patroon Recruit + type; P3 noemt de T1-harnasstukken niet bij eigennaam, alleen de stats. Stats zijn P3, namen zijn een conventie voor de ids.",
+    "Nieuwe types boog en prisma: P3 keuze 2, D15.",
+    "Geen schild voor Priest: P3 keuze 5, D15."
+  ]
+}
