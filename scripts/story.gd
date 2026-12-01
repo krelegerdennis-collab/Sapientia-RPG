@@ -168,6 +168,8 @@ func pick(event_id: String, arg := "") -> Dictionary:
 ## Object-trigger. true = er loopt nu een event (het object doet verder niets).
 ## origin: zie current_origin (story_object geeft "examine" mee).
 func trigger(event_id: String, _source: Node = null, arg := "", origin := "") -> bool:
+	if GameState.in_mp():
+		return false
 	if event_id == "":
 		return false
 	if running:
@@ -182,6 +184,8 @@ func trigger(event_id: String, _source: Node = null, arg := "", origin := "") ->
 const Wm1VideoSlot := preload("res://scripts/data/wm1_dormant_video_slot.gd")
 
 func run(event_id: String, arg := "", origin := "") -> void:
+	if GameState.in_mp():
+		return
 	if running:
 		return
 	if event_id == "noor_ontmoeting":
@@ -441,6 +445,8 @@ func map_key(path: String) -> String:
 
 ## Wordt door map.gd aangeroepen zodra een map klaar is.
 func map_ready(map: Node) -> void:
+	if GameState.in_mp():
+		return
 	scheduled = {}
 	_shake_left = 0.0
 	var key := map_key(map.scene_file_path)

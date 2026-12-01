@@ -41,6 +41,7 @@ const MpCharacterCreate := preload("res://scripts/ui/mp_character_create.gd")
 const CoopLobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
 const OnlineHalScript := preload("res://scripts/coop/online_hal.gd")
 const ONLINE_HALL_SCENE := "res://scenes/coop/online_hal.tscn"
+const MpSession := preload("res://scripts/mp/mp_session.gd")
 const BACKDROP := "res://assets/battle/bibliotheek.png"
 const TITLE_MAIN := "res://assets/ui/title_main.png"   # hoofdpagina 384x216 (titel zit in de plaat)
 const TITLE_BG := "res://assets/ui/title_bg.png"
@@ -691,6 +692,8 @@ func _on_mp_play(index: int) -> void:
 		return
 	OnlineHalScript.entry_profile = CoopLobbyScreen.online_packet(row)
 	OnlineHalScript.entry_slot_index = index
+	if not GameState.enter_mp(MpSession.new(), true):
+		return
 	set_process(false)
 	get_tree().change_scene_to_file(ONLINE_HALL_SCENE)
 

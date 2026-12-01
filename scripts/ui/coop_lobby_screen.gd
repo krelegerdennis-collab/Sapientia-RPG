@@ -724,6 +724,7 @@ func _on_back() -> void:
 
 
 func _leave_to_title() -> void:
+	GameState.exit_mp()
 	GameState.coop_end_session()
 	_teardown_net()
 	leave_requested.emit()
