@@ -8,6 +8,7 @@ const UiStyleC := preload("res://scripts/ui/ui_style.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Protocol := preload("res://scripts/net/net_protocol.gd")
 const MpCharacterC := preload("res://scripts/mp/mp_character.gd")
+const MpProgressC := preload("res://scripts/mp/mp_progress.gd")
 const LobbyScript := preload("res://scripts/net/lan_lobby.gd")
 const DiscoveryScript := preload("res://scripts/net/lan_discovery.gd")
 const UiTouchC := preload("res://scripts/ui/ui_touch.gd")
@@ -343,6 +344,8 @@ static func online_packet(src: Dictionary) -> Dictionary:
 	var look_v: Variant = row.get("look", {})
 	# MP-split fase 5: stat-sleutel (lv + gear) van het MP-personage; de host valideert.
 	var stat := MpCharacterC.from_slot(row).stat_key()
+	# Fase 6: met de opgeslagen MP-voortgang (level/colo_best uit user://mp/progress.json).
+	stat = MpCharacterC.from_slot(MpProgressC.with_progress(row)).stat_key()
 	if look_v is PackedByteArray:
 		return {"uid": str(row.get("uid", "")), "name": str(row.get("name", "")), "class": class_id, "look": look_v, "stat": stat}
 	var look := {}

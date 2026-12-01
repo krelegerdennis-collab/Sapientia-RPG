@@ -83,6 +83,7 @@ const MapSprite := preload("res://scripts/map_sprite.gd")
 const CombatZones := preload("res://scripts/som/combat_zones.gd")
 const CombatRoots := preload("res://scripts/som/combat_roots.gd")
 const CombatStamina := preload("res://scripts/som/combat_stamina.gd")
+const MpRunLedgerC := preload("res://scripts/mp/mp_run_ledger.gd")
 const RING_ACTION := "som_ring"
 const SWITCH_ACTION := "som_switch"
 const DODGE_ACTION := "som_dodge"
@@ -146,6 +147,8 @@ var coop_mode := false
 var coop_sim_host := false
 ## Eén keer per arena: Easy-vloerherstel (50% en, op vloer 5, rust + apply_rest).
 var _easy_entry_done := false
+## MP-split fase 6: gewone vijanden op deze vloer (bij de eerste kill vastgezet; -1 = nog niet).
+var _mp_floor_troops := -1
 var coop_local_slot := -1
 ## Wipe alleen als elke meewerkende stoel down is. Solo blijft arena.down + _party_down.
 var coop_wiped := false
@@ -568,6 +571,34 @@ func register(m: Node) -> void:
 		tg.configure(SomActionAttacks.attack(aid), SomActionAttacks.cooldown_ms(room.room_id, room.tier()))
 		entry["tg"] = tg
 	enemies[m] = entry
+
+
+## MP-split fase 6: kill-beloning volgens P8 (budget per vloer, baasvloer 40/60) in MpSession.ledger.
+## Elke stoel-held krijgt de volle EXP live (level-up, modusplafond) en het goud; drops per stoel.
+func _mp_credit_kill(m: Node, e: Dictionary) -> Dictionary:
+	var out := {"exp": 0, "gold": 0, "got": []}
+	if not OnlineDlsRun.active or GameState.mp == null:
+		return out
+	var boss_kill: bool = m.get("boss") == true
+	if _mp_floor_troops < 0:
+		var left := 0
+		for k in enemies.keys():
+			if is_instance_valid(k) and k.get("boss") != true:
+				left += 1
+		_mp_floor_troops = maxi(1, left + (0 if boss_kill else 1))
+	var res := MpRunLedgerC.credit_kill(GameState.mp, OnlineDlsRun.mode, OnlineDlsRun.floor_no, _mp_floor_troops, boss_kill)
+	out["exp"] = int(res["exp"])
+	out["gold"] = int(res["gold"])
+	var lines: Array[String] = [SomData.TXT_EXP % [out["exp"], out["gold"]]]
+	lines.append_array(res["messages"])
+	for d in e["drops"]:
+		if typeof(d) == TYPE_DICTIONARY and GameData.ITEMS.has(str(d.get("item", ""))) and rng.randf() < float(d.get("chance", 0.0)):
+			var id := str(d["item"])
+			MpRunLedgerC.credit_item(GameState.mp, id, 1)
+			(out["got"] as Array).append(id)
+			lines.append(SomData.TXT_GOT % PartyActions.item_name(id))
+	_say("\n".join(lines))
+	return out
 
 
 # ---------------------------------------------------------------- party
@@ -1486,7 +1517,14 @@ func _defeat_enemy(m: Node) -> void:
 	var gained_exp := 0
 	var gained_gold := 0
 	var got: Array = []
-	if not arena_mode:
+	# MP-split fase 6 (§5, D8): in MP gaat de kill naar het run-ledger (alleen de host), nooit naar story-goud.
+	var mp_kill := mp_seats_live()
+	if mp_kill and coop_sim_host:
+		var mp_res := _mp_credit_kill(m, e)
+		gained_exp = int(mp_res["exp"])
+		gained_gold = int(mp_res["gold"])
+		got = mp_res["got"]
+	if not arena_mode and not mp_kill:
 		gained_exp = int(e["exp"])
 		gained_gold = int(e["gold"])
 		GameState.add_gold(gained_gold)

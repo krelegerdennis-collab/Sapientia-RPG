@@ -961,6 +961,7 @@ func _ready() -> void:
 	# MP-split fase 3 MP-switch (enter/exit_mp, save-guards, runner-only): of  godot -- --mpswitchtest  (scripts/tests/mp_switch_tests.gd).
 	# MP-split fase 4 MpStore (user://mp/characters.json, runner-only): of  godot -- --mpstoretest  (scripts/tests/mp_store_tests.gd).
 	# MP-split fase 5 MP-personage/party (runner-only): of  godot -- --mppartytest  (scripts/tests/mp_party_tests.gd).
+	# MP-split fase 6 beloningen (ledger, level-up, bundel + ACK, D16; runner-only): of  godot -- --mprewardtest  (scripts/tests/mp_reward_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -1164,7 +1165,8 @@ func _ready() -> void:
 			["--mpswitchtest", "res://scripts/tests/mp_switch_tests.gd", "MpSwitchTest", "mpswitchtest"],
 			["--mpstoretest", "res://scripts/tests/mp_store_tests.gd", "MpStoreTest", "mpstoretest"],
 			["--lobbyreturntest", "res://scripts/tests/lobby_return_tests.gd", "LobbyReturnTest", "lobbyreturntest"],
-			["--mppartytest", "res://scripts/tests/mp_party_tests.gd", "MpPartyTest", "mppartytest"]]:
+			["--mppartytest", "res://scripts/tests/mp_party_tests.gd", "MpPartyTest", "mppartytest"],
+			["--mprewardtest", "res://scripts/tests/mp_reward_tests.gd", "MpRewardTest", "mprewardtest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):

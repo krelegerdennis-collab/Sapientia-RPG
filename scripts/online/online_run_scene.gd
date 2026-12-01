@@ -11,6 +11,11 @@ const Run := preload("res://scripts/online/online_dls_run.gd")
 const Floor := preload("res://scripts/online/online_dls_floor.gd")
 const Protocol := preload("res://scripts/net/net_protocol.gd")
 const MpPartyBuilderC := preload("res://scripts/mp/mp_party_builder.gd")
+const MpRunLedgerC := preload("res://scripts/mp/mp_run_ledger.gd")
+const MpRewardRulesC := preload("res://scripts/mp/mp_reward_rules.gd")
+const MpProgressC := preload("res://scripts/mp/mp_progress.gd")
+const MpLevelC := preload("res://scripts/mp/mp_level.gd")
+const OnlineRewardC := preload("res://scripts/net/online_reward.gd")
 const LobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
 const UiMenu := preload("res://scripts/ui/ui_menu.gd")
 const UiStyleC := preload("res://scripts/ui/ui_style.gd")
@@ -47,6 +52,10 @@ var _hud: CanvasLayer
 var _leave_btn: Button
 var _loading := false
 var _return_asked := false
+## MP-split fase 6: volgnummer van de uitbetalingen in deze run (grant-sleutel host-eigen stoel).
+var _mp_pay_seq := 0
+## Vloeren waarvan het kisten-deel al betaald is (niet opnieuw bij heen-en-weer lopen).
+var _mp_cleared := {}
 
 
 func _ready() -> void:
@@ -69,6 +78,7 @@ func _process(_delta: float) -> void:
 	if leaving or _loading or lobby == null or not lobby.is_host:
 		return
 	if Run.exit_reached or Run.returned_to_hall:
+		_mp_pay_floor(Run.exit_reached)
 		Run.exit_reached = false
 		Run.returned_to_hall = false
 		_end_run(END_RUN_DONE, MSG_RUN_DONE)
@@ -118,6 +128,7 @@ func room_exit(spawn: String, target_map: String) -> void:
 	if lobby == null or not lobby.is_host or leaving or _loading:
 		return
 	if spawn == "uitgang" or spawn == "hal":
+		_mp_pay_floor(spawn == "uitgang")
 		_end_run(END_RUN_DONE, MSG_RUN_DONE)
 		return
 	if target_map != Floor.ONLINE_SCENE:
@@ -130,6 +141,10 @@ func room_exit(spawn: String, target_map: String) -> void:
 	if next == Run.floor_no:
 		return
 	var body := {"seed": Run.run_seed, "mode": Run.mode, "floor": next, "spawn": spawn}
+	# MP-split fase 6 (D9): vloer geclearde → bundel + ACK per stoel; levels mee naar de gasten (D8).
+	if spawn == "omhoog":
+		_mp_pay_floor(true)
+	_mp_add_levels(body)
 	lobby.host_start_game(body)
 	_goto_floor(next, spawn)
 
@@ -207,6 +222,7 @@ func _on_start_game() -> void:
 	if lobby == null or lobby.is_host or leaving:
 		return
 	var body := lobby.start_body
+	_mp_apply_levels(body)
 	var floor_no := int(body.get("floor", Run.floor_no))
 	if int(body.get("seed", Run.run_seed)) != Run.run_seed or floor_no == Run.floor_no:
 		return
@@ -264,6 +280,9 @@ func _end_run(reason: String, message: String) -> void:
 	# Tegen een dubbele zachte SESSION_END: de run is al aan het eindigen.
 	if leaving:
 		return
+	# Fase 6 (§6): wat nog in het ledger staat is niet geclearde voortgang; dat vervalt.
+	if GameState.in_mp():
+		MpRunLedgerC.discard(GameState.mp)
 	if lobby != null and lobby.is_host and lobby.phase == LanLobby.Phase.IN:
 		lobby.broadcast_session_end(reason)
 	if Protocol.session_end_is_soft(reason):
@@ -332,6 +351,62 @@ func _back_to_hall(message: String, send_leave: bool) -> void:
 	LobbyScreen.hall_message = message
 	if is_inside_tree() and get_tree().current_scene == self:
 		get_tree().change_scene_to_file.call_deferred(HALL_SCENE)
+
+
+# --- MP-split fase 6: beloningen (PLAN §5/§6, D8/D9) ---------------------------
+
+## Host: ledger van elke menselijke stoel als bundel uit. Eigen stoel direct naar MpProgress,
+## gasten via REWARD_BUNDLE (+ "mp"); de gast schrijft en ACKt. AI-stoelen krijgen niets.
+## cleared = de vloer is gehaald: dan komt het kisten-deel van het goud erbij (één keer per vloer).
+func _mp_pay_floor(cleared: bool) -> void:
+	if lobby == null or not lobby.is_host or not GameState.in_mp() or GameState.mp == null or not GameState.mp.has_seats():
+		return
+	var mp_s: MpSession = GameState.mp
+	if cleared and not _mp_cleared.has(Run.floor_no):
+		_mp_cleared[Run.floor_no] = true
+		MpRunLedgerC.credit_floor_clear(mp_s, Run.mode, Run.floor_no)
+	var session_id := absi(Run.run_seed) % 2147483647
+	for row_v in lobby.slots:
+		var row: Dictionary = row_v
+		var seat := int(row.get("slot", -1))
+		var uid := str(row.get("uid", "")).to_lower()
+		if not mp_s.seats.has(seat):
+			continue
+		var bundle := MpRunLedgerC.take_mp(mp_s, seat, Run.mode, Run.floor_no if cleared else maxi(0, Run.floor_no - 1))
+		if uid == "" or str(row.get("wire_controller", row.get("controller", ""))) == Protocol.CTRL_AI:
+			continue
+		_mp_pay_seq += 1
+		if seat == lobby.local_slot:
+			var key := OnlineRewardC.grant_key(str(session_id), _mp_pay_seq, uid)
+			MpProgressC.apply(uid, MpRewardRulesC.read_mp(bundle), key)
+		else:
+			lobby.send_mp_reward(int(row.get("peer_id", 0)), session_id, _mp_pay_seq, bundle)
+
+
+## Host: levels van alle stoelen in de START_GAME-body (optioneel veld; oude gasten negeren het).
+func _mp_add_levels(body: Dictionary) -> void:
+	if not GameState.in_mp() or GameState.mp == null or not GameState.mp.has_seats():
+		return
+	var lv := {}
+	for seat in GameState.mp.seats.keys():
+		var h: Dictionary = GameState.mp.seat_hero(int(seat))
+		lv[str(seat)] = [int(h.get("level", 1)), int(h.get("exp", 0))]
+	body["mp_lv"] = lv
+
+
+## Gast: levels uit START_GAME op de stoel-helden (zelfde stats als de host).
+func _mp_apply_levels(body: Dictionary) -> void:
+	var lv_v: Variant = body.get("mp_lv", null)
+	if not (lv_v is Dictionary) or not GameState.in_mp() or GameState.mp == null:
+		return
+	for k in (lv_v as Dictionary).keys():
+		var seat := int(str(k)) if str(k).is_valid_int() else -1
+		var pair_v: Variant = (lv_v as Dictionary)[k]
+		if not GameState.mp.seats.has(seat) or not (pair_v is Array) or (pair_v as Array).size() != 2:
+			continue
+		var pair: Array = pair_v
+		MpLevelC.set_level(GameState.mp.seat_hero(seat), clampi(int(pair[0]), 1, MpRewardRulesC.LEVEL_CAP),
+				clampi(int(pair[1]), 0, MpRewardRulesC.GameDataC.exp_for_level(MpRewardRulesC.LEVEL_CAP)))
 
 
 func _build_hud() -> void:
