@@ -45,7 +45,10 @@ Geen MP-voortgang gaat ooit naar een story-save (getest: solo-goud gelijk, geen 
 - Opslag: `colo_best[mode]` naast `best_floor` in `progress.json`; na de ACK `max(colo_best, k)` (bundelveld `colo_wave`).
 - De host leest het uit de roster: stat-sleutel `cb` {mode: 0..10}, door de host geklemd (`MpStatKey.sanitize`); de gast
   kan het alleen via een host-bundel verhogen.
-- Afronding per golf: Easy eerste clear +30% = 679 (per golf afgerond) tegen 677 in de P5-tabel (die rondt de som).
+- Afronding per golf (besloten door RPG FORGE): eerste clear bij max +30% is 679 / 851 / 1219 (Easy / Normal / Hard). De P5-tabel (677 / 849 / 1218) rondt de som één keer.
+
+## Bekend punt
+- `max_hp` boven 255 bereikt gasten pas op de volgende vloer (bestaande 8-bits snapshot), tot fase 5b.
 
 ## Keuzes (TEMPORARY ASSUMPTION, voor RPG FORGE)
 - Het kisten-deel (30% goud) wordt in fase 6 bij de vloer-clear betaald (één keer per vloer per run), niet via kisten.

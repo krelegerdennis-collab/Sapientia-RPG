@@ -145,11 +145,18 @@ func _colo() -> void:
 	check("EXP op plafond: 0, goud blijft", int(RulesC.colo_wave_reward("easy", 3, 10, 0, 1215)["exp"]) == 0
 			and int(RulesC.colo_wave_reward("easy", 3, 10, 0, 1215)["gold"]) == 36)
 	check("na ACK: colo_best = max", RulesC.colo_best_after(4, 6) == 6 and RulesC.colo_best_after(7, 3) == 7)
-	var first_total := 0
-	for k in range(1, 11):
-		first_total += int(RulesC.colo_wave_reward("easy", k, 0, 30, 0)["gold"])
-	print("INFO  Easy eerste clear +30%% per golf afgerond: %d (P5-tabel rondt de som: 677)" % first_total)
-	check("Easy eerste clear +30%: 677 ± afronding per golf", absi(first_total - 677) <= 5)
+	# D16: afronding per golf (besloten door RPG FORGE). P5-tabel rondde de som één keer: 677 / 849 / 1218.
+	const FIRST_CLEAR := {"easy": 679, "normal": 851, "hard": 1219}
+	const BASE_GOLD := {"easy": 521, "normal": 653, "hard": 937}
+	for mode in RulesC.MODES:
+		var first_total := 0
+		var repeat_total := 0
+		for k in range(1, 11):
+			first_total += int(RulesC.colo_wave_reward(mode, k, 0, 30, 0)["gold"])
+			# colo_best al op 10: elke golf k ≤ 10 is herhaling, 100% basis, geen bonus.
+			repeat_total += int(RulesC.colo_wave_reward(mode, k, 10, 30, 0)["gold"])
+		check("%s eerste clear +30%% per golf = %d" % [mode, int(FIRST_CLEAR[mode])], first_total == int(FIRST_CLEAR[mode]))
+		check("%s herhaling: 100%% basis, geen bonus (%d)" % [mode, int(BASE_GOLD[mode])], repeat_total == int(BASE_GOLD[mode]))
 	# De host leest colo_best uit de roster; de stat-sleutel klemt (gast kan geen 99 sturen).
 	var key := MpStatKeyC.sanitize("warrior", {"lv": 3, "eq": [], "cb": {"easy": 99, "normal": 4, "zzz": 5}})
 	check("stat-sleutel: cb geklemd op 10, onbekende modus weg", key.get("cb", {}) == {"easy": 10, "normal": 4})
