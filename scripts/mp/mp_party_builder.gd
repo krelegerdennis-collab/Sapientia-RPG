@@ -59,6 +59,25 @@ static func build_hero(seat: int, class_id: String, display_name: String, stat: 
 	return h
 
 
+## Fase 6 → 5b-interface (P5b_SPEC §7 I6-1): na een level-up skills en spell_level van het huidige level
+## op de held zetten; geeft de NIEUW ontgrendelde skill-ids terug (voor toast/FX). Idempotent: een tweede
+## aanroep op hetzelfde level geeft []. Alleen data; geen skill-logica, cooldowns of "spells" (dat is 5b).
+static func sync_hero(hero: Dictionary) -> Array[String]:
+	var cls := str(hero.get("mp_class", ""))
+	var lv := clampi(int(hero.get("level", 1)), MpCharacterC.LEVEL_MIN, MpCharacterC.LEVEL_CAP)
+	var old: Array = hero.get("skills", []) if hero.get("skills", []) is Array else []
+	var now := MpClassDataC.skill_ids_at(cls, lv)
+	var fresh: Array[String] = []
+	for id in now:
+		if not old.has(id):
+			fresh.append(id)
+	hero["skills"] = now
+	var sl := MpClassDataC.spell_level_at(cls, lv)
+	if sl > 0:
+		hero["spell_level"] = sl
+	return fresh
+
+
 ## Startsleutel voor een nieuw personage: lv 1 + P3-startuitrusting.
 static func starter_key(class_id: String) -> Dictionary:
 	return {"lv": MpCharacterC.LEVEL_MIN, "eq": MpClassDataC.starter_gear(class_id)}
