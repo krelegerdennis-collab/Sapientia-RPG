@@ -2,6 +2,7 @@ extends Node
 ## MP-split fase 4: MpStore, pad-guards, geen migratie online_profile.  godot --path . -- --mpstoretest
 
 const MpStore := preload("res://scripts/mp/mp_store.gd")
+const MpSession := preload("res://scripts/mp/mp_session.gd")
 const OnlineProfile := preload("res://scripts/online/online_profile.gd")
 const OLD_PROFILE := "user://online_profile.json"
 const STORY := "user://mpstoretest_save_1.json"
@@ -74,6 +75,28 @@ func _persist_and_atomic() -> void:
 	check("beide slots geladen", c.has_slot(0) and c.has_slot(1))
 	var ruw := FileAccess.get_file_as_string(MpStore.PATH)
 	check("json bevat versie", ruw.find("\"version\"") >= 0 and ruw.find("\"slots\"") >= 0)
+
+
+func _mp_load_guards() -> void:
+	GameState.new_game("Guard")
+	GameState.gold = 77
+	var sess := MpSession.new()
+	check("enter titel", GameState.enter_mp(sess, true))
+	check("load_game geblokkeerd", not GameState.load_game(STORY))
+	check("apply_state geblokkeerd", not GameState.apply_state({"map": "x", "party": [{"id": "dennis"}]}))
+	check("solo gold 77", GameState.solo_player.gold == 77)
+	GameState.exit_mp()
+
+
+func _double_enter_mp() -> void:
+	var eerste := MpSession.new()
+	eerste.player.gold = 5
+	check("enter 1", GameState.enter_mp(eerste, true))
+	var tweede := MpSession.new()
+	tweede.player.gold = 99
+	check("enter 2 vervangt", GameState.enter_mp(tweede, true))
+	check("actieve sessie is tweede", GameState.mp == tweede and GameState.gold == 99)
+	GameState.exit_mp()
 
 
 func _run() -> void:

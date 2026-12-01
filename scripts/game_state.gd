@@ -113,11 +113,12 @@ func enter_mp(session: MpSession, allow_title := false) -> bool:
 	if session == null:
 		push_error("enter_mp: null session")
 		return false
-	if mp != null:
-		push_warning("enter_mp: sessie was al actief")
 	if not _mp_switch_scene_ok(allow_title):
 		push_error("enter_mp: alleen op titel (expliciet) of MP-hub (R1)")
 		return false
+	if mp != null:
+		push_warning("enter_mp: sessie was al actief — oude sessie wordt beëindigd")
+		exit_mp()
 	mp = session
 	active = session.player
 	world = session.world
@@ -2387,6 +2388,9 @@ func save_game(tile: Vector2i, facing: Vector2i, path := "", autosave_reason := 
 ## Schrijft eerst een volledig .tmp-bestand (flush + close), controleert het en vervangt
 ## pas dan het doel via rename. De goede oude save blijft als .bak bewaard.
 func _write_save_atomic(path: String, tmp: String, text: String) -> bool:
+	if in_mp() and _story_save_path_blocked(path):
+		push_warning("MP-split: schrijven naar verhaalpad geblokkeerd: %s" % path)
+		return false
 	_remove_file(tmp)
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -2644,6 +2648,10 @@ static func save_file_is_newer(d: Dictionary) -> bool:
 ## v0.11: 'path' = welke save ("" = de handmatige).
 ## 'gelezen' = de save die de aanroeper net al gelezen heeft (slotlijst/Doorgaan): dan geen derde parse.
 func load_game(path := "", gelezen: Dictionary = {}) -> bool:
+	if in_mp():
+		push_warning("load_game: geblokkeerd tijdens MP-sessie")
+		game_loaded.emit(path if path != "" else save_path, false)
+		return false
 	som_mode = false      # SoM-proef: een geladen spel is altijd het gewone (turn-based) spel
 	var d: Dictionary
 	var src: Dictionary = {}
@@ -2699,6 +2707,9 @@ static func _checkpoint_from(c) -> Dictionary:
 ## Zet alle voortgang uit een save-Dictionary terug (load_game, en v0.19 de respawn op het
 ## checkpoint). false = geen geldige data.
 func apply_state(d: Dictionary) -> bool:
+	if in_mp():
+		push_warning("apply_state: geblokkeerd tijdens MP-sessie")
+		return false
 	# v0.11: elke sleutel met een standaardwaarde; ontbrekende of verkeerde velden (oudere
 	# of nieuwere saves) laten het spel nooit vastlopen.
 	if d.is_empty() or not d.has("map") or not (d.get("party") is Array):
