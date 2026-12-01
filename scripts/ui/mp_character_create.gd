@@ -7,14 +7,16 @@ signal cancelled()
 
 const UiMenu := preload("res://scripts/ui/ui_menu.gd")
 const UiStyleC := preload("res://scripts/ui/ui_style.gd")
-const Profile := preload("res://scripts/online/online_profile.gd")
+const MpStore := preload("res://scripts/mp/mp_store.gd")
+const OnlineProfile := preload("res://scripts/online/online_profile.gd")
 
 const LAYER := 21
 const CLASS_IDS: Array[String] = ["warrior", "mage", "priest", "psytech", "archer"]
 const TOUCH_H := 25.0
 
 var slot_index := 0
-var _store: OnlineProfile
+var _store: MpStore = null
+var _legacy: OnlineProfile = null
 var _edit: LineEdit
 var _class_id := "warrior"
 var _class_buttons: Dictionary = {}
@@ -23,9 +25,12 @@ var _error: Label
 
 func _ready() -> void:
 	layer = LAYER
-	if _store == null:
-		_store = Profile.new()
-	_store.load_profile()
+	if _store == null and _legacy == null:
+		_store = MpStore.new()
+	if _store != null:
+		_store.load_profile()
+	elif _legacy != null:
+		_legacy.load_profile()
 	var root := Control.new()
 	root.theme = load(UiMenu.THEME_PATH)
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -46,7 +51,7 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 4)
 	col.add_child(row)
 	_edit = LineEdit.new()
-	_edit.max_length = Profile.NAME_MAX
+	_edit.max_length = OnlineProfile.NAME_MAX
 	_edit.virtual_keyboard_enabled = true
 	_edit.custom_minimum_size = Vector2(100, 28)
 	_edit.placeholder_text = "Name"
@@ -84,9 +89,15 @@ func _ready() -> void:
 	_edit.grab_focus.call_deferred()
 
 
-func setup(store: OnlineProfile, index: int) -> void:
-	_store = store
+## MpStore op titel; runner (--cooponlymenutest) mag nog OnlineProfile meegeven.
+func setup(store, index: int) -> void:
 	slot_index = index
+	_store = null
+	_legacy = null
+	if store is MpStore:
+		_store = store
+	elif store is OnlineProfile:
+		_legacy = store
 
 
 func _pick_class(cid: String) -> void:
@@ -102,7 +113,7 @@ func _filter_name(raw: String) -> String:
 		var c := raw.unicode_at(i)
 		if (c >= 65 and c <= 90) or (c >= 97 and c <= 122):
 			out += raw.substr(i, 1)
-		if out.length() >= Profile.NAME_MAX:
+		if out.length() >= OnlineProfile.NAME_MAX:
 			break
 	return out
 
@@ -112,7 +123,11 @@ func _on_create() -> void:
 	if naam == "":
 		_error.text = "Enter a name."
 		return
-	var res := _store.create_slot(slot_index, naam, _class_id)
+	var res: Dictionary
+	if _store != null:
+		res = _store.create_slot(slot_index, naam, _class_id)
+	else:
+		res = _legacy.create_slot(slot_index, naam, _class_id)
 	if not bool(res.get("ok", false)):
 		_error.text = "Could not create (%s)." % str(res.get("reason", "?"))
 		return

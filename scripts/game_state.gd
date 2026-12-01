@@ -41,6 +41,7 @@ const PartyLimiet := preload("res://scripts/party_limiet.gd")   # v0.22 max 4 he
 const PlayerStateC := preload("res://scripts/mp/player_state.gd")   # MP-split fase 1: solo-voortgang
 const WorldStateC := preload("res://scripts/mp/world_state.gd")   # MP-split fase 2: solo-wereld
 const MpSessionC := preload("res://scripts/mp/mp_session.gd")   # MP-split fase 3: sessie + switch
+const MpStoreC := preload("res://scripts/mp/mp_store.gd")   # MP-split fase 4: MP-personages
 const ONLINE_HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 const ScenesData := preload("res://scripts/data/scenes_data.gd")   # v0.22 veldmenu > Scenes
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
@@ -116,7 +117,8 @@ func enter_mp(session: MpSession, allow_title := false) -> bool:
 		push_error("enter_mp: alleen op titel (expliciet) of MP-hub (R1)")
 		return false
 	if mp != null:
-		push_warning("enter_mp: sessie was al actief")
+		push_warning("enter_mp: sessie was al actief — oude sessie wordt beëindigd")
+		exit_mp()
 	mp = session
 	active = session.player
 	world = session.world
@@ -957,6 +959,7 @@ func _ready() -> void:
 	# MP-split fase 1 PlayerState-facade (identiteit + golden bytes, runner-only): of  godot -- --playerstatefacadetest  (scripts/tests/player_state_facade_tests.gd).
 	# MP-split fase 2 WorldState-facade (identiteit + golden bytes, runner-only): of  godot -- --worldstatefacadetest  (scripts/tests/world_state_facade_tests.gd).
 	# MP-split fase 3 MP-switch (enter/exit_mp, save-guards, runner-only): of  godot -- --mpswitchtest  (scripts/tests/mp_switch_tests.gd).
+	# MP-split fase 4 MpStore (user://mp/characters.json, runner-only): of  godot -- --mpstoretest  (scripts/tests/mp_store_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -1157,11 +1160,14 @@ func _ready() -> void:
 			["--mpsolobaselinetest", "res://scripts/tests/mp_solo_baseline_tests.gd", "MpSoloBaselineTest", "mpsolobaselinetest"],
 			["--playerstatefacadetest", "res://scripts/tests/player_state_facade_tests.gd", "PlayerStateFacadeTest", "playerstatefacadetest"],
 			["--worldstatefacadetest", "res://scripts/tests/world_state_facade_tests.gd", "WorldStateFacadeTest", "worldstatefacadetest"],
-			["--mpswitchtest", "res://scripts/tests/mp_switch_tests.gd", "MpSwitchTest", "mpswitchtest"]]:
+			["--mpswitchtest", "res://scripts/tests/mp_switch_tests.gd", "MpSwitchTest", "mpswitchtest"],
+			["--mpstoretest", "res://scripts/tests/mp_store_tests.gd", "MpStoreTest", "mpstoretest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
 			_zet_testmodus(str(t[3]))
+		if str(t[3]) == "cooponlymenutest":
+			MpStoreC.allow_legacy_read = true
 		# eigen bestanden: de tests raken je echte save/autosave niet
 		save_path = "user://%s_save_1.json" % t[3]
 		autosave_path = "user://%s_autosave.json" % t[3]
@@ -2382,6 +2388,9 @@ func save_game(tile: Vector2i, facing: Vector2i, path := "", autosave_reason := 
 ## Schrijft eerst een volledig .tmp-bestand (flush + close), controleert het en vervangt
 ## pas dan het doel via rename. De goede oude save blijft als .bak bewaard.
 func _write_save_atomic(path: String, tmp: String, text: String) -> bool:
+	if in_mp() and _story_save_path_blocked(path):
+		push_warning("MP-split: schrijven naar verhaalpad geblokkeerd: %s" % path)
+		return false
 	_remove_file(tmp)
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -2639,6 +2648,10 @@ static func save_file_is_newer(d: Dictionary) -> bool:
 ## v0.11: 'path' = welke save ("" = de handmatige).
 ## 'gelezen' = de save die de aanroeper net al gelezen heeft (slotlijst/Doorgaan): dan geen derde parse.
 func load_game(path := "", gelezen: Dictionary = {}) -> bool:
+	if in_mp():
+		push_warning("load_game: geblokkeerd tijdens MP-sessie")
+		game_loaded.emit(path if path != "" else save_path, false)
+		return false
 	som_mode = false      # SoM-proef: een geladen spel is altijd het gewone (turn-based) spel
 	var d: Dictionary
 	var src: Dictionary = {}
@@ -2694,6 +2707,9 @@ static func _checkpoint_from(c) -> Dictionary:
 ## Zet alle voortgang uit een save-Dictionary terug (load_game, en v0.19 de respawn op het
 ## checkpoint). false = geen geldige data.
 func apply_state(d: Dictionary) -> bool:
+	if in_mp():
+		push_warning("apply_state: geblokkeerd tijdens MP-sessie")
+		return false
 	# v0.11: elke sleutel met een standaardwaarde; ontbrekende of verkeerde velden (oudere
 	# of nieuwere saves) laten het spel nooit vastlopen.
 	if d.is_empty() or not d.has("map") or not (d.get("party") is Array):

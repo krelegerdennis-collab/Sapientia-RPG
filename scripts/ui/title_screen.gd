@@ -35,7 +35,7 @@ const TitleGlitch := preload("res://scripts/ui/title_glitch.gd")
 const ReleaseFlags := preload("res://scripts/data/release_flags.gd")
 const Wm1Config := preload("res://scripts/data/wm1_config.gd")
 const UiTouchC := preload("res://scripts/ui/ui_touch.gd")
-const OnlineProfile := preload("res://scripts/online/online_profile.gd")
+const MpStore := preload("res://scripts/mp/mp_store.gd")
 const MpCharacterSlots := preload("res://scripts/ui/mp_character_slots.gd")
 const MpCharacterCreate := preload("res://scripts/ui/mp_character_create.gd")
 const CoopLobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
@@ -93,7 +93,7 @@ var backfill: TextureRect
 var version_label: Label
 var studio_label: Label
 var mp_slots: MpCharacterSlots = null
-var _mp_profile: OnlineProfile
+var _mp_profile: MpStore
 var _mp_create: MpCharacterCreate = null
 var _mp_delete_prompt: SavePrompt = null
 const STAGE_SIZE := Vector2(384, 216)
@@ -452,7 +452,7 @@ func _place_text_title() -> void:
 func _ensure_mp_slots() -> void:
 	if mp_slots != null:
 		return
-	_mp_profile = OnlineProfile.new()
+	_mp_profile = MpStore.new()
 	_mp_profile.load_profile()
 	mp_slots = MpCharacterSlots.new()
 	mp_slots.name = "MpSlots"
@@ -724,7 +724,7 @@ func _on_mp_delete(index: int) -> void:
 	var row := _mp_profile.get_slot(index)
 	_mp_delete_prompt = SavePrompt.new()
 	_mp_delete_prompt.question = "Delete this character?"
-	_mp_delete_prompt.detail = "%s (%s)" % [str(row.get("name", "")), OnlineProfile.role_for(str(row.get("class", "")))]
+	_mp_delete_prompt.detail = "%s (%s)" % [str(row.get("name", "")), MpStore.role_for(str(row.get("class", "")))]
 	_mp_delete_prompt.default_no = true
 	_mp_delete_prompt.answered.connect(func(yes: bool) -> void:
 		_mp_delete_prompt = null
