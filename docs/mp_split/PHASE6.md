@@ -47,6 +47,12 @@ Geen MP-voortgang gaat ooit naar een story-save (getest: solo-goud gelijk, geen 
   kan het alleen via een host-bundel verhogen.
 - Afronding per golf (besloten door RPG FORGE): eerste clear bij max +30% is 679 / 851 / 1219 (Easy / Normal / Hard). De P5-tabel (677 / 849 / 1218) rondt de som één keer.
 
+| Circuit (10 golven) | Easy | Normal | Hard |
+|---|---:|---:|---:|
+| EXP (elke clear, geen bonus; geklemd op het modusplafond) | 170 | 242 | 300 |
+| Goud, eerste clear (max +30%, per golf afgerond) | 679 | 851 | 1219 |
+| Goud, herhaling (100% basis, geen bonus) | 521 | 653 | 937 |
+
 ## Bekend punt
 - `max_hp` boven 255 bereikt gasten pas op de volgende vloer (bestaande 8-bits snapshot), tot fase 5b.
 
