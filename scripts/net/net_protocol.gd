@@ -166,6 +166,14 @@ const SESSION_END_TEXT := {
 	SESSION_END_HOST_PAUSED: "The host paused the game. Session ended.",
 	"ended": "The session ended.",
 }
+## Zachte SESSION_END (online run): alleen de run stopt, de kamer (verbinding, stoelen, code) blijft.
+## Iedereen gaat terug naar dezelfde online hal. host_left en de rest blijven hard (kamer dicht).
+const SESSION_END_RETURN_TO_LOBBY := "return_to_lobby"
+const SESSION_END_RUN_DONE := "run_done"
+
+
+static func session_end_is_soft(reason: String) -> bool:
+	return reason == SESSION_END_RETURN_TO_LOBBY or reason == SESSION_END_RUN_DONE
 
 
 ## Namen van de Godot-foutcodes, voor een leesbare melding (error_string geeft alleen de zin).

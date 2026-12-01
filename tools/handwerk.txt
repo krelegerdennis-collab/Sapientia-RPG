@@ -2090,6 +2090,50 @@ assets/ui/icons/items/icons32/bg_g4_plated_benen.png
 assets/ui/icons/items/icons32/bg_g4_robes_benen.png
 # post-rc item-icons (RPG ART, silhouet-redo 20-11): dezelfde 12 greaves 16/32, 3/4 kniekop+scheen+enkelwacht, masterpalet 73, alpha 0/255.
 # post-rc item-icons (RPG ART, concept-redo 20-11): dezelfde 12 benen 16/32, nu paar beenstukken van voren (riem, kruis-gap, kniekoppen, geen voeten), masterpalet 73, alpha 0/255.
+# 2026-12-01: P6 Archive Gate-hal A (RPG ART, masterpalet 73, alpha 0/255; tiles, mp_hub-props, NPC's, portretten + hd2d _n/_e). TileSet .tres en hd2d-entries volgen in RPG CODE fase 7.
+assets/hd2d/sprites/mp_hub/archive_banner_n.png
+assets/hd2d/sprites/mp_hub/archive_gate_floor_glow_e.png
+assets/hd2d/sprites/mp_hub/archive_gate_floor_glow_n.png
+assets/hd2d/sprites/mp_hub/archive_gate_portal_e.png
+assets/hd2d/sprites/mp_hub/archive_gate_portal_enter_e.png
+assets/hd2d/sprites/mp_hub/archive_gate_portal_enter_n.png
+assets/hd2d/sprites/mp_hub/archive_gate_portal_n.png
+assets/hd2d/sprites/mp_hub/archive_gate_portal_ready_e.png
+assets/hd2d/sprites/mp_hub/archive_gate_portal_ready_n.png
+assets/hd2d/sprites/mp_hub/archive_gate_ring_e.png
+assets/hd2d/sprites/mp_hub/archive_gate_ring_n.png
+assets/hd2d/sprites/mp_hub/archivist_desk_e.png
+assets/hd2d/sprites/mp_hub/archivist_desk_n.png
+assets/hd2d/sprites/mp_hub/merchant_armor_stand_n.png
+assets/hd2d/sprites/mp_hub/merchant_counter_n.png
+assets/hd2d/sprites/mp_hub/merchant_crates_n.png
+assets/hd2d/sprites/mp_hub/merchant_sign_n.png
+assets/hd2d/sprites/mp_hub/merchant_weapon_rack_classes_e.png
+assets/hd2d/sprites/mp_hub/merchant_weapon_rack_classes_n.png
+assets/hd2d/sprites/npc/mp_archivist_wm1_slim_idle_n.png
+assets/hd2d/sprites/npc/mp_archivist_wm1_slim_n.png
+assets/hd2d/sprites/npc/mp_merchant_wm1_slim_idle_n.png
+assets/hd2d/sprites/npc/mp_merchant_wm1_slim_n.png
+assets/hd2d/tiles/dungeon/archive_gate_tiles_n.png
+assets/sprites/mp_hub/archive_banner.png
+assets/sprites/mp_hub/archive_gate_floor_glow.png
+assets/sprites/mp_hub/archive_gate_portal.png
+assets/sprites/mp_hub/archive_gate_portal_enter.png
+assets/sprites/mp_hub/archive_gate_portal_ready.png
+assets/sprites/mp_hub/archive_gate_ring.png
+assets/sprites/mp_hub/archivist_desk.png
+assets/sprites/mp_hub/merchant_armor_stand.png
+assets/sprites/mp_hub/merchant_counter.png
+assets/sprites/mp_hub/merchant_crates.png
+assets/sprites/mp_hub/merchant_sign.png
+assets/sprites/mp_hub/merchant_weapon_rack_classes.png
+assets/sprites/npc/mp_archivist_wm1_slim.png
+assets/sprites/npc/mp_archivist_wm1_slim_idle.png
+assets/sprites/npc/mp_merchant_wm1_slim.png
+assets/sprites/npc/mp_merchant_wm1_slim_idle.png
+assets/tiles/dungeon/archive_gate_tiles.png
+assets/ui/portrait_mp_archivist.png
+assets/ui/portrait_mp_merchant.png
 # 2026-12-01: P7 v1 paper-doll combat-frames (RPG ART, masterpalet 73, alpha 0/255): batch 01 Orion G1 (hurt/dodge/ko/cast, boog in de hand; 1:1 vervanging van assets/sprites/som/combat/orion_*), batches 02-06 als nieuwe laagmappen onder assets/sprites/paperdoll/ (737 PNG's totaal). Manifests/atlas-koppeling volgen via RPG CODE.
 assets/sprites/som/combat/orion_cast.png
 assets/sprites/som/combat/orion_dodge.png
