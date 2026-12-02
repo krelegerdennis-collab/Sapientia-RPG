@@ -38,6 +38,8 @@ const UiTouchC := preload("res://scripts/ui/ui_touch.gd")
 const MpStore := preload("res://scripts/mp/mp_store.gd")
 const MpCharacterSlots := preload("res://scripts/ui/mp_character_slots.gd")
 const MpCharacterCreate := preload("res://scripts/ui/mp_character_create.gd")
+const MpQuickSwapPanel := preload("res://scripts/ui/mp_quick_swap_panel.gd")
+const MpQuickLoadoutC := preload("res://scripts/mp/mp_quick_loadout.gd")
 const CoopLobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
 const OnlineHalScript := preload("res://scripts/coop/online_hal.gd")
 const ONLINE_HALL_SCENE := "res://scenes/coop/online_hal.tscn"
@@ -95,6 +97,7 @@ var studio_label: Label
 var mp_slots: MpCharacterSlots = null
 var _mp_profile: MpStore
 var _mp_create: MpCharacterCreate = null
+var _mp_quick: CanvasLayer = null
 var _mp_delete_prompt: SavePrompt = null
 const STAGE_SIZE := Vector2(384, 216)
 const FOOTER_MARGIN := Vector2(4, 1)
@@ -461,6 +464,7 @@ func _ensure_mp_slots() -> void:
 	mp_slots.play_slot.connect(_on_mp_play)
 	mp_slots.create_slot.connect(_on_mp_create)
 	mp_slots.delete_slot.connect(_on_mp_delete)
+	mp_slots.edit_quick.connect(_on_mp_quick)
 	add_child(mp_slots)
 
 
@@ -692,6 +696,7 @@ func _on_mp_play(index: int) -> void:
 		return
 	OnlineHalScript.entry_profile = CoopLobbyScreen.online_packet(row)
 	OnlineHalScript.entry_slot_index = index
+	MpQuickLoadoutC.note_local_uid(str(row.get("uid", "")))
 	if not GameState.enter_mp(MpSession.new(), true):
 		return
 	set_process(false)
@@ -701,7 +706,7 @@ func _on_mp_play(index: int) -> void:
 func _on_mp_create(index: int) -> void:
 	if _mp_profile == null:
 		return
-	if _mp_create != null or _mp_delete_prompt != null:
+	if _mp_create != null or _mp_quick != null or _mp_delete_prompt != null:
 		return
 	if _mp_profile.has_slot(index):
 		return
@@ -714,6 +719,17 @@ func _on_mp_create(index: int) -> void:
 			_on_mp_play(index))
 	_mp_create.cancelled.connect(func() -> void: _mp_create = null)
 	add_child(_mp_create)
+
+
+func _on_mp_quick(index: int) -> void:
+	if _mp_profile == null or _mp_quick != null or _mp_create != null or _mp_delete_prompt != null:
+		return
+	if not _mp_profile.has_slot(index):
+		return
+	_mp_quick = MpQuickSwapPanel.new()
+	_mp_quick.setup(_mp_profile, index)
+	_mp_quick.closed.connect(func() -> void: _mp_quick = null)
+	add_child(_mp_quick)
 
 
 func _on_mp_delete(index: int) -> void:
@@ -729,6 +745,7 @@ func _on_mp_delete(index: int) -> void:
 	_mp_delete_prompt.answered.connect(func(yes: bool) -> void:
 		_mp_delete_prompt = null
 		if yes:
+			MpQuickLoadoutC.erase_for(str(row.get("uid", "")))
 			_mp_profile.clear_slot(index)
 			mp_slots.refresh()
 			mp_slots.focus_first_playable())

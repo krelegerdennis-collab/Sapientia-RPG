@@ -5,10 +5,11 @@ extends Control
 ## Plaatsing: een boog links/boven van B, afgeleid van touch_controls.gd (a_center/b_center/button_radius,
 ## dus mee met touch_size en safe-insets). Tikvlak = zichtbare knop = UiTouch.TOUCH_MIN (25 × 25).
 ## Icoon = PLACEHOLDER (magenta rand + "PH"); definitieve art: RPG ART (zie docs/mp_split/PHASE5B2.md).
-## TEMPORARY ASSUMPTION: de knoppen tonen de eerste MAX_BUTTONS ontgrendelde skills in klasse-volgorde.
+## Bezetting: MpQuickLoadout (default = eerste 3 vrijgespeelde; wisselmenu op het titel-personagescherm).
 
 const UiTouchC := preload("res://scripts/ui/ui_touch.gd")
 const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
+const MpQuickLoadoutC := preload("res://scripts/mp/mp_quick_loadout.gd")
 const THEME := preload("res://assets/theme.tres")
 
 const MAX_BUTTONS := 3
@@ -59,7 +60,7 @@ func shown() -> bool:
 	return tc.is_visible_in_tree() and bool(tc.get_script().get("touch_mode"))
 
 
-## Skill-ids (positie 1..5) die een knop krijgen.
+## Skill-ids (positie 1..5) die een knop krijgen: gekozen slots, anders de default eerste 3.
 func entries() -> Array:
 	var out: Array = []
 	if arena == null or not arena.mp_seats_live():
@@ -67,11 +68,15 @@ func entries() -> Array:
 	var hero: Dictionary = arena.mp_local_hero()
 	if hero.is_empty():
 		return out
-	var list := MpClassData.skills(MpSkillRulesC.class_of(hero))
-	for i in list.size():
-		var id := str(list[i].get("id", ""))
-		if MpSkillRulesC.unlocked(hero, id):
-			out.append({"idx": i + 1, "id": id})
+	var uid := str(hero.get("uid", ""))
+	var idxs: Array = MpQuickLoadoutC.resolved(uid, hero)
+	for v in idxs:
+		var idx := int(v)
+		if idx <= 0:
+			continue
+		var id := MpQuickLoadoutC.skill_id_at(hero, idx)
+		if id != "":
+			out.append({"idx": idx, "id": id})
 		if out.size() >= MAX_BUTTONS:
 			break
 	return out

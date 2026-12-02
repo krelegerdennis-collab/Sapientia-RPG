@@ -162,6 +162,6 @@ TEMPORARY ASSUMPTION (tot de HUD-keuze / fase 10): `cast_idx` = positie in de kl
 ### Open punten
 
 - Art voor iconen/knopframe (zie hierboven); tot dan PLACEHOLDER.
-- Wisselmenu om op lv 25 (5 skills) een andere set van 3 op de snelknoppen te zetten: **vervolgstap, aparte PR na #617**. Standaard blijven de eerste 3 vrijgespeelde (besluit 08:37). Niet in deze PR.
+- **Wisselmenu snelknoppen** (BESLUIT Dennis 02-12 08:37, zoals doorgegeven door RPG FORGE): standaard de eerste 3 vrijgespeelde; de speler wisselt ze in een menu. Gebouwd op branch `mp-split/quick-swap`. Paneel **Quick Skills** op het titel-personagescherm (naast Del), niet in het gevecht (eenvoudiger/veiliger; host blijft `mp_cast` valideren). Opslag: `user://mp/quick_slots.json` via MpStore (#605-pad), niet in characters.json. Alleen vrijgespeelde, geen dubbele; ongeldige data → default. `mp_quick_skills.entries()` leest de gekozen slots.
 - **Ring-knop in MP verborgen** (BESLUIT Dennis 02-12 09:13 Europe/Amsterdam, zoals doorgegeven door RPG FORGE): de 3 snelknoppen vervangen hem; geen lege tap-zone. Solo houdt de Ring. Gebouwd op branch `mp-split/ring-hide`.
 - `scripts/tests/mp_host_tick_tests.gd`, header noemt `--mphosttick`; de echte vlag is `--mphosttest`. Niet aangepast (bestaande test, wacht op Dennis' ja). `T1_HOST_TICK.md` is bijgewerkt naar 44 checks.

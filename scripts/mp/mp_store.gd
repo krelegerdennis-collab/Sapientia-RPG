@@ -12,6 +12,7 @@ const PATH := "user://mp/characters.json"
 const PROGRESS_PATH := "user://mp/progress.json"
 ## Host-eigen MP-beloningen die save_failed gaven (S-4): overleeft een app-kill.
 const PENDING_PATH := "user://mp/pending_rewards.json"
+const QUICK_SLOTS_PATH := "user://mp/quick_slots.json"
 const SLOT_COUNT := OnlineProfile.SLOT_COUNT
 const NAME_MAX := OnlineProfile.NAME_MAX
 
@@ -186,6 +187,8 @@ static func _pad_ok(path: String) -> bool:
 	if path == PROGRESS_PATH or path == PROGRESS_PATH + ".tmp":
 		return true
 	if path == PENDING_PATH or path == PENDING_PATH + ".tmp":
+		return true
+	if path == QUICK_SLOTS_PATH or path == QUICK_SLOTS_PATH + ".tmp":
 		return true
 	var rest := ""
 	if path.begins_with("user://mp/characters.") and path.ends_with(".bak.tmp"):
