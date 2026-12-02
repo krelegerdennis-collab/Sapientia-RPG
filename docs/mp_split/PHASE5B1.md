@@ -51,7 +51,7 @@ Buiten MP is `_sig_is(id, story)` exact `id == story` (solo/Classic byte-gelijk)
 
 ## AI (spec §8)
 
-Zelfde `mp_cast`, alleen `arena.rng`. Spreukritme 150 ticks per AI-stoel. Tank: Challenge als een niet-tank doelwit is, Bulwark bij telegraaf, Earthsplitter/Whirl Slash bij ≥ 2 in radius, anders Shield Bash. Heal: onder 0,4 Group Heal (≥ 2 gewonden binnen 96) → Major → Minor; daarna Staff Strike. Control: Frost Snare op telegraaf, Chain Lightning bij ≥ 2 binnen 160, anders Fireball/Spark met kans 0,5. Psytech: Thunderstorm bij ≥ 2, anders Lightning Flash/Spark met kans 0,5; technieken bij volle meter als de keten geen vervolg wil. Archer: Evasive Shot bij telegraaf, anders rond-doel/enkel.
+Zelfde `mp_cast`, alleen `arena.rng`. Spreukritme 150 ticks per AI-stoel. Tank: Challenge als een niet-tank doelwit is, Bulwark bij telegraaf, Earthsplitter/Whirl Slash bij ≥ 2 in radius, anders Shield Bash. Heal: onder 0,4 Group Heal (≥ 2 gewonden binnen 96) → Major → Minor; daarna Staff Smash. Control: Frost Snare op telegraaf, Chain Lightning bij ≥ 2 binnen 160, anders Fireball/Spark met kans 0,5. Psytech: Thunderstorm bij ≥ 2, anders Lightning Flash/Spark met kans 0,5; technieken bij volle meter als de keten geen vervolg wil. Archer: Evasive Shot bij telegraaf, anders rond-doel/enkel.
 
 ## T1: tickpad (bewezen in de suite)
 
