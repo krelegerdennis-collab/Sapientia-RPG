@@ -17,7 +17,7 @@ Branch: `mp-split/p7-prep`, draft-PR op `feature/mp-split`. **Niet mergen** tot 
 - `mp_hub_scene()` / `mp_resolve_destination(requested)`: host-authoritatieve bestemming. Host en gast gebruiken dezelfde resolver (geen protocolwijziging; de gast volgt hetzelfde pad).
 - **Fallback:** zolang `archive_gate.tscn` ontbreekt, lost een verzoek om Archive Gate / `"hub"` / leeg op naar `online_hal.tscn` (`fallback=true`, `reason=missing_archive_gate`). Een onbekend pad wordt **geweigerd** (`ok=false`, `reason=not_allowed`), niet stil naar een story-map gestuurd.
 - **`mp_resolve_destination` in productie:** gekoppeld aan het bestaande host-routingpad **run → hub** in `OnlineRunScene` (`_hub_return_path`). Titel → hub en lobby → hub blijven op `mp_hub_scene()`. Zolang `archive_gate.tscn` ontbreekt is het gedrag identiek (alle drie lossen op naar `online_hal`). Geen protocolwijziging. (Keuze: koppelen i.p.v. “tests-only”, omdat het pad al via `mp_hub_scene()` liep en de resolver dezelfde string teruggeeft.)
-- **Twee hubs, tijdelijk:** zodra `archive_gate.tscn` bestaat, is dat de voorkeurshub (`mp_hub_scene()` / `mp_resolve_destination("archive_gate")`). Een **expliciete** `online_hal.tscn` blijft een geldige MP-scene en een geldige bestemming (`mp_resolve_destination(ONLINE_HALL_SCENE)` wijst niet om) tot de hal-redirect in de echte fase 7. Deze PR maakt die redirect niet.
+- **Twee hubs, en volgorde:** een expliciete `online_hal.tscn` blijft een geldige MP-scene en bestemming (`mp_resolve_destination(ONLINE_HALL_SCENE)` wijst niet om) tot de hal-redirect. **De hub-resume/redirect (online_hal → Archive Gate, inclusief het oppakken van de lobby na een run) moet klaar zijn vóór `archive_gate.tscn` landt.** Zodra die scene bestaat, wijzen `mp_hub_scene()` / `mp_resolve_destination("archive_gate")` / run→hub daarheen; zonder werkende redirect/resume blijft een oude `online_hal`-ingang naast de nieuwe hub staan. Deze PR bouwt die redirect/resume niet; land de scene dus niet eerder.
 
 ## TEMPORARY ASSUMPTION / buiten scope
 
@@ -26,7 +26,7 @@ Dingen waar Dennis nog over moet kiezen, of die bij de echte fase 7 horen, zijn 
 | Onderwerp | Stand in deze PR |
 |---|---|
 | `archive_gate.tscn` zelf, borden, merchant-UI, muziek, art | Buiten. Fallback naar `online_hal` is **TEMPORARY** tot de scene bestaat. |
-| Redirect `online_hal` → Archive Gate | Buiten (fase 7). |
+| Redirect `online_hal` → Archive Gate + hub-resume | Buiten (fase 7). Moet klaar zijn **vóór** `archive_gate.tscn` landt. |
 | Geen gevecht in de hub (COMBAT VOORSTEL) | Buiten; niet vastgelegd. |
 | AI-uitrusting: startset (PLAN §4) vs passende tier | Buiten; wacht op Dennis (COMBAT vraag 1). |
 | State-reset HP/MP/KO in de hub / bij START_GAME | Buiten; wacht op Dennis (COMBAT vraag 2). |

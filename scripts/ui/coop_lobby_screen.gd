@@ -16,7 +16,6 @@ const SeatRoles := preload("res://scripts/coop/seat_controller.gd")
 const LobbyPortrait := preload("res://scripts/ui/lobby_portrait_slot.gd")
 const Profile := preload("res://scripts/online/online_profile.gd")
 const ReleaseFlags := preload("res://scripts/data/release_flags.gd")
-const ONLINE_HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 
 ## Android 48dp minimum. 1 eenheid = ~1,9 dp op een telefoon in landschap (zie UiTouch), dus 25 eenheden.
 const TOUCH_TARGET_DP := 48

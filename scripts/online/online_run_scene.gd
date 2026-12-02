@@ -309,6 +309,7 @@ func _end_run(reason: String, message: String) -> void:
 func _hub_return_path() -> String:
 	var d: Dictionary = GameState.mp_resolve_destination("archive_gate")
 	var p := str(d.get("path", "")) if bool(d.get("ok", false)) else ""
+	# ok=false / leeg pad: alleen defensief. "archive_gate" is altijd ok (hub of fallback).
 	return p if p != "" else GameState.mp_hub_scene()
 
 

@@ -4,6 +4,7 @@ extends Node
 ## Geen hub-UI, geen winkel, geen modusplaten, geen art. archive_gate.tscn bestaat nog niet.
 
 const MpSessionC := preload("res://scripts/mp/mp_session.gd")
+const OnlineRunSceneC := preload("res://scripts/online/online_run_scene.gd")
 
 const HALL := "res://scenes/coop/online_hal.tscn"
 const GATE := "res://scenes/mp/archive_gate.tscn"
@@ -55,6 +56,10 @@ func _routing() -> void:
 	check("archive_gate.tscn ontbreekt in deze branch", not GameState.mp_hub_exists()
 			and not ResourceLoader.exists(GATE))
 	check("mp_hub_scene valt terug op online_hal", GameState.mp_hub_scene() == HALL)
+	var run: Node = OnlineRunSceneC.new()
+	check("OnlineRunScene._hub_return_path is exact online_hal zolang archive_gate ontbreekt",
+			run._hub_return_path() == HALL)
+	run.free()
 	var hub: Dictionary = GameState.mp_resolve_destination("archive_gate")
 	check("verzoek archive_gate: ok + fallback-vlag", bool(hub.get("ok", false)) and bool(hub.get("fallback", false)))
 	check("verzoek archive_gate: pad is de hal", str(hub.get("path", "")) == HALL)
