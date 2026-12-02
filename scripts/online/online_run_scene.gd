@@ -24,8 +24,8 @@ const THEME := preload("res://assets/theme.tres")
 
 const HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 ## Run → hub: GameState.mp_resolve_destination("archive_gate") (host-routing; gast volgt
-## dezelfde resolver, geen protocolwijziging). Zolang archive_gate.tscn ontbreekt is het pad
-## identiek aan HALL_SCENE / mp_hub_scene() = online_hal.
+## dezelfde resolver, geen protocolwijziging). archive_gate.tscn bestaat: het pad is
+## Archive Gate. Fallback naar de hal alleen als de scene ontbreekt (defensief).
 const END_HOST_LEFT := "host_left"
 const END_RUN_DONE := Protocol.SESSION_END_RUN_DONE
 const END_RETURN := Protocol.SESSION_END_RETURN_TO_LOBBY
@@ -36,6 +36,7 @@ const MSG_RUN_DONE := "Run finished. Back in the lobby."
 const MSG_NO_LOBBY := "No connection to the room."
 ## Host alleen over in de run (de laatste gast is weg): terug naar de kamer met deze melding.
 const MSG_PARTNER_LEFT := "The other player has left."
+const MSG_WIPE := "The party was defeated. Back at Archive Gate."
 ## Gast: zo lang wachten op het "terug naar lobby" van de host; daarna toch zelf (hard) weg.
 const RETURN_WAIT_SEC := 5.0
 const LEAVE_W := 92.0
@@ -183,6 +184,8 @@ func _boot() -> void:
 	session.own_peer = false
 	GameState.coop_bind_session(session)
 	session.link_lost.connect(_on_link_lost)
+	if not session.run_result.is_connected(_on_coop_run_result):
+		session.run_result.connect(_on_coop_run_result)
 	await _load_room(Run.floor_no, "")
 
 
@@ -289,6 +292,12 @@ func _on_link_lost() -> void:
 
 ## Host: iedereen terug (SESSION_END), dan zelf terug. Zachte reden = zelfde kamer, anders hard.
 ## Alleen de run-scène van de host interpreteert de SESSION_END van een gast (terug-naar-lobby-verzoek).
+## Party-wipe (Dennis Q4): terug naar de hub; _end_run gooit het open (niet-ACKte) ledger weg.
+func _on_coop_run_result(kind: String) -> void:
+	if kind == "wipe":
+		_end_run(END_RUN_DONE, MSG_WIPE)
+
+
 func _end_run(reason: String, message: String) -> void:
 	# Tegen een dubbele zachte SESSION_END: de run is al aan het eindigen.
 	if leaving:

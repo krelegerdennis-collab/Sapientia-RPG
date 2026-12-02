@@ -1,0 +1,16 @@
+{
+ "assets/sprites/mp_hub/colosseum_board.png": {
+  "size": [
+   64,
+   32
+  ],
+  "profile": "prop",
+  "cell": [
+   32,
+   32
+  ],
+  "normal_file": "assets/hd2d/sprites/mp_hub/colosseum_board_n.png",
+  "emissive_file": "assets/hd2d/sprites/mp_hub/colosseum_board_e.png",
+  "emissive_px": 92
+ }
+}

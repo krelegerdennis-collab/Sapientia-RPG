@@ -1,8 +1,9 @@
 extends Node
 ## Online co-op playtest (klus 8): echte host + echte gast in twee Godot-processen via de relay in relay/.
 ## Start: godot --path . -- --coopplaytesttest
-## Dit proces is de host (online hal als hoofdscène); de gast is een tweede instantie
-## (scripts/tests/coop_playtest_guest.gd, vlag --coopplaytestgast) met een eigen user://.
+## Dit proces is de host: start bewust op online_hal (redirect uit in test_modus). De gast
+## (scripts/tests/coop_playtest_guest.gd, vlag --coopplaytestgast, eigen user://) gaat via
+## mp_hub_scene naar de Archive Gate (titel-join-check, Dennis' eigen ja 2026-12-02 20:21).
 
 const Protocol := preload("res://scripts/net/net_protocol.gd")
 const Profile := preload("res://scripts/online/online_profile.gd")
@@ -134,7 +135,7 @@ func _playtest() -> void:
 	, 30.0)
 	print("INFO  gast-staat: %s" % JSON.stringify(_guest()))
 	check("titel-join: gast start in de co-op-lobby (titel-route)", str(_guest().get("first_scene", "")) == "res://scenes/ui/coop_lobby.tscn")
-	check("titel-join: Join online brengt de gast naar de online hal", str(_guest().get("code_screen_scene", "")) == HAL_SCENE)
+	check("titel-join: Join online brengt de gast naar de Archive Gate", str(_guest().get("code_screen_scene", "")) == "res://scenes/mp/archive_gate.tscn")
 	check("titel-join: gast spreekt protocol v2", int(_guest().get("join_version", 0)) == Protocol.VERSION_ONLINE)
 	check("titel-join: verbonden met de online host (stoel 1)", joined)
 	check("codevak: geen focus meer na Join (toetsenbord dicht)", bool(_guest().get("keyboard_focus_before", false)) and not bool(_guest().get("code_focus_after_submit", true)))
