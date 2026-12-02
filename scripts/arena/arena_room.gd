@@ -352,6 +352,22 @@ func _attach_hud() -> void:
 	hud.bind(arena)
 
 
+## ArenaHud is een CanvasLayer op laag 30 (boven de kaart, voor banner + keuze/results).
+## map.gd telt elke zichtbare CanvasLayer >= 21 als een schermvullend menu en verbergt
+## dan de touch-joystick. ArenaHud blijft altijd in de boom, ook in lobby/wave, terwijl
+## alleen het keuze-/resultaatpaneel een blokkerend scherm is. Zonder deze uitzondering
+## verdwijnt de joystick in het Colosseum (Dennis 2 dec 2026).
+func screen_open() -> bool:
+	for c in get_children():
+		if c is CanvasLayer and c.name != "TouchControls" and (c as CanvasLayer).layer >= 21 and (c as CanvasLayer).visible:
+			if str(c.name) == "ArenaHud":
+				var panel := c.find_child("ArenaPanel", true, false) as CanvasItem
+				if panel == null or not panel.visible:
+					continue
+			return true
+	return false
+
+
 func _use_exit(exit: Node) -> void:
 	if str(exit.name) == "ArenaPoort":
 		_gate_used()
