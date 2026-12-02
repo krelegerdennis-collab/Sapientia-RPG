@@ -77,9 +77,24 @@ host tikt nog via sim_step); `sim_tick`/i-frames blijven 1 per frame; taunt-klok
 De host voelt na deze fix **trager** dan de opgeleverde online-ervaring van nu: alles wat de wereld doet (vijanden, zones, roots, stamina, dodge-rol, `swing_lock`)
 gaat van ~2× naar 1× (= solo). Dat is de bedoeling (solo-tempo is de referentie), maar:
 
-* Alles wat in co-op getuned is op 2× host-tempo wordt trager/moeilijker dan nu: kill-tijden, stamina-druk, zone-/root-duur in echte tijd. Het PR-body noemt
-  welke bestaande suites (coope2etest, easycoopbalanstest, telegraphcooptest, …) hierdoor rood gaan; die zijn **niet** aangepast.
+* Alles wat in co-op getuned is op 2× host-tempo wordt in principe trager/moeilijker: kill-tijden, stamina-druk, zone-/root-duur in echte tijd.
+  **Gemeten (zie "Suite-uitkomsten")**: geen enkele bestaande suite gaat rood door de fix; coope2etest (kill < 180 frames) haalt de kill nog op frame 42-43 (basis ook 43),
+  easycoopbalanstest en telegraphcooptest blijven groen. De bestaande suites meten het host-tempo dus nauwelijks; de balans-impact is spelervaring, geen testuitkomst.
 * Gasten: het tempo komt van de host; een gast ziet dus ook langzamere vijanden (de snapshots volgen de host).
 * Terugdraaien is triviaal (`host_driven := false` in `sim_step`), maar dan is de 2×-bug terug.
 
 Dennis beslist: (a) fix zo mergen en de balans/tests opnieuw tunen op solo-tempo, (b) eerst de balans-getallen aanpassen, of (c) niet mergen.
+
+## Suite-uitkomsten (head van deze PR, Godot 4.3, serieel)
+
+Groen (0 FAIL, 0 SCRIPT ERROR): mphosttest 39, mpsolobaselinetest 22 (goldens ongewijzigd), mpclassskilltest 146, mprewardtest 116, mppartytest 95, mpswitchtest 30, mpstoretest 23,
+lobbyreturntest 61, playerstatefacadetest, worldstatefacadetest, nettest 53, netsynctest 19, coope2etest 71, coophosttest, coopguestsavetest, coopdlstest, coopguesthudsynctest,
+cooponlymenutest, coopplaytesttest, relaytest, onlinedlsmodetest, onlineprofiletest, onlinerewardtest, rewardacktest, liveseatloottest, lobbyportraitslottest, seatstest,
+telegraphcooptest 12, telegraphtest, roottest, zonetest, protocolv2test, easycoopbalanstest 29, pagewardentest, arenatest, arenawavestest, arenawavesfollowuptest, golem*, bossphasetest,
+locktest, swinglocktest, dodgetest, chaintest, chainfeeltest, chargetest, staggertest, perfectdodgetest, pdfollowuptest, combatrngtest, combatsimtest, combattick, combatbugstest,
+battlesimtest, battlesimenemytest, gamefeelfase1/2test, paperdollactionstest, actorsfxtest, d100modesimtest, f6uxtest2, menutest, autotest (1440, 0 fouten).
+
+Rood, maar **niet** door deze fix (zelfde uitkomst op 414682ef): revivetest ("ring-screenshot geschreven"), gamefeeltest ("screenshots: oranje", "screenshots: goud") – screenshot-checks in de headless runner.
+Eénmalig rood, daarna 4/4 groen op de head (en 4/4 op de basis): onlinelobbytest "gast ziet de host via snapshots" (wacht-op-tijd, flaky onder belasting).
+
+Eerste kill in coope2etest (lusindex in de `for i in 180`-lus, lokale meet-print, niet gecommit): basis 43, 43; head 42, 43.
