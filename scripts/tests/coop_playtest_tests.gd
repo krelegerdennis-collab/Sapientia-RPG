@@ -1,8 +1,9 @@
 extends Node
 ## Online co-op playtest (klus 8): echte host + echte gast in twee Godot-processen via de relay in relay/.
 ## Start: godot --path . -- --coopplaytesttest
-## Dit proces is de host (online hal als hoofdscène); de gast is een tweede instantie
-## (scripts/tests/coop_playtest_guest.gd, vlag --coopplaytestgast) met een eigen user://.
+## Dit proces is de host: start bewust op online_hal (redirect uit in test_modus). De gast
+## (scripts/tests/coop_playtest_guest.gd, vlag --coopplaytestgast, eigen user://) gaat via
+## mp_hub_scene naar de Archive Gate (titel-join-check, Dennis' eigen ja 2026-12-02 20:21).
 
 const Protocol := preload("res://scripts/net/net_protocol.gd")
 const Profile := preload("res://scripts/online/online_profile.gd")

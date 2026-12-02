@@ -115,8 +115,8 @@ func mp_hub_scene() -> String:
 
 
 ## Bestemming voor een host-scene-wissel. Gast volgt hetzelfde pad.
-## Productie: OnlineRunScene-run → hub (`_hub_return_path`). Titel/lobby blijven op `mp_hub_scene()`
-## (zelfde pad zolang archive_gate.tscn ontbreekt, en ook daarna: beide kiezen Archive Gate).
+## Productie: OnlineRunScene-run → hub (`_hub_return_path`). Titel/lobby blijven op `mp_hub_scene()`.
+## archive_gate.tscn bestaat: beide kiezen Archive Gate.
 ## Onbekende/onveilige paden worden geweigerd (ok=false). Ontbrekende Archive Gate → fallback naar de hal.
 func mp_resolve_destination(requested: String, allow_title := false) -> Dictionary:
 	var raw := requested.strip_edges()
