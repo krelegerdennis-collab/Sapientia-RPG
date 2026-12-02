@@ -6,6 +6,7 @@ const Protocol := preload("res://scripts/net/net_protocol.gd")
 const Codec := preload("res://scripts/net/net_codec.gd")
 const Sim := preload("res://scripts/net/action_sandbox_sim.gd")
 const Revive := preload("res://scripts/coop/coop_revive.gd")
+const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
 
 signal slot_removed(slot: int)
 signal snapshot_applied(tick: int)
@@ -133,11 +134,13 @@ func set_local_input(stick: Vector2, attack: bool, ring: bool, lock_tap: bool, l
 
 ## 5b-2 (tests/HUD-onafhankelijk): zet BTN_CAST + cast_idx bovenop de handmatige input van set_local_input.
 func set_local_cast(cast_idx: int) -> void:
-	if cast_idx > 0:
-		_buttons |= Codec.BTN_CAST
-	else:
+	# Zelfde grens als pack/unpack: buiten 1..CAST_IDX_MAX -> 0/genegeerd, bit uit.
+	if cast_idx < 1 or cast_idx > MpSkillRulesC.CAST_IDX_MAX:
 		_buttons &= ~Codec.BTN_CAST
-	_cast_idx = maxi(0, cast_idx)
+		_cast_idx = 0
+	else:
+		_buttons |= Codec.BTN_CAST
+		_cast_idx = cast_idx
 	_skip_arena_poll = true
 
 

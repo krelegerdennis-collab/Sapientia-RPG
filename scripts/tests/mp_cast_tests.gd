@@ -138,6 +138,7 @@ func _run() -> void:
 	Settings.set_value("battle_style", Settings.BATTLE_STYLE_ACTION)
 	_codec_tests()
 	_host_tests()
+	_cast_edge_tests()
 	_guest_fx_tests()
 	_request_tests()
 	_first_frame_tests()
@@ -221,13 +222,14 @@ func _host_tests() -> void:
 	check("host: BTN_CAST + cast_idx -> mp_cast (count 1, spell_cd > 0, MP omlaag)",
 			int(arena.mp_cast_count.get(0, 0)) == 1 and int(arena._mp_st(0)["spell_cd"]) > 0 and int(hero0["mp"]) < mp0)
 	arena._apply_coop_input(_cast_row(0, si), DT)
-	check("host: tweede cast direct erna geweigerd door cooldown (host-authoritative, count blijft 1)",
-			int(arena.mp_cast_count.get(0, 0)) == 1)
+	check("host: tweede frame dezelfde hold is geen nieuwe poging (rising-edge; count blijft 1)",
+			int(arena.mp_cast_count.get(0, 0)) == 1 and int(arena.mp_cast_attempts.get(0, 0)) == 1)
 	var rej := arena.mp_cast_rejected_idx
 	arena._apply_coop_input(_cast_row(0, 0), DT)
 	arena._apply_coop_input(_cast_row(0, 9), DT)
-	check("host: cast_idx 0 en 9 (buiten de lijst) doen niets", arena.mp_cast_rejected_idx == rej + 2
-			and int(arena.mp_cast_count.get(0, 0)) == 1)
+	check("host: cast_idx 0 (geen flank) en 9 (buiten de lijst, één geweigerde poging) doen geen extra succes",
+			arena.mp_cast_rejected_idx == rej + 1 and int(arena.mp_cast_count.get(0, 0)) == 1
+			and int(arena.mp_cast_attempts.get(0, 0)) == 2)
 	var row0 := _snap_row(arena, 0)
 	check("FX: snapshot-rij van de caster draagt frame = skillpositie %d" % si, int(row0.get("frame", -1)) == si)
 	check("FX: host logt/speelt de skill-FX (id via de klasse-lijst)", arena.mp_fx_log.size() == 1
@@ -305,6 +307,29 @@ func _request_tests() -> void:
 	sess._inputs.clear()
 	check("sessie: lokale rij zonder cast heeft geen cast_idx; met set_local_cast(4) BTN_CAST + cast_idx 4",
 			not plain.has("cast_idx") and int(cast.get("cast_idx", 0)) == 4 and (int(cast["buttons"]) & Codec.BTN_CAST) != 0)
+	sess._inputs.clear()
+	sess.set_local_cast(15)
+	sess._collect_local_input()
+	var bad15: Dictionary = sess._inputs[0]
+	sess._inputs.clear()
+	sess.set_local_cast(RulesC.CAST_IDX_MAX + 1)
+	sess._collect_local_input()
+	var bad6: Dictionary = sess._inputs[0]
+	sess._inputs.clear()
+	sess.set_local_cast(RulesC.CAST_IDX_MAX)
+	sess._collect_local_input()
+	var ok5: Dictionary = sess._inputs[0]
+	sess._inputs.clear()
+	sess.set_local_cast(0)
+	sess._collect_local_input()
+	var zero: Dictionary = sess._inputs[0]
+	sess._inputs.clear()
+	check("sessie: set_local_cast buiten 1..CAST_IDX_MAX is 0/genegeerd (15 en %d); %d blijft geldig, 0 zet het bit uit" % [
+			RulesC.CAST_IDX_MAX + 1, RulesC.CAST_IDX_MAX],
+			(int(bad15.get("buttons", 0)) & Codec.BTN_CAST) == 0 and not bad15.has("cast_idx")
+			and (int(bad6.get("buttons", 0)) & Codec.BTN_CAST) == 0 and not bad6.has("cast_idx")
+			and int(ok5.get("cast_idx", 0)) == RulesC.CAST_IDX_MAX and (int(ok5["buttons"]) & Codec.BTN_CAST) != 0
+			and (int(zero.get("buttons", 0)) & Codec.BTN_CAST) == 0 and not zero.has("cast_idx"))
 	_drop(pack)
 	var gp := _boot(["mage", "warrior"], [20, 20], ["remote", "local"], false)
 	var ga: SomArena = gp["arena"]
@@ -718,3 +743,29 @@ func _review_nits() -> void:
 	check("A2: dezelfde snapshot nogmaals vuurt geen extra refresh", gq.refresh_count == gc0 + 1)
 	_drop(gp)
 	TouchC.touch_mode = DisplayServer.is_touchscreen_available()
+
+
+
+func _idle_row(slot: int) -> Dictionary:
+	return {"slot": slot, "stick": Vector2.ZERO, "buttons": 0, "lock_idx": -1}
+
+
+func _cast_edge_tests() -> void:
+	var pack := _boot(["mage", "warrior"], [20, 20], ["local", "remote"])
+	var arena: SomArena = pack["arena"]
+	var mon := _enemy(arena, Vector2(100, 96))
+	var si := _idx_of_kind(arena, 0, true)
+	var hero0: Dictionary = arena._mp_hero(0)
+	hero0["mp"] = int(hero0.get("max_mp", 999)) if int(hero0.get("max_mp", 0)) > 0 else 999
+	for i in 5:
+		arena._apply_coop_input(_cast_row(0, si), DT)
+	check("rising-edge: BTN_CAST 5 frames vast (gast-hold + 60 Hz-herhaal) = precies 1 mp_cast-poging",
+			si > 0 and int(arena.mp_cast_attempts.get(0, 0)) == 1 and int(arena.mp_cast_count.get(0, 0)) == 1)
+	# loslaten en opnieuw
+	arena._apply_coop_input(_idle_row(0), DT)
+	arena._apply_coop_input(_cast_row(0, si), DT)
+	arena._apply_coop_input(_cast_row(0, si), DT)
+	check("rising-edge: loslaten en opnieuw indrukken = 2e poging; vasthouden telt niet extra",
+			int(arena.mp_cast_attempts.get(0, 0)) == 2 and int(arena.mp_cast_count.get(0, 0)) == 1)
+	mon.free()
+	_drop(pack)

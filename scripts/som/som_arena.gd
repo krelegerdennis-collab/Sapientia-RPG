@@ -3660,6 +3660,7 @@ const CoopSeat := preload("res://scripts/coop/coop_seat.gd")
 func setup_coop(session: Node, roster: Array, local_slot: int) -> void:
 	coop_mode = true
 	coop_host_driven = false
+	_mp_cast_seen.clear()
 	coop_local_slot = local_slot
 	if session != null and "is_host" in session:
 		coop_sim_host = bool(session.is_host)
@@ -4547,9 +4548,13 @@ func coop_poll_local_input() -> Dictionary:
 
 ## 5b-2: lokale cast-aanvraag (positie 1..5 in de eigen klasse-lijst), los van welke HUD hem aanroept.
 ## De host beslist (mp_cast); een guest houdt het bit een paar frames vast zodat een 30 Hz-inputpakket
-## het zeker meeneemt. Dubbel aankomen is onschuldig: de tweede wordt door CD/meter geweigerd.
+## het zeker meeneemt. De host neemt een rising-edge: één poging per hold (ook bij herhaalde frames).
 var _mp_cast_req_idx := 0
 var _mp_cast_req_frames := 0
+## Per stoel de laatst geziene cast_idx zolang BTN_CAST vaststaat; 0 = bit was los. (5b-2 review)
+var _mp_cast_seen: Dictionary = {}
+## Aantal rising-edge pogingen per stoel (tests); stijgt ook als mp_cast de skill weigert.
+var mp_cast_attempts: Dictionary = {}
 
 
 func mp_request_cast(cast_idx: int) -> bool:
@@ -4646,8 +4651,15 @@ func _apply_coop_input(inp: Dictionary, dt: float) -> void:
 		if hid2 != "":
 			var d := stick if stick.length_squared() > 0.01 else _dodge_facing_dir(hid2)
 			try_active_dodge(hid2, d)
-	if buttons & Codec.BTN_CAST and mp_seats_live():
-		mp_cast_from_input(slot, int(inp.get("cast_idx", 0)), lock_i)
+	if mp_seats_live():
+		# 5b-2: rising-edge / debounce per stoel. Guest houdt BTN_CAST 3 frames vast (30 Hz);
+		# de host tikt op 60 Hz en kan hetzelfde pakket herhalen. Nieuwe mp_cast alleen bij
+		# flank 0→1 of bij een andere cast_idx in dezelfde hold. Loslaten zet de latch op 0.
+		var ci := int(inp.get("cast_idx", 0)) if (buttons & Codec.BTN_CAST) else 0
+		if ci >= 1 and ci != int(_mp_cast_seen.get(slot, 0)):
+			mp_cast_attempts[slot] = int(mp_cast_attempts.get(slot, 0)) + 1
+			mp_cast_from_input(slot, ci, lock_i)
+		_mp_cast_seen[slot] = ci
 
 
 func _enemy_index(m: Node) -> int:
