@@ -16,7 +16,6 @@ const SeatRoles := preload("res://scripts/coop/seat_controller.gd")
 const LobbyPortrait := preload("res://scripts/ui/lobby_portrait_slot.gd")
 const Profile := preload("res://scripts/online/online_profile.gd")
 const ReleaseFlags := preload("res://scripts/data/release_flags.gd")
-const ONLINE_HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 
 ## Android 48dp minimum. 1 eenheid = ~1,9 dp op een telefoon in landschap (zie UiTouch), dus 25 eenheden.
 const TOUCH_TARGET_DP := 48
@@ -320,7 +319,7 @@ func _on_online_pressed(entry: String) -> void:
 	if not hall_mode and get_tree() != null and get_tree().current_scene == self:
 		_teardown_net()
 		hall_entry = entry
-		get_tree().change_scene_to_file(ONLINE_HALL_SCENE)
+		get_tree().change_scene_to_file(GameState.mp_hub_scene())
 		return
 	if entry == "host":
 		_show_host_online()
