@@ -112,7 +112,6 @@ func _q1_ai_gear() -> void:
 	]
 	var seats: Dictionary = MpPartyBuilderC.build_seats(rows)
 	var ai: Dictionary = seats.get(1, {})
-	var eq: Array = []
 	# AI-held heeft gear in equip-slots, niet ruwe start-ids-lijst; vergelijk met starter_gear.
 	var want: Array = MpClassDataC.starter_gear("mage")
 	var got: Array = []

@@ -24,8 +24,8 @@ const THEME := preload("res://assets/theme.tres")
 
 const HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 ## Run → hub: GameState.mp_resolve_destination("archive_gate") (host-routing; gast volgt
-## dezelfde resolver, geen protocolwijziging). Zolang archive_gate.tscn ontbreekt is het pad
-## identiek aan HALL_SCENE / mp_hub_scene() = online_hal.
+## dezelfde resolver, geen protocolwijziging). archive_gate.tscn bestaat: het pad is
+## Archive Gate. Fallback naar de hal alleen als de scene ontbreekt (defensief).
 const END_HOST_LEFT := "host_left"
 const END_RUN_DONE := Protocol.SESSION_END_RUN_DONE
 const END_RETURN := Protocol.SESSION_END_RETURN_TO_LOBBY

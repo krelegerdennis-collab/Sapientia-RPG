@@ -43,7 +43,7 @@ const WorldStateC := preload("res://scripts/mp/world_state.gd")   # MP-split fas
 const MpSessionC := preload("res://scripts/mp/mp_session.gd")   # MP-split fase 3: sessie + switch
 const MpStoreC := preload("res://scripts/mp/mp_store.gd")   # MP-split fase 4: MP-personages
 const ONLINE_HALL_SCENE := "res://scenes/coop/online_hal.tscn"
-## Fase 7-hub (PLAN §7, D10). Scene bestaat nog niet in deze branch; zie mp_hub_scene().
+## Fase 7-hub (PLAN §7, D10). Scene bestaat in deze branch; mp_hub_scene() wijst ernaar.
 const ARCHIVE_GATE_SCENE := "res://scenes/mp/archive_gate.tscn"
 const ScenesData := preload("res://scripts/data/scenes_data.gd")   # v0.22 veldmenu > Scenes
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
@@ -107,7 +107,7 @@ func mp_hub_exists() -> bool:
 
 
 ## Host-authoritatieve hub-bestemming. Gast gebruikt dezelfde resolver (geen protocolwijziging).
-## TEMPORARY ASSUMPTION: zolang archive_gate.tscn ontbreekt, valt dit terug op online_hal.tscn.
+## archive_gate.tscn bestaat: dit geeft ARCHIVE_GATE_SCENE. Fallback naar online_hal.tscn alleen als de scene ontbreekt (defensief).
 func mp_hub_scene() -> String:
 	if mp_hub_exists():
 		return ARCHIVE_GATE_SCENE

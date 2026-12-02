@@ -1,7 +1,7 @@
 extends Node
 ## Fase 7-voorbereiding: Archive Gate als geldige MP-bestemming (gaten uit COMBAT #619).
 ## Runner-only.  godot --path . -- --mpp7preptest
-## Geen hub-UI, geen winkel, geen modusplaten, geen art. archive_gate.tscn bestaat nog niet.
+## Geen hub-UI, geen winkel, geen modusplaten, geen art. archive_gate.tscn bestaat in deze branch.
 
 const MpSessionC := preload("res://scripts/mp/mp_session.gd")
 const OnlineRunSceneC := preload("res://scripts/online/online_run_scene.gd")
@@ -52,7 +52,7 @@ func _allowlist() -> void:
 
 
 func _routing() -> void:
-	# Scene bestaat nog niet: veilige fallback naar de huidige hal.
+	# Scene bestaat: resolver en _hub_return_path wijzen naar archive_gate, geen fallback.
 	check("archive_gate.tscn bestaat in deze branch", GameState.mp_hub_exists()
 			and ResourceLoader.exists(GATE))
 	check("mp_hub_scene is archive_gate", GameState.mp_hub_scene() == GATE)
