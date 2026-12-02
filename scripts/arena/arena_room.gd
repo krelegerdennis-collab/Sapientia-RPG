@@ -24,6 +24,7 @@ const SomSfx := preload("res://scripts/audio/som_sfx.gd")
 const WavesData := preload("res://scripts/data/arena_waves_data.gd")
 
 const HALL := "res://scenes/arena/arena_hall.tscn"
+const ARENA_HUD_NAME := "ArenaHud"
 
 @export var room_kind := "lobby"
 
@@ -35,6 +36,8 @@ var _gate: Array[Vector2i] = []
 var _solid: Dictionary = {}
 var invuln_left := 0.0
 var _blink_t := 0.0
+## Gekoppelde ArenaHud (CanvasLayer, laag 30). Alleen gezet in _attach_hud.
+var arena_hud: CanvasLayer
 const INVULN := 1.5
 const BLINK := 0.1
 
@@ -346,10 +349,37 @@ func _attach_hud() -> void:
 	var arena := gs.get_node_or_null("ArenaRun")
 	if arena == null:
 		return
-	var hud := HudScript.new()
-	hud.name = "ArenaHud"
+	var hud: CanvasLayer = HudScript.new()
+	hud.name = ARENA_HUD_NAME
 	add_child(hud)
 	hud.bind(arena)
+	arena_hud = hud
+
+
+## ArenaHud blijft in de boom tijdens lobby/wave (laag 30), maar alleen het
+## keuze-/resultaatpaneel is een blokkerend scherm. We hergebruiken map.gd
+## screen_open(): als het paneel dicht is, verbergen we de HUD even voor die
+## check, zodat latere wijzigingen in map.gd (drempel, uitzonderingen) meeliften.
+## De zichtbaarheid wordt in dezelfde aanroep teruggezet. (Dennis 2 dec 2026)
+func screen_open() -> bool:
+	var hide_for_super := _arena_hud_attached() and not _arena_hud_panel_open() and arena_hud.visible
+	if hide_for_super:
+		arena_hud.visible = false
+	var open := super.screen_open()
+	if hide_for_super:
+		arena_hud.visible = true
+	return open
+
+
+func _arena_hud_attached() -> bool:
+	return arena_hud != null and is_instance_valid(arena_hud) and arena_hud.is_inside_tree()
+
+
+func _arena_hud_panel_open() -> bool:
+	if not _arena_hud_attached():
+		return false
+	var panel: CanvasItem = arena_hud.get("panel") as CanvasItem
+	return panel != null and panel.visible
 
 
 func _use_exit(exit: Node) -> void:

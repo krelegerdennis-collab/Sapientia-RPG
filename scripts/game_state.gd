@@ -577,6 +577,7 @@ func _ready() -> void:
 	# Colosseum abandon mid-wave (lokaal): godot -- --arenaabandontest  (scripts/tests/arena_abandon_tests.gd).
 	# Colosseum lobby export + wereldkaart-ingang: godot -- --arenalobbytest  (scripts/tests/arena_lobby_tests.gd).
 	# WM1 WarpView Colosseum (runner only): godot -- --warpcolosseumtest  (scripts/tests/warp_colosseum_tests.gd).
+	# Colosseum touch-joystick (runner only): godot -- --arenajoysticktest  (scripts/tests/arena_joystick_tests.gd).
 	# Arena-golven vervolg review #487 (lokaal; CI-regel later via Forge): godot -- --arenawavesfollowuptest  (scripts/tests/arena_waves_followup_tests.gd).
 	# Wachtershuis classic-muur (geen TileSet-polygonen): godot -- --huiscollisiontest  (scripts/tests/huis_collision_tests.gd).
 	# Action doel-lock: of  godot -- --locktest [--shots=/pad/map]  (scripts/tests/lock_tests.gd).
@@ -797,7 +798,8 @@ func _ready() -> void:
 			["--arenalobbytest", "res://scripts/tests/arena_lobby_tests.gd", "ArenaLobbyTest", "arenalobbytest"],
 			["--arenaflowtest", "res://scripts/tests/arena_flow_tests.gd", "ArenaFlowTest", "arenaflowtest"],
 			["--arenaabandontest", "res://scripts/tests/arena_abandon_tests.gd", "ArenaAbandonTest", "arenaabandontest"],
-			["--warpcolosseumtest", "res://scripts/tests/warp_colosseum_tests.gd", "WarpColosseumTest", "warpcolosseumtest"]]:
+			["--warpcolosseumtest", "res://scripts/tests/warp_colosseum_tests.gd", "WarpColosseumTest", "warpcolosseumtest"],
+			["--arenajoysticktest", "res://scripts/tests/arena_joystick_tests.gd", "ArenaJoystickTest", "arenajoysticktest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
