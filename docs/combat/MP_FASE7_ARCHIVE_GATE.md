@@ -85,11 +85,11 @@ Poorten (BESLOTEN, P5-2a): Easy/Normal/Hard-circuit bij `best_floor[modus] >= 3 
 
 `SeatController.fill_heroes` vult nu met **verhaal-held-ids** (`dennis`, `lotte`, `noor`, `orion`, `kael`) en mapt die daarna naar een klasse. Dat botst met D1 (geen verhaalhelden als jouw personage) en met `mp_s<stoel>`. In MP moet de vulling **op klasse** (warrior / priest / …), niet op story-ids. Zelfde rolvolgorde: eerst tank, dan heal, dan dps/control. De `base_hero`-sprite blijft tijdelijk tot fase 9 (PLAN §4), maar de stoel-id en de naam zijn `mp_s<n>` / `AI n`.
 
-### 4.3 AI-uitrusting: conflict met PLAN §4
+### 4.3 AI-uitrusting (besloten: startset)
 
 PLAN §4 zegt letterlijk: AI-stoelen krijgen de startset. P5 gaat ervan uit dat er altijd 4 helden zijn en schaalt alleen vijand-HP met het aantal **mensen** (×0,85…1,00). Als lobby-AI op Hard lv 30 T1-gear houdt, is een Warrior-AI ATK 146 / DEF 109 tegen een mens met T5 ATK 211 / DEF 178 (basis uit `statgroei.json` + P3-tabel; zie `MP_P4_P5_COMBAT.md` §2.2). Een run met 1 mens en 3 T1-AI's is dan structureel zwakker dan de h-factor aanneemt.
 
-Dit is **vraag 1 aan Dennis**. Advies: AI krijgt de hoogste tier die haar level mag dragen (zelfde poort als de merchant: T2 lv 9, T3 14, T4 20, T5 25), niet de startset. PLAN §4 zou dan in de bouwfase worden bijgesteld. Tot dat besluit blijft de startset de letter van het plan (TEMPORARY ASSUMPTION voor balans).
+**BESLOTEN (Dennis, 2-12-2026 14:39): lobby-AI krijgt de vaste startset**, zoals PLAN §4. De TEMPORARY ASSUMPTION vervalt; `build_seats` blijft ongewijzigd. Het balansgat hierboven is daarmee bewust en wordt in de sim gemeten (`MP_P4_P5_COMBAT.md` §4.3), niet met gear opgelost.
 
 ## 5. Revive en state-reset
 
@@ -176,7 +176,7 @@ Volledige keuzekaart met opties en advies: `MP_P4_P5_COMBAT.md` §6.
 
 | # | Vraag | Waarom fase 7 het voelt |
 |---|---|---|
-| 1 | AI-uitrusting: startset (PLAN §4) of tier die het AI-level mag dragen? | Bepaalt hoe zwaar een 1-mens-run is, al in de dungeon van het speelbare moment 0–7. |
+| 1 | ~~AI-uitrusting~~ **BESLOTEN 2-12 14:39: startset** (PLAN §4) | Een 1-mens-run is zwaarder; meten in de sim, niet met gear. |
 | 2 | State-reset in de hub / bij nieuwe run? | PLAN zwijgt; zonder reset start de volgende run met KO/leeg MP. |
 | 3 | Extra herstel op Normal/Hard tussen rustvloeren? (P4, geen drankjes) | Fase 10, maar het ontwerp moet nu vastliggen. |
 | 4 | Wipe → hub, ACKte vloeren houden? | PLAN §6 noemt wipe niet expliciet. |

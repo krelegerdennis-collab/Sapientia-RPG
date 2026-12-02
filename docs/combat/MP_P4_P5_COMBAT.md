@@ -57,7 +57,7 @@ Warrior (zwaard-ATK + schild+helm+harnas-DEF):
 | 25 | T5 | 119 / 86 / 382 | +70 / +76 | 189 / 162 |
 | 30 | T5 | 141 / 102 / 452 | +70 / +76 | 211 / 178 |
 
-Zelfde held op T1-gear (PLAN §4-AI) op lv 30: ATK 146 / DEF 109 — ≈ 31% minder ATK en 39% minder DEF dan T5. Dat is het balansgat van vraag 1.
+Zelfde held op T1-gear (PLAN §4-AI) op lv 30: ATK 146 / DEF 109 — ≈ 31% minder ATK en 39% minder DEF dan T5. Lobby-AI houdt de startset (**BESLOTEN**, Dennis 2-12-2026 14:39, vraag 1); dit gat is dus bewust en moet in de sim zichtbaar blijven (§4.3).
 
 Mage (roede ATK/MAG; licht kap+gewaad): lv 1 T1 MAG 11+5=16; lv 20 T4 68+30=98; lv 30 T5 98+46=144. Priest-scepter en Psytech-prisma volgen P3 §3.2. HP blijft ongeacht gear de P2-tabel (452 / 242 / 293 / 291 / 324 op lv 30 voor Warrior / Mage / Priest / Psytech / Archer) — harnas geeft geen max-HP, alleen DEF/MDEF/(soms MAG).
 
@@ -120,7 +120,7 @@ Doelregel per archetype (P5-8a): Swarm dichtstbij; Brute/Armoured hoogste threat
 
 AI vult altijd tot 4 helden, dus aantal vijanden en `max_alive` blijven gelijk. Alleen HP van troep en baas schaalt met het aantal mensen: ×0,85 / 0,90 / 0,95 / 1,00. ATK en aantallen schalen niet (anders ziet een gast vijanden over het snapshot-plafond van 8 niet).
 
-Deze factoren zijn een eerste gok. AI ontwijkt geen telegraphs (`som_ally.gd`, FEIT). Een run met 1 mens kan daardoor **harder** zijn dan met 4, vooral als lobby-AI op startgear blijft (vraag 1). Terugval als AI-vulling uit staat (tests): aantal `ceil(n × s / 4)`, enz. (P5 §3.2).
+Deze factoren zijn een eerste gok. AI ontwijkt geen telegraphs (`som_ally.gd`, FEIT). Een run met 1 mens kan daardoor **harder** zijn dan met 4, vooral omdat lobby-AI op de startset blijft (**BESLOTEN**, vraag 1). De h-factoren moeten dat gat dragen; de sim (§4.3) toetst of ×0,85 bij 1 mens genoeg is. Terugval als AI-vulling uit staat (tests): aantal `ceil(n × s / 4)`, enz. (P5 §3.2).
 
 HP-massa bij 4 mensen (SCHATTING, `p5_golfbudget.py`, 2-12-2026 herberekend, zelfde getallen als P5 §3.5):
 
@@ -184,7 +184,7 @@ Er is **geen** headless gevechtssim van een MP-Colosseum-circuit of van een MP-d
 
 Doel: h-factoren en `break_damage` kalibreren, sustain zonder drankjes toetsen, baasduur vangen. Winkans-doel 60–90% (zelfde band als Page Warden, `page_warden_boss.gd:32`).
 
-1. **Uitbreiding battlesim**, niet de live scene: headless, deterministisch, seed vast, host-logica alleen. Input: circuit, modus, h = 1–4, klassenmix, level = P8 L* bij golf 1, gear = hoogste toegestane tier (en een variant “AI op T1” tot vraag 1 is beantwoord).
+1. **Uitbreiding battlesim**, niet de live scene: headless, deterministisch, seed vast, host-logica alleen. Input: circuit, modus, h = 1–4, klassenmix, level = P8 L* bij golf 1, gear mensen = hoogste toegestane tier, gear lobby-AI = startset T1 (BESLOTEN, vraag 1). Extra cel: 1 mens + 3 T1-AI op Hard lv 30 als zwaarste geval.
 2. **Per cel** 200 seeds (zelfde orde als Page Warden): Easy/Normal/Hard × h 1–4 × (volle party met Priest, en een run zonder Priest). Rapport: winkans, mediane duur per golf en per circuit, KO-telling, aantal revive-ladingen, of golf 8/9/10 het plafond van 8 vijanden of 2 telegraphs raakt, DPS vs baas-HP.
 3. **Aanpassen alleen van SCHATTING-velden** na de sim: h-factoren, `break_damage`, eventueel baas-HP als de formule ver naast de winkans zit. Besloten kaders (10 golven, poorten, EXP/goud, 30%-pauze, geen consumables) niet stilletjes wijzigen.
 4. **Dungeon-zijde (fase 10, zelfde tool):** Normal- en Hard-strook zonder vloerheal, met 1 revive, met/zonder Priest, 9 vloeren tot het rustpunt. Als de winkans onder 60% zakt, is dat input voor vraag 3, niet een stille nerf.
@@ -200,7 +200,7 @@ Zolang stap 2 niet gedraaid is, blijven h-factoren, baas-HP en circuitduur **SCH
 - AI vult in de lobby tot 4, op klasse, niet op verhaal-ids (D1).
 - Bestaande tijdelijke skillgetallen blijven tot de kalibratie in fase 10/12.
 
-## 6. Keuzes voor Dennis (max 4, elk met advies)
+## 6. Keuzes voor Dennis (max 4, elk met advies; 1 beantwoord)
 
 Niet opnieuw: P4/P5-keuzes, farm optie 1 + EXP optie 0, daglimiet (komt bij de drankjes-tab), tijdelijke skillgetallen.
 
@@ -208,11 +208,12 @@ Niet opnieuw: P4/P5-keuzes, farm optie 1 + EXP optie 0, daglimiet (komt bij de d
 
 PLAN §4 geeft AI de startset. P5 schaalt vijand-HP alsof er 4 vergelijkbare helden staan.
 
-- **(a)** Startset, letter van PLAN §4.
-- **(b)** Hoogste tier die het AI-level mag dragen (T2 lv 9, T3 14, T4 20, T5 25) — dezelfde poort als de merchant.
-- **(c)** Kopie van de mediaan-gear van de menselijke stoelen.
+**BESLOTEN (Dennis, 2-12-2026 14:39): de vaste startset**, de letter van PLAN §4. Het advies (hoogste tier per AI-level) is niet gekozen.
 
-**Advies: (b).** Op lv 30 is T1 vs T5 bij een Warrior ongeveer 31% minder ATK en 39% minder DEF (§2.2). Een 1-mens-run met drie T1-AI's is dan structureel te zwak, en de h-factor 0,85 vangt dat niet. (c) kan gekke sets geven als mensen niet inruilen. Een gast die mid-run wegvalt, houdt in alle opties de **bestaande** held (PLAN §6, FEIT) — deze vraag gaat alleen over AI die in de lobby wordt gevuld.
+Gevolgen:
+- `MpPartyBuilder.build_seats` blijft zoals het is: lobby-AI krijgt startuitrusting, gefilterd op `gear_allowed`. Geen codewijziging nodig in fase 7.
+- Een gast die mid-run wegvalt, houdt de **bestaande** held met zijn eigen gear (PLAN §6, FEIT); de startset geldt alleen voor AI die in de lobby wordt gevuld.
+- Balans: op lv 30 is een Warrior-AI op T1 ≈ 31% minder ATK en 39% minder DEF dan T5 (§2.2). Dat gat vangt de sim (§4.3) met een aparte cel 1 mens + 3 AI op Hard; alleen SCHATTING-velden (h-factoren) mogen daarop worden bijgesteld, niet de gear-keuze zelf.
 
 ### 2. HP/MP/KO bij terugkeer naar Archive Gate en bij een nieuwe run
 
@@ -248,7 +249,7 @@ PLAN §6 noemt wipe niet; P5 doet het voor het Colosseum al zo.
 
 | Punt | Wat PLAN / code zegt | Wat dit ontwerp doet |
 |---|---|---|
-| AI-gear (PLAN §4) | AI krijgt startuitrusting | Niet stil wijzigen. Vraag 1; advies wijkt af van de letter van §4. |
+| AI-gear (PLAN §4) | AI krijgt startuitrusting | Geen conflict meer: Dennis koos 2-12 14:39 de startset (vraag 1). |
 | Hub-combat | PLAN §7 noemt geen gevecht in de hal | VOORSTEL: veilige zone; niet in PLAN vastgelegd. |
 | State-reset in de hub | Ontbreekt | Vraag 2. |
 | Party-wipe | §6 behandelt disconnect/host-weg, niet wipe | Vraag 4, D9-analoog. |
@@ -260,4 +261,4 @@ PLAN §6 noemt wipe niet; P5 doet het voor het Colosseum al zo.
 | Placeholder class data (§4 laatste bullet) | Tot P1–P3 | Achterhaald: data staat in `data/mp/`. T2–T5-items ontbreken nog. |
 | P5 open punt Easy-schade ×1,2 buiten de DLS-vlag | `som_data.gd` | Blijft een bouwpunt voor fase 12, geen nieuw besluit. |
 
-Geen van deze punten wijzigt een door Dennis gegeven cijfer of keuze. Waar advies en PLAN-tekst uit elkaar lopen, wacht dit document op Dennis (vraag 1).
+Geen van deze punten wijzigt een door Dennis gegeven cijfer of keuze. Vraag 1 is beantwoord (startset); vragen 2–4 wachten op Dennis.
