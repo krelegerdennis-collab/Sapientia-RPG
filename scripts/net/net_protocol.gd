@@ -170,10 +170,12 @@ const SESSION_END_TEXT := {
 ## Iedereen gaat terug naar dezelfde online hal. host_left en de rest blijven hard (kamer dicht).
 const SESSION_END_RETURN_TO_LOBBY := "return_to_lobby"
 const SESSION_END_RUN_DONE := "run_done"
+## Party-wipe (fase 7, Q4): zacht, zelfde kamer, maar met MSG_WIPE i.p.v. MSG_RUN_DONE.
+const SESSION_END_WIPE := "wipe"
 
 
 static func session_end_is_soft(reason: String) -> bool:
-	return reason == SESSION_END_RETURN_TO_LOBBY or reason == SESSION_END_RUN_DONE
+	return reason == SESSION_END_RETURN_TO_LOBBY or reason == SESSION_END_RUN_DONE or reason == SESSION_END_WIPE
 
 
 ## Namen van de Godot-foutcodes, voor een leesbare melding (error_string geeft alleen de zin).

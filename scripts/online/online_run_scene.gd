@@ -12,6 +12,7 @@ const Floor := preload("res://scripts/online/online_dls_floor.gd")
 const Protocol := preload("res://scripts/net/net_protocol.gd")
 const MpPartyBuilderC := preload("res://scripts/mp/mp_party_builder.gd")
 const MpRunLedgerC := preload("res://scripts/mp/mp_run_ledger.gd")
+const MpHubResetC := preload("res://scripts/mp/mp_hub_reset.gd")
 const MpRewardRulesC := preload("res://scripts/mp/mp_reward_rules.gd")
 const MpProgressC := preload("res://scripts/mp/mp_progress.gd")
 const MpStoreC := preload("res://scripts/mp/mp_store.gd")
@@ -29,6 +30,7 @@ const HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 const END_HOST_LEFT := "host_left"
 const END_RUN_DONE := Protocol.SESSION_END_RUN_DONE
 const END_RETURN := Protocol.SESSION_END_RETURN_TO_LOBBY
+const END_WIPE := Protocol.SESSION_END_WIPE
 const LEAVE_TEXT := "Back to lobby"
 const MSG_HOST_LEFT := "The host stopped the run."
 const MSG_LINK_LOST := "Connection to the host lost."
@@ -187,6 +189,9 @@ func _boot() -> void:
 	if not session.run_result.is_connected(_on_coop_run_result):
 		session.run_result.connect(_on_coop_run_result)
 	await _load_room(Run.floor_no, "")
+	# START_GAME-pad: §5.2 ook op de verse arena (hub had nog geen SomArena).
+	if GameState.in_mp():
+		MpHubResetC.apply_game_state(som)
 
 
 func _roster() -> Array:
@@ -276,7 +281,12 @@ func _on_return_wait_timeout() -> void:
 
 func _on_session_ended(reason: String) -> void:
 	if Protocol.session_end_is_soft(reason):
-		_return_to_room(MSG_RUN_DONE if reason == END_RUN_DONE else "")
+		var msg := ""
+		if reason == END_WIPE:
+			msg = MSG_WIPE
+		elif reason == END_RUN_DONE:
+			msg = MSG_RUN_DONE
+		_return_to_room(msg)
 		return
 	var msg := MSG_HOST_LEFT
 	if reason == END_RUN_DONE:
@@ -295,7 +305,7 @@ func _on_link_lost() -> void:
 ## Party-wipe (Dennis Q4): terug naar de hub; _end_run gooit het open (niet-ACKte) ledger weg.
 func _on_coop_run_result(kind: String) -> void:
 	if kind == "wipe":
-		_end_run(END_RUN_DONE, MSG_WIPE)
+		_end_run(END_WIPE, MSG_WIPE)
 
 
 func _end_run(reason: String, message: String) -> void:
@@ -327,6 +337,10 @@ func _hub_return_path() -> String:
 func _return_to_room(message: String) -> void:
 	if leaving:
 		return
+	# Gast-pad (SESSION_END) kwam hier zonder discard; zelfde regel als de host in _end_run:
+	# ACKte vloeren blijven (al uitbetaald), de open (niet-ACKte) vloer vervalt.
+	if GameState.in_mp():
+		MpRunLedgerC.discard(GameState.mp)
 	var lob := lobby
 	if lob == null or not is_instance_valid(lob) or lob.phase != LanLobby.Phase.IN:
 		_back_to_hall(message, false)
@@ -363,7 +377,7 @@ func _unhook(lob: LanLobby) -> void:
 			sig.disconnect(pair[1])
 
 
-## Alles netjes dicht en naar de online hal (die opent met Host/Join of de melding).
+## Alles netjes dicht en naar de hub (`_hub_return_path`, Archive Gate; fallback de hal).
 func _back_to_hall(message: String, send_leave: bool) -> void:
 	if leaving:
 		return

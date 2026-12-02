@@ -1012,6 +1012,7 @@ func _ready() -> void:
 	# MP-split snelknop-wisselmenu (Dennis 08:37; runner-only): of  godot -- --mpquickswaptest  (scripts/tests/mp_quick_swap_tests.gd).
 	# MP-split #621-nits (salvage + erase_for bij corrupt; runner-only): of  godot -- --mpquicknitstest  (scripts/tests/mp_quick_nits_tests.gd).
 	# MP-split fase 7-voorbereiding (Archive Gate allow-list; runner-only): of  godot -- --mpp7preptest  (scripts/tests/mp_p7_prep_tests.gd).
+	# MP-split #624-nits (gast-wipe MSG_WIPE, guest discard, Q2-ephemera op het echte pad, SESSION_END; runner-only): of  godot -- --mpp7nitstest  (scripts/tests/mp_p7_nits_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -1226,7 +1227,8 @@ func _ready() -> void:
 			["--mpquickswaptest", "res://scripts/tests/mp_quick_swap_tests.gd", "MpQuickSwapTest", "mpquickswaptest"],
 			["--mpquicknitstest", "res://scripts/tests/mp_quick_nits_tests.gd", "MpQuickNitsTest", "mpquicknitstest"],
 			["--mpp7preptest", "res://scripts/tests/mp_p7_prep_tests.gd", "MpP7PrepTest", "mpp7preptest"],
-			["--mpp7gatetest", "res://scripts/tests/mp_p7_gate_tests.gd", "MpP7GateTest", "mpp7gatetest"]]:
+			["--mpp7gatetest", "res://scripts/tests/mp_p7_gate_tests.gd", "MpP7GateTest", "mpp7gatetest"],
+			["--mpp7nitstest", "res://scripts/tests/mp_p7_nits_tests.gd", "MpP7NitsTest", "mpp7nitstest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
