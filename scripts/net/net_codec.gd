@@ -7,6 +7,7 @@ const Protocol := preload("res://scripts/net/net_protocol.gd")
 const AvatarBlob := preload("res://scripts/net/avatar_blob.gd")
 const EmoteTable := preload("res://scripts/net/emote_table.gd")
 const MpStatKeyC := preload("res://scripts/mp/mp_stat_key.gd")
+const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
 
 ## Zelfde nummers als NetProtocol.Kind. Hier zodat encode/decode van v2 op één plek staat.
 const KIND_READY := 9
@@ -69,7 +70,7 @@ static func pack_input(slot: int, stick: Vector2, buttons: int, lock_idx: int, c
 	buf[2] = _clamp_stick(stick.y)
 	buf[3] = buttons & 0xFF
 	buf[4] = clampi(lock_idx, -1, Protocol.SNAPSHOT_ENEMY_BUDGET - 1) & 0xFF
-	buf[5] = clampi(cast_idx, 0, 15) if buttons & BTN_CAST else 0
+	buf[5] = clampi(cast_idx, 0, MpSkillRulesC.CAST_IDX_MAX) if buttons & BTN_CAST else 0
 	return buf
 
 
@@ -83,8 +84,10 @@ static func unpack_input(raw: PackedByteArray) -> Dictionary:
 		"lock_idx": int(raw[4]) if int(raw[4]) < 128 else int(raw[4]) - 256,
 	}
 	# 5b-2: alleen met BTN_CAST een cast_idx-sleutel (zonder dat bit blijft de dictionary zoals voorheen).
+	# Waarde buiten 1..CAST_IDX_MAX (nu 5) wordt 0 = genegeerd; niet naar 15 clampen.
 	if int(raw[3]) & BTN_CAST:
-		out["cast_idx"] = clampi(int(raw[5]), 0, 15)
+		var ci := int(raw[5])
+		out["cast_idx"] = ci if ci >= 1 and ci <= MpSkillRulesC.CAST_IDX_MAX else 0
 	return out
 
 

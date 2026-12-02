@@ -64,7 +64,7 @@ func entries() -> Array:
 	var out: Array = []
 	if arena == null or not arena.mp_seats_live():
 		return out
-	var hero: Dictionary = arena._mp_hero(_slot())
+	var hero: Dictionary = arena.mp_local_hero()
 	if hero.is_empty():
 		return out
 	var list := MpClassData.skills(MpSkillRulesC.class_of(hero))

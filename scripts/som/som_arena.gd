@@ -4842,6 +4842,15 @@ func _mp_hero(slot: int) -> Dictionary:
 	return GameState.mp.seat_hero(slot)
 
 
+## Publieke getter (5b-2): HUD/snelknoppen mogen _mp_hero niet aanroepen.
+func mp_hero_for_seat(slot: int) -> Dictionary:
+	return _mp_hero(slot)
+
+
+func mp_local_hero() -> Dictionary:
+	return _mp_hero(coop_local_slot)
+
+
 func _mp_alive(slot: int) -> bool:
 	var h := _mp_hero(slot)
 	return not h.is_empty() and int(h.get("hp", 0)) > 0

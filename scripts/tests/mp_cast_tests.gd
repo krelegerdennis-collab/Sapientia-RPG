@@ -190,6 +190,21 @@ func _codec_tests() -> void:
 			int(w.get("cast_idx", -1)) == 5 and int(w.get("lock_idx", -9)) == 4 and (int(w["buttons"]) & Codec.BTN_DODGE) != 0)
 	check("codec: BTN_CAST (32) botst niet met bestaande bits", Codec.BTN_CAST == 32 and (Codec.BTN_CAST & (Codec.BTN_ATTACK
 			| Codec.BTN_RING | Codec.BTN_LOCK_TAP | Codec.BTN_DODGE | Codec.BTN_ATTACK_HELD)) == 0)
+	var p15 := Codec.pack_input(1, Vector2.ZERO, Codec.BTN_CAST, -1, 15)
+	var p6 := Codec.pack_input(1, Vector2.ZERO, Codec.BTN_CAST, -1, RulesC.CAST_IDX_MAX + 1)
+	check("codec: pack_input clampt cast_idx op CAST_IDX_MAX (%d), niet op 15" % RulesC.CAST_IDX_MAX,
+			p15[5] == RulesC.CAST_IDX_MAX and p6[5] == RulesC.CAST_IDX_MAX and p15[5] != 15)
+	var raw := Codec.pack_input(1, Vector2.ZERO, Codec.BTN_CAST, -1, 3)
+	raw[5] = 15
+	var u15 := Codec.unpack_input(raw)
+	raw[5] = RulesC.CAST_IDX_MAX + 1
+	var u6 := Codec.unpack_input(raw)
+	raw[5] = RulesC.CAST_IDX_MAX
+	var u5 := Codec.unpack_input(raw)
+	check("codec: unpack van cast_idx > CAST_IDX_MAX (15 en %d) is 0/genegeerd; %d blijft geldig" % [
+			RulesC.CAST_IDX_MAX + 1, RulesC.CAST_IDX_MAX],
+			int(u15.get("cast_idx", -1)) == 0 and int(u6.get("cast_idx", -1)) == 0
+			and int(u5.get("cast_idx", -1)) == RulesC.CAST_IDX_MAX)
 
 
 func _host_tests() -> void:
@@ -605,7 +620,10 @@ func _hide_title() -> void:
 func _review_nits() -> void:
 	var pack := _boot(["mage", "warrior"], [20, 20], ["local", "remote"])
 	var arena: SomArena = pack["arena"]
-	var list0 := MpClassDataC.skills(RulesC.class_of(arena._mp_hero(0)))
+	check("HUD: mp_local_hero / mp_hero_for_seat zijn de publieke ingang",
+			not arena.mp_local_hero().is_empty() and arena.mp_local_hero() == arena.mp_hero_for_seat(0)
+			and arena.mp_hero_for_seat(99).is_empty())
+	var list0 := MpClassDataC.skills(RulesC.class_of(arena.mp_hero_for_seat(0)))
 	check("cast_idx: mp_skill_id_at begrenst op CAST_IDX_MAX (%d) én list.size() (%d)" % [RulesC.CAST_IDX_MAX, list0.size()],
 			RulesC.CAST_IDX_MAX == 5 and arena.mp_skill_id_at(0, 1) != ""
 			and arena.mp_skill_id_at(0, mini(list0.size(), RulesC.CAST_IDX_MAX)) != ""
