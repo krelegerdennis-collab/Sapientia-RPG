@@ -53,17 +53,17 @@ func _allowlist() -> void:
 
 func _routing() -> void:
 	# Scene bestaat nog niet: veilige fallback naar de huidige hal.
-	check("archive_gate.tscn ontbreekt in deze branch", not GameState.mp_hub_exists()
-			and not ResourceLoader.exists(GATE))
-	check("mp_hub_scene valt terug op online_hal", GameState.mp_hub_scene() == HALL)
+	check("archive_gate.tscn bestaat in deze branch", GameState.mp_hub_exists()
+			and ResourceLoader.exists(GATE))
+	check("mp_hub_scene is archive_gate", GameState.mp_hub_scene() == GATE)
 	var run: Node = OnlineRunSceneC.new()
-	check("OnlineRunScene._hub_return_path is exact online_hal zolang archive_gate ontbreekt",
-			run._hub_return_path() == HALL)
+	check("OnlineRunScene._hub_return_path is archive_gate",
+			run._hub_return_path() == GATE)
 	run.free()
 	var hub: Dictionary = GameState.mp_resolve_destination("archive_gate")
-	check("verzoek archive_gate: ok + fallback-vlag", bool(hub.get("ok", false)) and bool(hub.get("fallback", false)))
-	check("verzoek archive_gate: pad is de hal", str(hub.get("path", "")) == HALL)
-	check("reden missing_archive_gate", str(hub.get("reason", "")) == "missing_archive_gate")
+	check("verzoek archive_gate: ok, geen fallback", bool(hub.get("ok", false)) and not bool(hub.get("fallback", true)))
+	check("verzoek archive_gate: pad is archive_gate", str(hub.get("path", "")) == GATE)
+	check("reden leeg (geen missing_archive_gate)", str(hub.get("reason", "x")) == "")
 	var same: Dictionary = GameState.mp_resolve_destination(GATE)
 	check("host en gast krijgen hetzelfde pad (zelfde resolver)",
 			str(same.get("path", "")) == str(hub.get("path", "")) and bool(same.get("ok", false)))
@@ -71,8 +71,8 @@ func _routing() -> void:
 	check("expliciet online_hal blijft online_hal (geen redirect in deze PR)",
 			bool(hall.get("ok", false)) and str(hall.get("path", "")) == HALL and not bool(hall.get("fallback", true)))
 	var empty: Dictionary = GameState.mp_resolve_destination("")
-	check("leeg verzoek = hub (met fallback zolang de scene ontbreekt)",
-			bool(empty.get("ok", false)) and str(empty.get("path", "")) == HALL)
+	check("leeg verzoek = archive_gate",
+			bool(empty.get("ok", false)) and str(empty.get("path", "")) == GATE)
 	var bad: Dictionary = GameState.mp_resolve_destination(RUN)
 	check("run-scene geweigerd (geen stille switch)", not bool(bad.get("ok", true)) and str(bad.get("path", "x")) == "")
 	check("reden not_allowed", str(bad.get("reason", "")) == "not_allowed")
@@ -131,4 +131,4 @@ func _solo() -> void:
 	check("solo: niet in_mp", not GameState.in_mp())
 	check("solo: active is solo_player", GameState.active == GameState.solo_player)
 	# Geen archive_gate-scene geladen, geen hub-UI aangemaakt.
-	check("geen archive_gate.tscn in de boom", not ResourceLoader.exists(GATE))
+	check("archive_gate.tscn bestaat in de boom", ResourceLoader.exists(GATE))
