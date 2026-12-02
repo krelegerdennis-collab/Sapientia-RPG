@@ -171,9 +171,10 @@ static func signature_has(class_id: String, story_id: String) -> bool:
 	return (SIGNATURE_HOOKS.get(class_id, []) as Array).has(story_id)
 
 
-## 5b-2 input/FX (TEMPORARY ASSUMPTION tot Dennis' HUD-keuze A/B):
-## cast_idx = positie 1..5 in de klasse-lijst; guest houdt BTN_CAST 3 frames vast (30 Hz input);
-## de snapshot-FX-puls staat 6 host-ticks (> 3-tick snapshotinterval); 70 ms per FX-frame.
+## 5b-2 HUD: BESLUIT Dennis 07:37 A2 snelknoppen, 07:38 B1 meter, 08:37 eerste 3 vrijgespeelde
+## skills, 09:13 Ring verborgen in MP (zoals doorgegeven door RPG FORGE). Engelse skillnamen: 06:43.
+## TEMPORARY ASSUMPTION (niet door Dennis vastgelegd): guest houdt BTN_CAST 3 frames vast (30 Hz);
+## de snapshot-FX-puls staat 6 host-ticks; 70 ms per FX-frame. cast_idx = positie 1..5 in de klasse-lijst.
 const CAST_IDX_MAX := 5
 const CAST_HOLD_FRAMES := 3
 const FX_PULSE_TICKS := 6

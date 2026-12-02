@@ -6,6 +6,7 @@ Status: stap 1 = keuzes A/B, **besloten**. Stap 2 = input-routing + FX-puls + de
 - **D-2 = A2**: 2–3 snelknoppen naast Aanval, géén Ring voor MP-skills (Dennis 02-12 07:37 Europe/Amsterdam, zoals doorgegeven door RPG FORGE).
 - **Snelknoppen tonen standaard de eerste 3 vrijgespeelde (ontgrendelde) skills** in klasse-volgorde (Dennis 02-12 08:37 Europe/Amsterdam, zoals doorgegeven door RPG FORGE). Was TEMPORARY ASSUMPTION, nu besloten. Een menu om die drie om te wisselen komt in een **aparte PR na #617**, niet in deze stap.
 - **D-3 = B1**: de wapenmeter van de gast is hetzelfde 64 × 2-balkje in het heldframe als in solo, waarde uit de host-snapshot (Dennis 02-12 07:38 Europe/Amsterdam, zoals doorgegeven door RPG FORGE).
+- **Ring-knop verborgen in MP**: de 3 snelknoppen vervangen hem; solo houdt de Ring (Dennis 02-12 09:13 Europe/Amsterdam, zoals doorgegeven door RPG FORGE).
 
 **Schermnamen van de 25 klasse-skills zijn Engels** (besluit Dennis, 2 dec 2026 06:43 Europe/Amsterdam). Bron in code: `MpClassData.skill_name(id)` ← `data/mp/klasse_skills.json` (`naam`). Interne ids blijven Nederlands.
 
@@ -162,5 +163,5 @@ TEMPORARY ASSUMPTION (tot de HUD-keuze / fase 10): `cast_idx` = positie in de kl
 
 - Art voor iconen/knopframe (zie hierboven); tot dan PLACEHOLDER.
 - Wisselmenu om op lv 25 (5 skills) een andere set van 3 op de snelknoppen te zetten: **vervolgstap, aparte PR na #617**. Standaard blijven de eerste 3 vrijgespeelde (besluit 08:37). Niet in deze PR.
-- De solo-Ring opent in MP nog steeds de solo-Ring (items/solo-skills); D-2 zegt "geen Ring" voor MP-skills. Of de Ring-knop in MP verborgen moet worden, is een vraag voor Dennis (niet aangepast).
+- **Ring-knop in MP verborgen** (BESLUIT Dennis 02-12 09:13 Europe/Amsterdam, zoals doorgegeven door RPG FORGE): de 3 snelknoppen vervangen hem; geen lege tap-zone. Solo houdt de Ring. Gebouwd op branch `mp-split/ring-hide`.
 - `scripts/tests/mp_host_tick_tests.gd`, header noemt `--mphosttick`; de echte vlag is `--mphosttest`. Niet aangepast (bestaande test, wacht op Dennis' ja). `T1_HOST_TICK.md` is bijgewerkt naar 44 checks.

@@ -104,29 +104,59 @@ static func skin_button(b: Button, key: String) -> bool:
 	return true
 
 
+func _hide_ring() -> bool:
+	return arena != null and arena.has_method("mp_hides_ring") and bool(arena.mp_hides_ring())
+
+
+func _sync_ring_button() -> void:
+	var hide := _hide_ring()
+	ring_button.visible = not hide
+	ring_button.disabled = hide
+	ring_button.mouse_filter = Control.MOUSE_FILTER_IGNORE if hide else Control.MOUSE_FILTER_STOP
+	if hide:
+		ring_button.release_focus()
+
+
 func _place() -> void:
 	var vs := root.get_viewport_rect().size
 	var tc: Control = arena.touch if arena != null else null
+	var hide := _hide_ring()
+	if tc and "hide_ring_slot" in tc:
+		tc.hide_ring_slot = hide
 	if tc and tc.has_method("som_row_slot"):
-		# één rij rechtsboven naast MENU: [RUN][Swap][Codex][Ring][MENU] (RUN zet touch_controls zelf neer)
-		var rr: Rect2 = tc.som_row_slot(0)
-		var cr: Rect2 = tc.som_row_slot(1)
-		var sr: Rect2 = tc.som_row_slot(2)
+		# Solo/Action: [RUN][Swap][Codex][Ring][MENU]. MP: [RUN][Swap][Codex][MENU] (geen lege Ring-plek).
+		var cr: Rect2 = tc.som_row_slot(0 if hide else 1)
+		var sr: Rect2 = tc.som_row_slot(1 if hide else 2)
 		codex_button.position = tc.position + cr.position
 		codex_button.size = cr.size
-		ring_button.position = tc.position + rr.position
-		ring_button.size = rr.size
 		switch_button.position = tc.position + sr.position
 		switch_button.size = sr.size
+		if hide:
+			# uit het tikvlak: geen onzichtbare tap-zone op slot 0
+			ring_button.position = Vector2(-200, -200)
+			ring_button.size = Vector2.ZERO
+		else:
+			var rr: Rect2 = tc.som_row_slot(0)
+			ring_button.position = tc.position + rr.position
+			ring_button.size = rr.size
 	else:
 		ring_button.reset_size()
-		ring_button.position = Vector2(vs.x - 4.0 - 38.0 - 4.0 - ring_button.size.x, 2.0)
-		codex_button.reset_size()
-		codex_button.position = Vector2(ring_button.position.x - 4.0 - codex_button.size.x, 2.0)
-		switch_button.reset_size()
-		switch_button.position = Vector2(codex_button.position.x - 4.0 - switch_button.size.x, 2.0)
+		if hide:
+			ring_button.position = Vector2(-200, -200)
+			ring_button.size = Vector2.ZERO
+			codex_button.reset_size()
+			codex_button.position = Vector2(vs.x - 4.0 - 38.0 - 4.0 - 38.0, 2.0)
+			switch_button.reset_size()
+			switch_button.position = Vector2(codex_button.position.x - 4.0 - switch_button.size.x, 2.0)
+		else:
+			ring_button.position = Vector2(vs.x - 4.0 - 38.0 - 4.0 - ring_button.size.x, 2.0)
+			codex_button.reset_size()
+			codex_button.position = Vector2(ring_button.position.x - 4.0 - codex_button.size.x, 2.0)
+			switch_button.reset_size()
+			switch_button.position = Vector2(codex_button.position.x - 4.0 - switch_button.size.x, 2.0)
 	toast_label.position = Vector2(80, 24)
 	toast_label.size = Vector2(vs.x - 160, 30)
+	_sync_ring_button()
 
 
 func _process(delta: float) -> void:

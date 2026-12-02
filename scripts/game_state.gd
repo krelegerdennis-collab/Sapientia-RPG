@@ -966,6 +966,7 @@ func _ready() -> void:
 	# T1 host-tick-fix (online host tikt de wereld 1x per frame; runner-only): of  godot -- --mphosttest  (scripts/tests/mp_host_tick_tests.gd).
 	# MP-split 5b-1b follow-up (Bulwark-range 112 px, S-4 persistente wachtrij; runner-only): of  godot -- --mp5b1followuptest  (scripts/tests/mp_5b1_followup_tests.gd).
 	# MP-split 5b-2 stap 2 (BTN_CAST-input, host mp_cast, FX-puls; runner-only): of  godot -- --mpcasttest  (scripts/tests/mp_cast_tests.gd).
+	# MP-split ring-hide (Ring verborgen in MP, solo houdt Ring; runner-only): of  godot -- --mpringhidetest  (scripts/tests/mp_ring_hide_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -1174,7 +1175,8 @@ func _ready() -> void:
 			["--mpclassskilltest", "res://scripts/tests/mp_class_skill_tests.gd", "MpClassSkillTest", "mpclassskilltest"],
 			["--mphosttest", "res://scripts/tests/mp_host_tick_tests.gd", "MpHostTickTest", "mphosttest"],
 			["--mp5b1followuptest", "res://scripts/tests/mp_5b1_followup_tests.gd", "Mp5b1FollowupTest", "mp5b1followuptest"],
-			["--mpcasttest", "res://scripts/tests/mp_cast_tests.gd", "MpCastTest", "mpcasttest"]]:
+			["--mpcasttest", "res://scripts/tests/mp_cast_tests.gd", "MpCastTest", "mpcasttest"],
+			["--mpringhidetest", "res://scripts/tests/mp_ring_hide_tests.gd", "MpRingHideTest", "mpringhidetest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
