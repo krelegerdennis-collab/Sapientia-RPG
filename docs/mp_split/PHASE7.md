@@ -24,7 +24,9 @@ Overgenomen uit `/workspace/mp_split/art/p7_hub_ahead/uitvoer/assets/` (repo-pad
 
 ## Tests
 
-Nieuwe runner-only suite `--mpp7gatetest` (`scripts/tests/mp_p7_gate_tests.gd`), één dispatch-rij in `game_state.gd`, geen `tests.yml`. Bestaande tests (inclusief `--mpp7preptest`) zijn niet gewijzigd.
+Nieuwe runner-only suite `--mpp7gatetest` (`scripts/tests/mp_p7_gate_tests.gd`), één dispatch-rij in `game_state.gd`, geen `tests.yml`. Een CI-rij voor de nieuwe suites wacht op Dennis' ja.
+
+De 8 missing-scene/fallback-checks in `--mpp7preptest` zijn bijgewerkt na Dennis' eigen ja 2026-12-02 15:30 (scene bestaat, geen fallback). Verdere checks in die suite zijn ongewijzigd.
 
 ## TEMPORARY uit #622, nu opgelost
 
@@ -32,4 +34,4 @@ De fallback `archive_gate` → `online_hal` (`reason=missing_archive_gate`) is w
 
 ## Open punten
 
-Zie het PR-lijstje (o.a. `--mpp7preptest` die nog “scene ontbreekt” assert, Colosseum-interact vs archivaris-radius, T2–T5-iconen vóór itemdata).
+Zie het PR-lijstje (o.a. Colosseum-interact vs archivaris-radius, T2–T5-iconen vóór itemdata).

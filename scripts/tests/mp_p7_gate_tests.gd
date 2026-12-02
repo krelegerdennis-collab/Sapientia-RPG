@@ -1,6 +1,6 @@
 extends Node
 ## Fase 7: Archive Gate-hub. Runner-only.  godot --path . -- --mpp7gatetest [--shots=/pad]
-## Bestaande --mpp7preptest wordt hier niet gewijzigd.
+## --mpp7preptest is in deze PR bijgewerkt (alleen de 8 missing-scene/fallback-checks, Dennis' eigen ja 2026-12-02 15:30).
 
 const MpSessionC := preload("res://scripts/mp/mp_session.gd")
 const MpPartyBuilderC := preload("res://scripts/mp/mp_party_builder.gd")

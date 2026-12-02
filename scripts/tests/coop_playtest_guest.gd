@@ -69,7 +69,7 @@ func _join(room: String) -> void:
 		_note("error", "geen Join online")
 		return
 	join.pressed.emit()
-	# Titel-route: de knop brengt de gast naar de online hal. Wacht op het codevak daar.
+	# Titel-route: de knop brengt de gast naar de Archive Gate (mp_hub_scene). Wacht op het codevak daar.
 	var edit_ok := await _wait(func() -> bool:
 		var s := _screen()
 		return s != null and s._code_edit != null and is_instance_valid(s._code_edit)

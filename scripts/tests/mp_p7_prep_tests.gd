@@ -130,5 +130,5 @@ func _solo() -> void:
 		GameState.exit_mp()
 	check("solo: niet in_mp", not GameState.in_mp())
 	check("solo: active is solo_player", GameState.active == GameState.solo_player)
-	# Geen archive_gate-scene geladen, geen hub-UI aangemaakt.
+	# archive_gate.tscn bestaat in de boom. Deze check laadt de scene niet en maakt geen hub-UI aan.
 	check("archive_gate.tscn bestaat in de boom", ResourceLoader.exists(GATE))

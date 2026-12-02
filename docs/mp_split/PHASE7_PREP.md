@@ -2,7 +2,7 @@
 
 > **Opgelost in fase 7** (branch `mp-split/p7-archive-gate`, 2-12-2026 Europe/Amsterdam): `archive_gate.tscn` bestaat. `mp_hub_scene()` / `mp_resolve_destination("archive_gate")` / run→hub wijzen naar de gate (geen `missing_archive_gate`-fallback meer). Hall-redirect (productie) en hub-resume zijn gebouwd. Dennis Q1/Q2/Q4 zijn vastgelegd; Q3 voegt geen extra vloer-herstel toe. Details: [PHASE7.md](PHASE7.md).
 >
-> `--mpp7preptest` is **niet** aangepast: die suite assert nog dat de scene ontbreekt. Die checks hebben Dennis' ja nodig. Deze pagina blijft de historische #622-beschrijving.
+> De 8 missing-scene/fallback-checks in `--mpp7preptest` zijn bijgewerkt (Dennis' eigen ja 2026-12-02 15:30): de suite verwacht nu dat `archive_gate.tscn` bestaat. Deze pagina blijft verder de historische #622-beschrijving.
 
 Status: **CODE-VOORBEREIDING**, 2-12-2026 (Europe/Amsterdam). Kleine PR, geen volledige hub.
 Eigenaar: RPG CODE, opdracht RPG FORGE. Bron van de gaten: RPG COMBAT in docs-PR [#619](https://github.com/krelegerdennis-collab/Sapientia-RPG/pull/619) (`docs/combat/MP_FASE7_ARCHIVE_GATE.md` §3.1 punt 5 en §4; `MP_P4_P5_COMBAT.md` open punt over `_mp_switch_scene_ok`).
