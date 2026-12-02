@@ -39,6 +39,8 @@ func _ready() -> void:
 	ring_button.custom_minimum_size = Vector2(38, 14)
 	root.add_child(ring_button)
 	ring_button.pressed.connect(func() -> void:
+		if _hide_ring():
+			return
 		if arena.active():
 			arena.open_ring())
 	switch_button = UiMenu.button(SomData.TXT_SWITCH)
