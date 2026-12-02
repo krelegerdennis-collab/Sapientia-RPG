@@ -3344,7 +3344,11 @@ func _party_down() -> void:
 
 # ---------------------------------------------------------------- ringmenu
 func open_ring() -> void:
-	if ring.is_open:
+	# BESLUIT Dennis 09:13 (zoals doorgegeven door RPG FORGE): in MP is de Ring verborgen;
+	# de 3 snelknoppen vervangen hem. Solo ongewijzigd.
+	if coop_mode:
+		return
+	if ring == null or ring.is_open:
 		return
 	ring.open()
 	ring_opened.emit()
@@ -4001,6 +4005,11 @@ func mp_skill_ready(slot: int, skill_id: String) -> bool:
 	return int(st["meter_ticks"]) >= MpSkillRulesC.METER_FULL_TICKS
 
 
+## BESLUIT Dennis 09:13 (zoals doorgegeven door RPG FORGE): Ring-knop en Ring-invoer uit in MP.
+func mp_hides_ring() -> bool:
+	return coop_mode
+
+
 ## 5b-2 A2: snelknoppen naast Aanval (alleen MP; solo maakt deze node nooit aan).
 var mp_quick: Control = null
 ## 5b-2 review: HUD-snelknoppen verversen op dit signaal (snapshot / CD-meter-flank), niet elke _process.
@@ -4531,7 +4540,7 @@ func coop_poll_local_input() -> Dictionary:
 		buttons |= Codec.BTN_ATTACK
 	if Input.is_action_pressed("interact"):
 		buttons |= Codec.BTN_ATTACK_HELD
-	if Input.is_action_just_pressed(RING_ACTION):
+	if Input.is_action_just_pressed(RING_ACTION) and not coop_mode:
 		buttons |= Codec.BTN_RING
 	if Input.is_action_just_pressed(DODGE_ACTION):
 		buttons |= Codec.BTN_DODGE
@@ -4629,7 +4638,7 @@ func _apply_coop_input(inp: Dictionary, dt: float) -> void:
 	if lock_i >= 0:
 		_coop_lock_idx[slot] = lock_i
 	var buttons := int(inp.get("buttons", 0))
-	if buttons & Codec.BTN_RING and slot == coop_local_slot:
+	if buttons & Codec.BTN_RING and slot == coop_local_slot and not coop_mode:
 		open_ring()
 	var cd := float(_coop_attack_cd.get(slot, 0.0))
 	cd = maxf(0.0, cd - dt)
@@ -4782,7 +4791,13 @@ func apply_coop_snapshot(snap: Dictionary) -> void:
 		for row in snap.get("players", []):
 			_mp_fx_guest_edge(int(row.get("slot", Protocol.NO_SLOT)), int(row.get("frame", 0)))
 		for row in snap.get("mp_seats", []):
-			var st_g := _mp_st(int(row.get("slot", 0)))      # gast simuleert niet: alleen de host-waarde tonen
+			# Alleen een geldige, bezette stoel: geen _mp_st() voor een onbekende index (zou anders state aanmaken).
+			var slot := int(row.get("slot", Protocol.NO_SLOT))
+			if slot < 0 or slot >= Protocol.MAX_PLAYERS or not _coop_slots.has(slot):
+				continue
+			if mp_hero_for_seat(slot).is_empty():
+				continue
+			var st_g := _mp_st(slot)      # gast simuleert niet: alleen de host-waarde tonen
 			st_g["meter_ticks"] = int(row.get("meter", 0))
 			st_g["spell_cd"] = int(row.get("spell_cd", 0))
 		_mp_notify_quick_if_changed()

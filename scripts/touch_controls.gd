@@ -155,6 +155,11 @@ func joy_radius() -> float:
 
 
 ## Bovenste rij rechts: [RUN][MENU] in het veld, [RUN][Swap][Ring][MENU] in de Action-arena (Swap/Ring: som_hud.gd).
+## MP (Dennis 09:13): geen Ring-slot in de bovenste rij; RUN/Swap/Codex schuiven naar MENU toe.
+## Standaard false: solo/Action-HUD ongewijzigd (hudtest).
+var hide_ring_slot := false
+
+
 func som_row_slot(i: int) -> Rect2:
 	var m := menu_rect()
 	var w: float = SomDataC.TOP_BUTTON_SIZE.x
@@ -185,7 +190,11 @@ func kern_rect() -> Rect2:
 
 ## RUN-knop: in de bovenste rij, direct links van MENU (veld) of links van Swap, Codex en Ring (Action-arena).
 func run_rect() -> Rect2:
-	var s := som_row_slot(3 if analog_only else 0)
+	# Action: [RUN][Swap][Codex][Ring][MENU]; in MP zonder Ring: [RUN][Swap][Codex][MENU] (slot 2).
+	var run_i := 0
+	if analog_only:
+		run_i = 2 if hide_ring_slot else 3
+	var s := som_row_slot(run_i)
 	var m := menu_rect()
 	# zelfde hoogte als MENU (zelfde stijl), op dezelfde middenlijn
 	return Rect2(Vector2(s.end.x - KERN_SIZE.x, m.position.y), Vector2(KERN_SIZE.x, m.size.y))
