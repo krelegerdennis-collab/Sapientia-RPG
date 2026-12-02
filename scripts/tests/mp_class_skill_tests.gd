@@ -86,9 +86,47 @@ func _run() -> void:
 	get_tree().quit(1 if failures else 0)
 
 
-## Uitbreidbaar haakje voor latere groepen (zelfde suite).
+## Review #611 (online_run_scene.gd:381): host-eigen stoel negeert de MpProgress-status niet meer.
 func _extra_tests() -> void:
-	pass
+	var RunScene: GDScript = load("res://scripts/online/online_run_scene.gd")
+	check("review #611: online_run_scene compileert met mp_apply_local", RunScene != null and RunScene.can_instantiate())
+	if RunScene == null:
+		return
+	var MpProgressC: GDScript = load("res://scripts/mp/mp_progress.gd")
+	var calls: Array = []
+	var fail_next := [true]
+	var fake := func(uid: String, mp: Dictionary, key: String) -> Dictionary:
+		calls.append(key)
+		if fail_next[0]:
+			return {"status": "save_failed", "record": {}}
+		return {"status": "applied", "record": {}}
+	var pending: Array = []
+	var bundle := {"ok": true, "mode": "easy", "floor": 1, "exp": 10, "gold": 5, "items": {}}
+	var st: String = RunScene.mp_apply_local(pending, "aa11bb22", bundle, "k1", fake)
+	check("review #611: save_failed → status teruggegeven, bundel blijft wachten (niet stil weg)", st == MpProgressC.STATUS_SAVE_FAILED
+			and pending.size() == 1 and str(pending[0]["key"]) == "k1")
+	st = RunScene.mp_apply_local(pending, "aa11bb22", bundle, "k2", fake)
+	check("review #611: tweede mislukking houdt beide bundels (volgorde k1, k2)", st == MpProgressC.STATUS_SAVE_FAILED
+			and pending.size() == 2 and str(pending[0]["key"]) == "k1" and str(pending[1]["key"]) == "k2")
+	fail_next[0] = false
+	calls.clear()
+	var left: int = RunScene.mp_retry_local(pending, fake)
+	check("review #611: retry bij de volgende save/vloer past wachtende toe met dezelfde grant_key", left == 0 and pending.is_empty()
+			and calls == ["k1", "k2"])
+	var rejected := func(uid: String, mp: Dictionary, key: String) -> Dictionary:
+		return {"status": "rejected", "record": {}}
+	st = RunScene.mp_apply_local(pending, "aa11bb22", bundle, "k3", rejected)
+	check("review #611: rejected vervalt (kan nooit slagen), geen eindeloze retry", st == MpProgressC.STATUS_REJECTED and pending.is_empty())
+	var dup := func(uid: String, mp: Dictionary, key: String) -> Dictionary:
+		return {"status": "duplicate", "record": {}}
+	st = RunScene.mp_apply_local(pending, "aa11bb22", bundle, "k1", dup)
+	check("review #611: duplicate = al opgeslagen, niets wachtend", st == MpProgressC.STATUS_DUPLICATE and pending.is_empty())
+	var src := FileAccess.get_file_as_string("res://scripts/online/online_run_scene.gd")
+	check("review #611: eigen stoel gaat via mp_apply_local (geen kale MpProgressC.apply meer in _mp_pay_floor)",
+			src.contains("mp_apply_local(mp_local_pending, uid, MpRewardRulesC.read_mp(bundle), key)")
+			and not src.contains("\t\t\tMpProgressC.apply(uid, MpRewardRulesC.read_mp(bundle), key)"))
+	check("review #611: eigen stoel stuurt geen (succes-)ACK; wachtrij is static (overleeft scènewissel)",
+			not src.contains("REWARD_ACK") and src.contains("static var mp_local_pending") and src.contains("mp_retry_local(mp_local_pending)"))
 
 
 # --- opbouw ---------------------------------------------------------------------

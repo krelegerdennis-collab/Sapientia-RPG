@@ -56,6 +56,10 @@ var _return_asked := false
 var _mp_pay_seq := 0
 ## Vloeren waarvan het kisten-deel al betaald is (niet opnieuw bij heen-en-weer lopen).
 var _mp_cleared := {}
+## Host-eigen stoel: bundels die MpProgress niet kon opslaan (save_failed). Static = overleeft een
+## scènewissel; opnieuw geprobeerd bij de volgende uitbetaling en aan het eind van de run (zelfde grant_key,
+## dus idempotent). Nooit stil weggegooid; de host-eigen stoel stuurt geen ACK.
+static var mp_local_pending: Array = []
 
 
 func _ready() -> void:
@@ -283,6 +287,7 @@ func _end_run(reason: String, message: String) -> void:
 	# Fase 6 (§6): wat nog in het ledger staat is niet geclearde voortgang; dat vervalt.
 	if GameState.in_mp():
 		MpRunLedgerC.discard(GameState.mp)
+	mp_retry_local(mp_local_pending)
 	if lobby != null and lobby.is_host and lobby.phase == LanLobby.Phase.IN:
 		lobby.broadcast_session_end(reason)
 	if Protocol.session_end_is_soft(reason):
@@ -378,9 +383,47 @@ func _mp_pay_floor(cleared: bool) -> void:
 		_mp_pay_seq += 1
 		if seat == lobby.local_slot:
 			var key := OnlineRewardC.grant_key(str(session_id), _mp_pay_seq, uid)
-			MpProgressC.apply(uid, MpRewardRulesC.read_mp(bundle), key)
+			mp_apply_local(mp_local_pending, uid, MpRewardRulesC.read_mp(bundle), key)
 		else:
 			lobby.send_mp_reward(int(row.get("peer_id", 0)), session_id, _mp_pay_seq, bundle)
+
+
+## Host-eigen stoel (review #611): status van MpProgress.apply niet negeren. Eerst oude wachtende
+## bundels opnieuw (volgorde behouden), dan deze. save_failed → push_warning en blijft wachten;
+## rejected → push_warning en vervalt (kan nooit slagen). Geeft de status van déze bundel.
+## apply_fn: alleen tests (zelfde handtekening als MpProgress.apply).
+static func mp_apply_local(pending: Array, uid: String, mp: Dictionary, key: String, apply_fn := Callable()) -> String:
+	mp_retry_local(pending, apply_fn)
+	var row := {"uid": uid, "mp": mp, "key": key}
+	var st := _mp_try_local(row, apply_fn)
+	if st == MpProgressC.STATUS_SAVE_FAILED:
+		pending.append(row)
+	return st
+
+
+## Wachtende bundels opnieuw proberen; stopt bij de eerste die weer faalt (volgorde blijft).
+static func mp_retry_local(pending: Array, apply_fn := Callable()) -> int:
+	var keep: Array = []
+	for row in pending:
+		if not keep.is_empty():
+			keep.append(row)
+			continue
+		if _mp_try_local(row, apply_fn) == MpProgressC.STATUS_SAVE_FAILED:
+			keep.append(row)
+	pending.assign(keep)
+	return keep.size()
+
+
+static func _mp_try_local(row: Dictionary, apply_fn: Callable) -> String:
+	var res: Variant = apply_fn.call(str(row["uid"]), row["mp"], str(row["key"])) if apply_fn.is_valid() \
+			else MpProgressC.apply(str(row["uid"]), row["mp"], str(row["key"]))
+	var st := str((res as Dictionary).get("status", MpProgressC.STATUS_REJECTED)) if res is Dictionary \
+			else MpProgressC.STATUS_REJECTED
+	if st == MpProgressC.STATUS_SAVE_FAILED:
+		push_warning("MP-beloning eigen stoel niet opgeslagen (save_failed, %s); blijft wachten voor een nieuwe poging." % str(row["key"]))
+	elif st == MpProgressC.STATUS_REJECTED:
+		push_warning("MP-beloning eigen stoel geweigerd (%s); vervalt." % str(row["key"]))
+	return st
 
 
 ## Host: levels van alle stoelen in de START_GAME-body (optioneel veld; oude gasten negeren het).

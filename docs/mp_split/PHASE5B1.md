@@ -77,3 +77,7 @@ Sheets in `assets/fx/skills/` (24 stuks; `uitdaging.png` ontbreekt bewust → `f
 - Seren-heal in MP zoekt nog in `GameState.party` (alleen de eigen held); MP-stoelen als doel = later.
 - Dubbele klasse in één run: arena-actor-id's botsen (bestaand, R3); `_mp_state` is per stoel en heeft er geen last van.
 - Dennis: D-1 (NL-namen), D-2 (Ring of snelknoppen), D-3 (wapenmeter gasten): niet beslist, gedrag ongewijzigd.
+
+## Review #611 (aparte commit)
+
+`online_run_scene.gd`: de host negeerde de status van `MpProgress.apply` voor de eigen stoel. Nu `mp_apply_local`: `save_failed` → `push_warning` en de bundel blijft in een statische wachtrij (`mp_local_pending`), opnieuw geprobeerd bij de volgende uitbetaling en aan het eind van de run, met dezelfde grant_key (idempotent). `rejected` → warning en vervalt. De eigen stoel stuurt geen ACK. Checks in `--mpclassskilltest`.
