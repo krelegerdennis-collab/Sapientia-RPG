@@ -18,7 +18,7 @@
 - Ongewijzigd gekopieerd, behalve in `klasse_skills.json` `effect.id_status` van de 9 nieuwe skills: ids zijn definitief gekozen door RPG CODE (zelfde slugs, conventie = Nederlandse snake_case zoals `wervelslag`/`genees`).
 - `*_status`-velden (OPEN / TEMPORARY ASSUMPTION) worden niet aangevuld; `MpClassData.status_points()` somt ze op.
 - FX: `res://assets/fx/skills/<skill_id>.png`; ontbreekt het bestand, dan `fx_path()` = "" (geen fout).
-- UI-namen: Engelse `naam` uit de data; NL-namen zijn niet besloten.
+- UI-namen: Engelse `naam` uit de data; Besloten 02-12 (Dennis): Engelse skillnamen.
 
 ## Protocol
 Stat-sleutel is een **additief** veld binnen `VERSION_ONLINE = 2` (geen bump naar 3): een bump breekt bestaande tests (`protocol_v2_tests.gd` "online VERSION is 2", `reward_ack_tests.gd` "online VERSION blijft 2"), en die mogen niet zonder Dennis' ja veranderen. Peers zonder fase 5 negeren het veld; ontbreekt het, dan bouwt de builder lv 1 zonder gear.
