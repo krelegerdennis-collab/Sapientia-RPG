@@ -65,12 +65,43 @@ Grens: de ThreatTable zelf is niet aangeraakt (haar `tick`-parameter blijft een 
 nu dezelfde `_mp_tick` bij `taunt` en `choose`, dus nooit twee klokken in één tabel.
 Getest: sim_tick-delta == _mp_tick-delta over 60 frames, en een taunt van 240 ticks verloopt na 240 echte frames (239 nog actief, 241 verlopen) voor zowel `mp_taunt` als de ThreatTable-taunt.
 
-## Wat de suite (`--mphosttest`, 39 checks) per frame meet (online host vs solo)
+## Wat de suite (`--mphosttest`, 44 checks) per frame meet (online host vs solo)
 
 stamina vanaf 0 na 30/60/120 frames (15/30/60 = model, host == solo); dodge-rol 13 frames, 28 px, i-frames; vijand-verplaatsing per frame (30 frames → 19,98 px) en
 vijand-AI-ticks (30 per 30 frames); zone 100 → 70 en root 60 → 30 na 30 frames, zone weg na 100 frames; host ≈ 1,00 tick/frame (was 2,00 in
 dezelfde meting met de fix uitgezet: 9 checks rood); `coop_host_driven` (uit na setup_coop, aan na eerste host-stap, gast niet, solo onaangetast, niet-gedreven
 host tikt nog via sim_step); `sim_tick`/i-frames blijven 1 per frame; taunt-klok.
+
+## Determinisme van de host-clear (nameting op COMBATs meting)
+
+Waarneming (RPG COMBAT, fixed60, tempo-probe): host-clear op 414682ef 5× identiek, op 7ec9cd16 3× 430 en 2× 559 frames.
+Vraag: RNG-volgorde of tickvolgorde? **Antwoord: geen tickvolgorde-bug; de RNG-schadespreiding, die pas door de fix zichtbaar wordt.**
+
+Oorzaak (bewezen met per-frame-trace en met treffer-log, scratch in `/workspace/mp_split/t1_determinism/`):
+
+1. `SomArena._init()` doet `rng.randomize()`; zonder `seed_rng(n)` is elke run een andere RNG. `physical_damage(.., rng)` gebruikt daarmee
+   de spreiding 0,85..1,15 (`randf_range`, som_arena.gd `physical_damage`). Dit is in solo precies zo (solo-clear T1 361 [280..470]).
+2. Eerste afwijkende frame tussen twee runs (seed 1 vs 2): frame 44 (probe-frame, `clock.tick` 27): eerste treffer op Monster_m3 31 vs 34 schade.
+   Alles ervoor is bit-identiek (posities, hp, cd, tele); daarna loopt het uiteen.
+3. Waarom de basis dit verborg: op 414682ef tikte `_tick_chain()` 2× per frame (sim_step én coop_host_step), het kettingvenster verliep dus 2× te snel en
+   **elke host-slag was ketting-stap 0**; elke vijand (46-48 hp, slag ~26-37) ging steevast in precies 2 slagen neer, 1 slag per 43 frames:
+   spreiding veranderde het aantal slagen nooit. Met de fix loopt het venster 1× per frame (zoals solo): de host maakt nu stap 0 → 1 → 2 (afmaker, hogere
+   multiplier). Of de afmaker (bv. 51 schade tegen 48 hp) een vijand in één slag doodt hangt van de spreiding af; dat scheelt een hele ketting-cyclus
+   (32+32+54 frames) en geeft 463 of 517 of 560 frames. Trace seed 2: Monster_m4 sterft op 1 afmaker-slag (51), seed 1 heeft er 2 nodig (43 + 33).
+4. Geen tick-volgorde-, dictionary-volgorde-, tijd- of `randomize()`-probleem op het host-pad: met `arena.seed_rng(n)` is de host-clear in fixed60
+   bit-identiek (seed 1 3× 560 frames; seed 7 2× identiek; schadelijst identiek). Op de basis was de clear voor alle geteste seeds (0,1,2,3,4,5; 11 runs) 431
+   frames: niet RNG-gevoelig omdat de ketting nooit voorbij stap 0 kwam; dat is dezelfde dubbele-tick-bug, geen determinisme.
+5. Latente variant op de basis: ja, dezelfde onseeded `rng.randomize()` en spreiding; hij was alleen niet zichtbaar door de verbroken ketting. Zodra de
+   ketting op de host werkt (T1, of na elke andere fix) varieert de clear per run, net als solo.
+
+Gevolg voor netcode: gasten simuleren niet mee (ze krijgen host-snapshots), dus een niet-geseede host-RNG is geen desync-risico. Willen we reproduceerbare
+host-gevechten (replay/regressietests), dan seed de arena: `arena.seed_rng(n)` vóór het eerste frame. Let op: de `chase`-offset van vijanden komt uit
+`rng.randf()` bij `register` (som_arena.gd, vóór een eventuele `seed_rng`); die offset beïnvloedt de uitkomst in de gemeten scenario's niet,
+maar volledig bitgelijke traces vragen een seed vóór het spawnen. Geen codewijziging nodig: er is **geen** gedragsfout; alleen de test is toegevoegd.
+
+Test (nieuw in `--mphosttest`, `_clear_determinism_tests`): echte host-clear (4 vijanden, 46 hp, aanval elk frame, `_host_frame` + `_process`), 5× met vaste seed:
+zelfde framecount (463) en schadelijst; seed 7 2× identiek; keten bereikt stap 2 en afmaker op de host. Informatieregel met frames per seed 1..5
+(463/560/463/463/463) toont de spreiding zonder erop te asserten.
 
 ## Tempo-risico (beslissing: Dennis)
 

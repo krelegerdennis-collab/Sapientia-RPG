@@ -70,6 +70,7 @@ func _run() -> void:
 	_zone_root_tests()
 	_driven_flag_tests()
 	_clock_tests()
+	_clear_determinism_tests()
 	SomSignatureData.force_active = null
 	print("RESULT %s (%d goed, %d fouten)" % ["OK" if failures == 0 else "FAIL", passes, failures])
 	get_tree().quit(1 if failures else 0)
@@ -409,3 +410,91 @@ func _clock_tests() -> void:
 	_frames(solo, 3)
 	check("buiten MP: _threat_tick() loopt mee met sim_tick", sa._threat_tick() == sa.sim_tick and sa.sim_tick >= 3)
 	_drop(solo)
+
+
+# --- host-clear: determinisme (T1-nazorg) -----------------------------------------------
+
+## Een echt host-gevecht: 4 vijanden (hp 46, def 2), de held valt elk frame aan en wordt (net als de
+## tempo-meting) naast de dichtstbijzijnde vijand gezet. arena.seed_rng(seed) legt de schadespreiding vast.
+## Geeft het aantal frames tot de arena leeg is, de schadelijst en hoeveel treffers stap 1/2 van de keten waren.
+func _clear_run(seed: int) -> Dictionary:
+	var pack := _boot("host")
+	var arena: SomArena = pack["arena"]
+	var sess: Session = pack["session"]
+	var player: Node2D = pack["player"]
+	arena.seed_rng(seed)
+	sess.local_slot = 0
+	var dmgs: Array = []
+	var steps := {}
+	arena.enemy_hit.connect(func(_m: Node, d: int) -> void: dmgs.append(d))
+	var spots := [Vector2(104, 72), Vector2(104, 104), Vector2(152, 88), Vector2(152, 120)]
+	for at in spots:
+		var m := _enemy(arena, at, 100.0)
+		arena.enemies[m]["hp"] = 46
+		arena.enemies[m]["max_hp"] = 46
+	_frame(pack)
+	var f := 0
+	while arena.enemies.size() > 0 and f < 2000:
+		var best: Node = null
+		var bd := INF
+		for k in arena.enemies.keys():
+			if is_instance_valid(k):
+				var d := arena.center_of(k).distance_to(player.position)
+				if d < bd:
+					bd = d
+					best = k
+		if best != null:
+			var face := Vector2i(0, -1)
+			var point := player.position + Vector2(0, SomData.BODY_Y) + Vector2(face) * SomData.attack_offset(HERO)
+			if arena.center_of(best).distance_to(point) > SomData.attack_reach(HERO) * 0.5:
+				player.position = arena.center_of(best) - Vector2(0, SomData.BODY_Y) - Vector2(face) * SomData.attack_offset(HERO)
+			player.facing = face
+			arena.charge = 1.0
+		sess.set_local_input(Vector2.ZERO, true, false, false, 0)
+		_frame(pack)
+		f += 1
+		steps[int(arena.chain_of(HERO).get("last", -1))] = true
+	var out := {"frames": f, "left": arena.enemies.size(), "dmgs": dmgs, "steps": steps.keys()}
+	for k in arena.enemies.keys():
+		if is_instance_valid(k):
+			k.free()
+	_drop(pack)
+	return out
+
+
+## De host-clear in echte frames is reproduceerbaar zodra de arena-RNG een vaste seed heeft. Zonder seed kiest
+## arena._init een willekeurige RNG (rng.randomize) en varieert de schadespreiding (0,85..1,15) per run; sinds T1
+## tikt de ketting-timer op de host 1x per frame, dus de afmaker (stap 3) kan een vijand met 46 hp in één slag
+## doden of juist niet. Daardoor was de host-clear op 7ec9cd16 (zonder seed) 430 of 559 frames; op de basis
+## (ketting verliep 2x te snel, altijd stap 1) was elke vijand steevast 2 slagen en dus schijnbaar deterministisch.
+func _clear_determinism_tests() -> void:
+	var runs: Array = []
+	for i in 5:
+		runs.append(_clear_run(20261020))
+	var frames0 := int(runs[0]["frames"])
+	var all_same := true
+	var dmg_same := true
+	for r in runs:
+		if int(r["frames"]) != frames0:
+			all_same = false
+		if str(r["dmgs"]) != str(runs[0]["dmgs"]):
+			dmg_same = false
+	print("INFO  host-clear seed 20261020, 5 runs: frames %s, treffers %d" % [str(runs.map(func(r): return r["frames"])), (runs[0]["dmgs"] as Array).size()])
+	check("host-clear: arena leeg binnen 2000 frames (alle 5 runs)", runs.all(func(r): return int(r["left"]) == 0 and int(r["frames"]) > 0 and int(r["frames"]) < 2000))
+	check("host-clear fixed seed: 5 runs geven identiek aantal frames (%d)" % frames0, all_same)
+	check("host-clear fixed seed: 5 runs geven identieke schadelijst", dmg_same)
+	# Andere seed, ook 2x identiek (determinisme geldt voor elke seed, niet voor een toevalstreffer).
+	var a := _clear_run(7)
+	var b := _clear_run(7)
+	check("host-clear seed 7: 2 runs identiek (%d frames)" % int(a["frames"]), int(a["frames"]) == int(b["frames"]) and str(a["dmgs"]) == str(b["dmgs"]))
+	# De ketting loopt op de host 1x per frame (zoals solo): stap 2 en 3 (afmaker) worden bereikt. Op de basis liep het
+	# kettingvenster 2x te snel af, dus elke slag was stap 1 en elke vijand steevast 2 slagen.
+	var st: Array = runs[0]["steps"]
+	print("INFO  host-clear kettingstappen gezien: %s" % str(st))
+	check("host-clear: ketting bereikt stap 2 en afmaker (stap 3) op de host", st.has(1) and st.has(2))
+	# Zonder vaste seed (spreiding 0,85..1,15) mag het aantal frames per seed verschillen; dit is alleen informatie.
+	var per_seed: Array = []
+	for sd in [1, 2, 3, 4, 5]:
+		per_seed.append(int(_clear_run(sd)["frames"]))
+	print("INFO  host-clear frames per seed 1..5: %s (variatie komt uit de schadespreiding, niet uit tick-volgorde)" % str(per_seed))
+
