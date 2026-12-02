@@ -4781,8 +4781,10 @@ func _is_tank_id(id: String) -> bool:
 
 
 ## O-10 (zoals doorgegeven door RPG FORGE): in MP eerst het doel dat een actieve taunt (Challenge) afdwingt,
-## dan de dichtstbijzijnde levende stoel met actieve Bulwark, anders de dichtstbijzijnde levende stoel.
-## Gelijke afstand: laagste stoel. Solo en Classic komen hier nooit.
+## dan de dichtstbijzijnde levende stoel met actieve Bulwark binnen BULWARK_RANGE_PX (TEMPORARY ASSUMPTION
+## tot fase 10, 112 px = CHASE_RANGE × 16), anders de dichtstbijzijnde levende stoel. Buiten die cirkel
+## trekt Bulwark niet (vijand houdt zijn doel / valt terug op de dichtstbijzijnde). Gelijke afstand: laagste
+## stoel. De ×0,7-buff heeft geen afstand. Solo en Classic komen hier nooit.
 ## Actieve Challenge (mp_taunt) van een levende stoel: arena-held-id, anders "".
 func _mp_taunt_target(m: Node) -> String:
 	var e: Dictionary = enemies.get(m, {})
@@ -4801,12 +4803,17 @@ func _mp_target_for(m: Node) -> String:
 	var at := center_of(m)
 	var best := -1
 	var bd := 1e9
+	var range_sq := MpSkillRulesC.BULWARK_RANGE_PX * MpSkillRulesC.BULWARK_RANGE_PX
 	for pass_i in 2:
 		for slot in mp_party_slots():
 			if pass_i == 0 and int(_mp_st(slot)["bulwark"]) <= 0:
 				continue
 			var p := _mp_body_pos(slot)
 			if p == Vector2.INF:
+				continue
+			var dx := roundi(p.x) - roundi(at.x)
+			var dy := roundi(p.y) - roundi(at.y)
+			if pass_i == 0 and dx * dx + dy * dy > range_sq:
 				continue
 			var d := at.distance_to(p)
 			if d < bd:

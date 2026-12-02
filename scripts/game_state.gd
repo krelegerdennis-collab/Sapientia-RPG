@@ -964,6 +964,7 @@ func _ready() -> void:
 	# MP-split fase 6 beloningen (ledger, level-up, bundel + ACK, D16; runner-only): of  godot -- --mprewardtest  (scripts/tests/mp_reward_tests.gd).
 	# MP-split fase 5b-1 klasse-skills (mp_cast, cooldowns, AI, O-10; runner-only): of  godot -- --mpclassskilltest  (scripts/tests/mp_class_skill_tests.gd).
 	# T1 host-tick-fix (online host tikt de wereld 1x per frame; runner-only): of  godot -- --mphosttest  (scripts/tests/mp_host_tick_tests.gd).
+	# MP-split 5b-1b follow-up (Bulwark-range 112 px, S-4 persistente wachtrij; runner-only): of  godot -- --mp5b1followuptest  (scripts/tests/mp_5b1_followup_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -1170,7 +1171,8 @@ func _ready() -> void:
 			["--mppartytest", "res://scripts/tests/mp_party_tests.gd", "MpPartyTest", "mppartytest"],
 			["--mprewardtest", "res://scripts/tests/mp_reward_tests.gd", "MpRewardTest", "mprewardtest"],
 			["--mpclassskilltest", "res://scripts/tests/mp_class_skill_tests.gd", "MpClassSkillTest", "mpclassskilltest"],
-			["--mphosttest", "res://scripts/tests/mp_host_tick_tests.gd", "MpHostTickTest", "mphosttest"]]:
+			["--mphosttest", "res://scripts/tests/mp_host_tick_tests.gd", "MpHostTickTest", "mphosttest"],
+			["--mp5b1followuptest", "res://scripts/tests/mp_5b1_followup_tests.gd", "Mp5b1FollowupTest", "mp5b1followuptest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):

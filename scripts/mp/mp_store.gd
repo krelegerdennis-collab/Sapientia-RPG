@@ -10,6 +10,8 @@ const OnlineProfile := preload("res://scripts/online/online_profile.gd")
 const PATH := "user://mp/characters.json"
 ## MP-split fase 6: voortgang per personage (MpProgress), zelfde map en atomische schrijfweg.
 const PROGRESS_PATH := "user://mp/progress.json"
+## Host-eigen MP-beloningen die save_failed gaven (S-4): overleeft een app-kill.
+const PENDING_PATH := "user://mp/pending_rewards.json"
 const SLOT_COUNT := OnlineProfile.SLOT_COUNT
 const NAME_MAX := OnlineProfile.NAME_MAX
 
@@ -182,6 +184,8 @@ static func _pad_ok(path: String) -> bool:
 	if path == PATH or path == PATH + ".tmp":
 		return true
 	if path == PROGRESS_PATH or path == PROGRESS_PATH + ".tmp":
+		return true
+	if path == PENDING_PATH or path == PENDING_PATH + ".tmp":
 		return true
 	var rest := ""
 	if path.begins_with("user://mp/characters.") and path.ends_with(".bak.tmp"):

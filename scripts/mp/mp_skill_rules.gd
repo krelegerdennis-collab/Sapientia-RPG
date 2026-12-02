@@ -26,6 +26,10 @@ const EVASIVE_DODGE_CD_TICKS := 9
 const OVERLOAD_FILL_MULT := 1.5
 ## Taunt-duur: JSON uitdaging.duur_ticks 240 = ThreatTable.TAUNT_TICKS.
 const TAUNT_TICKS := 240
+## TEMPORARY ASSUMPTION tot fase 10 (COMBAT, gebouwd in 5b-1b): O-10-pass "dichtstbijzijnde levende
+## stoel met Bulwark" is een cirkel van SomData.CHASE_RANGE tegels (7 × 16 = 112 px). De ×0,7-buff
+## heeft geen afstand. som_data.gd wordt niet aangepast; de waarde is hiervan afgeleid.
+const BULWARK_RANGE_PX := 112   # SomData.CHASE_RANGE * 16; som_data.gd niet aanraken
 ## O-5: deze vier "1"-technieken raken strikt één doel. De bestaande drie (vonkstoot, staafstoot,
 ## scherpschot) houden de cleave van het slagpad (pariteit met solo use_skill).
 const STRICT_SINGLE: Array[String] = ["schildstoot", "overbelasting", "pinpijl", "ontwijkschot"]

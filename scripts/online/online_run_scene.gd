@@ -14,6 +14,7 @@ const MpPartyBuilderC := preload("res://scripts/mp/mp_party_builder.gd")
 const MpRunLedgerC := preload("res://scripts/mp/mp_run_ledger.gd")
 const MpRewardRulesC := preload("res://scripts/mp/mp_reward_rules.gd")
 const MpProgressC := preload("res://scripts/mp/mp_progress.gd")
+const MpStoreC := preload("res://scripts/mp/mp_store.gd")
 const MpLevelC := preload("res://scripts/mp/mp_level.gd")
 const OnlineRewardC := preload("res://scripts/net/online_reward.gd")
 const LobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
@@ -56,16 +57,21 @@ var _return_asked := false
 var _mp_pay_seq := 0
 ## Vloeren waarvan het kisten-deel al betaald is (niet opnieuw bij heen-en-weer lopen).
 var _mp_cleared := {}
-## Host-eigen stoel: bundels die MpProgress niet kon opslaan (save_failed). Static = alleen procesgeheugen (overleeft een
-## scènewissel, NIET een app-kill); opnieuw geprobeerd bij de volgende uitbetaling en aan het eind van de run (zelfde grant_key,
-## dus idempotent). Nooit stil weggegooid; de host-eigen stoel stuurt geen ACK.
+## Host-eigen stoel: bundels die MpProgress niet kon opslaan (save_failed). Static overleeft een scènewissel;
+## naar user://mp/pending_rewards.json (atomisch) zodat een app-kill de wachtrij niet wist (S-4). Opnieuw
+## geprobeerd bij scènestart, de volgende uitbetaling en het eind van de run (zelfde grant_key, idempotent).
+## Nooit stil weggegooid; de host-eigen stoel stuurt geen ACK.
+const MP_PENDING_VERSION := 1
 static var mp_local_pending: Array = []
+static var _mp_pending_loaded := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("online_run")
 	add_to_group("touch_priority")
+	mp_restore_pending()
+	mp_retry_local(mp_local_pending)
 	_build_hud()
 	_boot.call_deferred()
 
@@ -388,16 +394,75 @@ func _mp_pay_floor(cleared: bool) -> void:
 			lobby.send_mp_reward(int(row.get("peer_id", 0)), session_id, _mp_pay_seq, bundle)
 
 
+## S-4: wachtrij uit user:// laden (één keer per proces, of force na een nagebootste app-kill).
+## Corrupt bestand: warning, wachtrij leeg, geen crash.
+static func mp_restore_pending(force := false) -> void:
+	if _mp_pending_loaded and not force:
+		return
+	mp_load_pending(mp_local_pending)
+	_mp_pending_loaded = true
+
+
+static func mp_load_pending(pending: Array) -> void:
+	pending.clear()
+	var path := MpStoreC.PENDING_PATH
+	if not FileAccess.file_exists(path):
+		return
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (data is Dictionary) or int((data as Dictionary).get("version", 0)) != MP_PENDING_VERSION:
+		push_warning("MP-beloning wachtrij onleesbaar (%s); genegeerd." % path)
+		return
+	var rows_v: Variant = (data as Dictionary).get("pending", null)
+	if not (rows_v is Array):
+		push_warning("MP-beloning wachtrij onleesbaar (%s); genegeerd." % path)
+		return
+	for row_v in rows_v:
+		if not (row_v is Dictionary):
+			continue
+		var row: Dictionary = row_v
+		var uid := str(row.get("uid", ""))
+		var key := str(row.get("key", ""))
+		var mp_v: Variant = row.get("mp", null)
+		if uid == "" or key == "" or not (mp_v is Dictionary):
+			continue
+		pending.append({"uid": uid, "mp": (mp_v as Dictionary), "key": key})
+
+
+## Atomisch (tmp + rename via MpStore). Lege wachtrij verwijdert het bestand.
+static func mp_save_pending(pending: Array) -> bool:
+	MpStoreC._ensure_mp_dir()
+	var path := MpStoreC.PENDING_PATH
+	if pending.is_empty():
+		MpStoreC._verwijder(path)
+		MpStoreC._verwijder(path + ".tmp")
+		return true
+	var rows: Array = []
+	for row_v in pending:
+		if not (row_v is Dictionary):
+			continue
+		var row: Dictionary = row_v
+		rows.append({"uid": str(row.get("uid", "")), "mp": row.get("mp", {}), "key": str(row.get("key", ""))})
+	var tekst := JSON.stringify({"version": MP_PENDING_VERSION, "pending": rows}, "  ")
+	return MpStoreC._schrijf_tekst(path, tekst)
+
+
+static func _mp_persist_if_static(pending: Array) -> void:
+	if is_same(pending, mp_local_pending):
+		mp_save_pending(pending)
+
+
 ## Host-eigen stoel (review #611): status van MpProgress.apply niet negeren. Eerst oude wachtende
 ## bundels opnieuw (volgorde behouden), dan deze. save_failed → push_warning en blijft wachten;
 ## rejected → push_warning en vervalt (kan nooit slagen). Geeft de status van déze bundel.
 ## apply_fn: alleen tests (zelfde handtekening als MpProgress.apply).
+## Wijzigingen in de statische wachtrij worden atomisch naar disk geschreven (S-4).
 static func mp_apply_local(pending: Array, uid: String, mp: Dictionary, key: String, apply_fn := Callable()) -> String:
 	mp_retry_local(pending, apply_fn)
 	var row := {"uid": uid, "mp": mp, "key": key}
 	var st := _mp_try_local(row, apply_fn)
 	if st == MpProgressC.STATUS_SAVE_FAILED:
 		pending.append(row)
+	_mp_persist_if_static(pending)
 	return st
 
 
@@ -411,6 +476,7 @@ static func mp_retry_local(pending: Array, apply_fn := Callable()) -> int:
 		if _mp_try_local(row, apply_fn) == MpProgressC.STATUS_SAVE_FAILED:
 			keep.append(row)
 	pending.assign(keep)
+	_mp_persist_if_static(pending)
 	return keep.size()
 
 
