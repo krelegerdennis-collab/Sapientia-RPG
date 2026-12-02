@@ -84,6 +84,7 @@ const CombatZones := preload("res://scripts/som/combat_zones.gd")
 const CombatRoots := preload("res://scripts/som/combat_roots.gd")
 const CombatStamina := preload("res://scripts/som/combat_stamina.gd")
 const MpRunLedgerC := preload("res://scripts/mp/mp_run_ledger.gd")
+const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
 const RING_ACTION := "som_ring"
 const SWITCH_ACTION := "som_switch"
 const DODGE_ACTION := "som_dodge"
@@ -1267,7 +1268,7 @@ func _land(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
 				stagger = stagger or SomHeavyData.ALWAYS_STAGGERS
 				tiles = SomHeavyData.knockback_tiles(heavy)
 				stop = SomHeavyData.hitstop_ticks(heavy)
-			if SomSignatureData.is_active() and id == "dennis":
+			if SomSignatureData.is_active() and _sig_is(id, "dennis"):
 				var dk := SomSignature.dax_knockback_tiles(step, heavy)
 				if dk > 0:
 					tiles = dk
@@ -1301,7 +1302,7 @@ func _land(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
 				shock_feet = m.position + Vector2(0, SomData.BODY_Y)
 			var strike_dir := Vector2i(roundi(f.x), roundi(f.y))
 			var raw := physical_damage(atk, float(e["def"]), swing_mult, rng)
-			if SomSignatureData.is_active() and id == "noor":
+			if SomSignatureData.is_active() and _sig_is(id, "noor"):
 				var adj: Dictionary = SomSignature.adjust_melee_damage(self, m, raw, strike_dir)
 				if not adj.is_empty():
 					raw = int(adj["dmg"])
@@ -1449,7 +1450,7 @@ func damage_enemy(m: Node, dmg: int, dir: Vector2i, stagger := true, knock_tiles
 	enemy_hit.emit(m, dmg)
 	if Settings.action_battles() and not golem and stg_kind != SomStaggerData.KIND_NONE:
 		var sg_mult := 1.0
-		if SomSignatureData.is_active() and last_attacker == "dennis":
+		if SomSignatureData.is_active() and _sig_is(last_attacker, "dennis"):
 			sg_mult = SomSignature.dax_stagger_fill_mult(chain_step, heavy_lv)
 		if SomStagger.apply_hit(e, m, e["data"], stg_kind, sg_mult):
 			SomStagger.enter_wankel(e)
@@ -1681,6 +1682,8 @@ func _target_for(m: Node) -> String:
 	var aggro := SomSignature.aggro_target(self, m)
 	if aggro != "":
 		return aggro
+	if coop_mode and mp_seats_live():
+		return _mp_target_for(m)   # O-10, alleen MP
 	if coop_mode:
 		var hid: String = str(_coop_slots.get(0, "dennis"))
 		if is_alive(hid):
@@ -2259,13 +2262,13 @@ func _page_decay_range(m: Node) -> void:
 func _page_note_damage(hero_id: String, amount: int) -> void:
 	if page_threat == null or amount <= 0 or hero_id == "":
 		return
-	page_threat.note_damage(_slot_for_hero(hero_id), amount, PageWardenBoss.is_tank(hero_id))
+	page_threat.note_damage(_slot_for_hero(hero_id), amount, _is_tank_id(hero_id))
 
 
 func _page_note_heal(hero_id: String, amount: int) -> void:
 	if page_threat == null or amount <= 0 or hero_id == "":
 		return
-	page_threat.note_heal(_slot_for_hero(hero_id), amount, PageWardenBoss.is_tank(hero_id))
+	page_threat.note_heal(_slot_for_hero(hero_id), amount, _is_tank_id(hero_id))
 
 
 ## TODO(M6): taunt-hook. Uitdaging (Dax) roept hier later
@@ -2668,6 +2671,8 @@ func hit_member(id: String, atk: int, power: float = 1.0, root_ticks: int = 0, s
 		return
 	var h := member(id)
 	var mult: float = enemy_hit_mult(_hit_src_boss(src)) * maxf(0.0, power)
+	if mp_seats_live():
+		mult *= _mp_bulwark_mult(id)
 	var dmg := maxi(1, roundi(physical_damage(float(atk), float(GameState.effective_stat(h, "def")), 1.0, rng) * mult))
 	h["hp"] = maxi(0, int(h["hp"]) - dmg)
 	last_player_damage = dmg
@@ -2695,6 +2700,8 @@ func hit_member_zone_dot(id: String, atk: int, power: float) -> void:
 		return
 	var h := member(id)
 	var mult: float = enemy_hit_mult(false) * maxf(0.0, power)
+	if mp_seats_live():
+		mult *= _mp_bulwark_mult(id)
 	var dmg := maxi(1, roundi(physical_damage(float(atk), float(GameState.effective_stat(h, "def")), 1.0, rng) * mult))
 	h["hp"] = maxi(0, int(h["hp"]) - dmg)
 	last_player_damage = dmg
@@ -2744,13 +2751,13 @@ func _dodge_facing_dir(id: String) -> Vector2:
 	return Vector2.DOWN
 
 
-func try_active_dodge(id: String, dir: Vector2) -> bool:
+func try_active_dodge(id: String, dir: Vector2, free := false) -> bool:
 	if not _roots_authority() or down or not is_alive(id):
 		return false
 	if int(_dodge_roll_ticks.get(id, 0)) > 0 or int(_dodge_cd_ticks.get(id, 0)) > 0:
 		return false
 	# T29 (Dennis 13:09): een actieve dodge mag een lopende slag annuleren (swing_lock blokkeert niet meer).
-	if not combat_stamina.spend(id, SomData.STAMINA_DODGE_COST):
+	if not free and not combat_stamina.spend(id, SomData.STAMINA_DODGE_COST):
 		return false
 	var d := dir.normalized() if dir.length_squared() > 0.01 else _dodge_facing_dir(id)
 	if d.length_squared() <= 0.01:
@@ -3969,6 +3976,8 @@ func _ai_virtual_inputs(dt: float) -> Array:
 		if inp.is_empty():
 			continue
 		inp["slot"] = slot
+		if mp_seats_live():
+			_mp_ai_cast(slot)  # 5b-1: klasse-skills via dezelfde mp_cast als een mens
 		if int(inp.get("buttons", 0)) & Codec.BTN_ATTACK:
 			ally.charge = 0.0
 		var intent := str(inp.get("intent", ""))
@@ -4414,6 +4423,8 @@ func coop_host_step(inputs: Array, dt: float) -> void:
 	swing_lock = maxf(0.0, swing_lock - dt)
 	for sl in _coop_swing_lock.keys():
 		_coop_swing_lock[sl] = maxf(0.0, float(_coop_swing_lock[sl]) - dt)
+	if mp_seats_live():
+		_tick_mp_skills()      # 5b-1: enige tickpad voor MP-skillstate (T1)
 	_tick_chain()
 	_tick_perfect_dodge_pre()
 	for m in enemies.keys():
@@ -4631,3 +4642,490 @@ static func _coop_face_bits(f: Vector2i) -> int:
 	if f.y > 0:
 		return 3
 	return 1
+
+
+# --- Fase 5b-1: klasse-skills in MP (P5b_SPEC). Alleen actief als mp_seats_live(); solo/Classic raken dit nooit. ---
+# State per stoel (O-1, zoals doorgegeven door RPG FORGE). Integer ticks. Getikt op één pad: coop_host_step.
+var _mp_state: Dictionary = {}
+## Eigen MP-tickteller (coop_host_step); taunt-duur rekent hierin, onafhankelijk van sim_tick.
+var _mp_tick := 0
+## Teller van ALLE mp_cast-aanroepen die slaagden, per stoel (T11: AI en mens door dezelfde ingang).
+var mp_cast_count: Dictionary = {}
+## Tests/diagnose: hoe vaak _tick_mp_skills liep.
+var mp_skill_ticks := 0
+
+
+func _mp_st(slot: int) -> Dictionary:
+	if not _mp_state.has(slot):
+		_mp_state[slot] = {"meter_ticks": 0, "spell_cd": 0, "bulwark": 0, "ai_spell_cd": 0, "last_cast_tick": -1}
+	return _mp_state[slot]
+
+
+func _mp_hero(slot: int) -> Dictionary:
+	if not mp_seats_live():
+		return {}
+	return GameState.mp.seat_hero(slot)
+
+
+func _mp_alive(slot: int) -> bool:
+	var h := _mp_hero(slot)
+	return not h.is_empty() and int(h.get("hp", 0)) > 0
+
+
+## Levende stoelen, oplopend op stoelnummer (O-9), uit GameState.mp.seats.
+func mp_party_slots() -> Array[int]:
+	var out: Array[int] = []
+	if not mp_seats_live():
+		return out
+	var keys: Array = GameState.mp.seats.keys()
+	keys.sort()
+	for k in keys:
+		if _mp_alive(int(k)) and _coop_slots.has(int(k)):
+			out.append(int(k))
+	return out
+
+
+func _mp_body_pos(slot: int) -> Vector2:
+	var b := _coop_body(slot)
+	if b == null:
+		return Vector2.INF
+	return b.position + Vector2(0, SomData.BODY_Y)
+
+
+## Eén tick: telt cooldowns/buffs af en vult de meter (niet tijdens een slag-lock). Alleen vanuit coop_host_step.
+func _tick_mp_skills() -> void:
+	_mp_tick += 1
+	mp_skill_ticks += 1
+	var keys: Array = GameState.mp.seats.keys()
+	keys.sort()
+	for k in keys:
+		var slot := int(k)
+		var st := _mp_st(slot)
+		st["spell_cd"] = maxi(0, int(st["spell_cd"]) - 1)
+		st["ai_spell_cd"] = maxi(0, int(st["ai_spell_cd"]) - 1)
+		if not _mp_alive(slot):
+			st["bulwark"] = 0          # KO wist Bulwark (I6-6); cooldowns blijven
+			continue
+		st["bulwark"] = maxi(0, int(st["bulwark"]) - 1)
+		if float(_coop_swing_lock.get(slot, 0.0)) <= 0.0:
+			st["meter_ticks"] = mini(MpSkillRulesC.METER_FULL_TICKS, int(st["meter_ticks"]) + 1)
+
+
+## Bulwark-factor op inkomende schade voor een arena-held-id (1,0 zonder buff).
+func _mp_bulwark_mult(id: String) -> float:
+	var slot := _mp_slot_of_id(id)
+	if slot < 0 or int(_mp_st(slot)["bulwark"]) <= 0:
+		return 1.0
+	var sk := MpSkillRulesC.skill("warrior", "bolwerk")
+	return float(MpSkillRulesC.effect(sk).get("inkomende_schade_mult", 0.7))
+
+
+## Stoel van een arena-held-id ("mp_sN" of de story-id uit _coop_slots; eigen stoel wint bij dubbel).
+func _mp_slot_of_id(id: String) -> int:
+	var seat: int = GameState.mp.seat_of_id(id)
+	if seat >= 0:
+		return seat
+	if str(_coop_slots.get(coop_local_slot, "")) == id:
+		return coop_local_slot
+	var keys: Array = _coop_slots.keys()
+	keys.sort()
+	for k in keys:
+		if str(_coop_slots[k]) == id:
+			return int(k)
+	return -1
+
+
+## Klasse-signatuur in MP (D15, zoals doorgegeven door RPG FORGE): story-hook 'story' geldt voor de klasse
+## van de stoel. Buiten MP exact de oude vergelijking (id == story).
+func _sig_is(id: String, story: String) -> bool:
+	if not mp_seats_live():
+		return id == story
+	var slot := _mp_slot_of_id(id)
+	if slot < 0:
+		return false
+	return MpSkillRulesC.signature_has(MpSkillRulesC.class_of(_mp_hero(slot)), story)
+
+
+## Tank voor de threat-tabel: in MP op klasse (rol Tank), anders de bestaande story-check.
+func _is_tank_id(id: String) -> bool:
+	if not mp_seats_live():
+		return PageWardenBoss.is_tank(id)
+	var slot := _mp_slot_of_id(id)
+	return slot >= 0 and MpSkillRulesC.role_of_hero(_mp_hero(slot)) == "tank"
+
+
+## O-10 (zoals doorgegeven door RPG FORGE): in MP eerst het doel dat een actieve taunt (Challenge) afdwingt,
+## dan de dichtstbijzijnde levende stoel met actieve Bulwark, anders de dichtstbijzijnde levende stoel.
+## Gelijke afstand: laagste stoel. Solo en Classic komen hier nooit.
+func _mp_target_for(m: Node) -> String:
+	var e: Dictionary = enemies.get(m, {})
+	var tt: Dictionary = e.get("mp_taunt", {})
+	if not tt.is_empty() and int(tt.get("until", 0)) > _mp_tick:
+		var ts := int(tt.get("slot", -1))
+		if _mp_alive(ts) and _coop_slots.has(ts):
+			return str(_coop_slots[ts])
+	var at := center_of(m)
+	var best := -1
+	var bd := 1e9
+	for pass_i in 2:
+		for slot in mp_party_slots():
+			if pass_i == 0 and int(_mp_st(slot)["bulwark"]) <= 0:
+				continue
+			var p := _mp_body_pos(slot)
+			if p == Vector2.INF:
+				continue
+			var d := at.distance_to(p)
+			if d < bd:
+				bd = d
+				best = slot
+		if best >= 0:
+			break
+	return str(_coop_slots[best]) if best >= 0 else ""
+
+
+func _mp_enemy_at_lock(slot: int, from: Vector2, within: float) -> Node:
+	var li := int(_coop_lock_idx.get(slot, -1))
+	if li < 0:
+		return null
+	if _enemy_order.is_empty():
+		_rebuild_enemy_order()
+	if li >= _enemy_order.size():
+		return null
+	var m: Node = _enemy_order[li]
+	if m == null or not is_instance_valid(m) or not enemies.has(m):
+		return null
+	return m if center_of(m).distance_to(from) <= within else null
+
+
+func _mp_enemies_within(from: Vector2, r: float) -> Array:
+	var out: Array = []
+	for m in enemies.keys():
+		if is_instance_valid(m) and center_of(m).distance_to(from) <= r:
+			out.append(m)
+	return out
+
+
+## Lock-doel binnen 'within', anders dichtstbijzijnde (nearest_enemy: gelijke afstand = laatste in volgorde).
+func _mp_single_target(slot: int, from: Vector2, within: float) -> Node:
+	var m := _mp_enemy_at_lock(slot, from, within)
+	return m if m != null else nearest_enemy(from, within)
+
+
+## Laagste HP% onder de levende stoelen (< 100 %); gelijk → laagste stoel. -1 = niemand gewond.
+func _mp_lowest_slot() -> int:
+	var best := -1
+	var br := 1.0
+	for slot in mp_party_slots():
+		var h := _mp_hero(slot)
+		var r := float(h["hp"]) / maxf(1.0, float(h["max_hp"]))
+		if r < br:
+			br = r
+			best = slot
+	return best
+
+
+## De enige host-ingang voor MP-skills (P5b §3.2). Geeft een tekst: succes = "<naam> uses <skill>!",
+## anders TXT_NOT_READY / TXT_NO_MP / TXT_NO_TARGET / TXT_NO_WOUNDED of "" (geweigerd: dood, geblokkeerd,
+## niet ontgrendeld). Effecten vallen direct op deze host-tick (FX/animatie = 5b-2).
+func mp_cast(slot: int, skill_id: String, lock_idx := -1) -> String:
+	if not mp_seats_live() or not coop_sim_host or not _coop_slots.has(slot):
+		return ""
+	var hero := _mp_hero(slot)
+	if hero.is_empty() or int(hero.get("hp", 0)) <= 0 or _coop_input_blocked(slot):
+		return ""
+	if not MpSkillRulesC.unlocked(hero, skill_id):
+		return ""
+	var sk := MpSkillRulesC.skill(MpSkillRulesC.class_of(hero), skill_id)
+	var st := _mp_st(slot)
+	if lock_idx >= 0:
+		_coop_lock_idx[slot] = lock_idx
+	var out := ""
+	if MpSkillRulesC.is_spell(sk):
+		if int(st["spell_cd"]) > 0:
+			return SomData.TXT_NOT_READY
+		if int(hero.get("mp", 0)) < MpSkillRulesC.mp_cost(sk):
+			return SomData.TXT_NO_MP
+		out = _mp_cast_spell(slot, hero, sk)
+	else:
+		if int(st["meter_ticks"]) < MpSkillRulesC.METER_FULL_TICKS:
+			return SomData.TXT_NOT_READY
+		out = _mp_cast_technique(slot, hero, sk)
+	if out == _mp_ok(hero, sk):
+		mp_cast_count[slot] = int(mp_cast_count.get(slot, 0)) + 1
+		st["last_cast_tick"] = _mp_tick
+	return out
+
+
+func _mp_ok(hero: Dictionary, sk: Dictionary) -> String:
+	return "%s uses %s!" % [str(hero.get("name", "")), str(sk.get("naam", sk.get("id", "")))]
+
+
+func _mp_cast_spell(slot: int, hero: Dictionary, sk: Dictionary) -> String:
+	var sp := MpSkillRulesC.spell_dict(sk)
+	var eff := MpSkillRulesC.effect(sk)
+	var rule := MpSkillRulesC.target_rule(sk)
+	var from := _mp_body_pos(slot)
+	var hid := str(_coop_slots[slot])
+	var cls := MpSkillRulesC.class_of(hero)
+	# Klasse-vertegenwoordiger voor SpellRules.factor (priest → lotte ×1,3); is_hero false: geen solo-koopmantoken in MP.
+	var cs := hero.duplicate()
+	cs["id"] = str(MpSkillRulesC.FACTOR_ID.get(cls, str(hero.get("id", ""))))
+	var caster := {"s": cs, "is_hero": false, "buffs": []}
+	if str(sp["type"]) == "heal":
+		var tgts: Array[int] = []
+		if rule == "alle_levende_helden":
+			var r := MpSkillRulesC.radius(sk)
+			var any_wounded := false
+			for s2 in mp_party_slots():
+				var p := _mp_body_pos(s2)
+				if p != Vector2.INF and p.distance_to(from) <= r:
+					tgts.append(s2)
+					var h2 := _mp_hero(s2)
+					if int(h2["hp"]) < int(h2["max_hp"]):
+						any_wounded = true
+			if not any_wounded:
+				return SomData.TXT_NO_WOUNDED
+		else:
+			var low := _mp_lowest_slot()
+			if low < 0:
+				return SomData.TXT_NO_WOUNDED
+			tgts.append(low)
+		_mp_pay_spell(slot, hero, sk)
+		var amt := roundi(DamageCalc.spell_base(caster, sp, {}))
+		for s3 in tgts:
+			var got := PartyActions.restore(_mp_hero(s3), amt, 0)
+			_page_note_heal(hid, int(got.x))
+		return _mp_ok(hero, sk)
+	var targets: Array = []
+	if rule == "alle_vijanden":
+		targets = _mp_enemies_within(from, MpSkillRulesC.radius(sk))
+	else:
+		var t := _mp_single_target(slot, from, MpSkillRulesC.SPELL_RANGE_PX)
+		if t != null:
+			targets.append(t)
+	if targets.is_empty():
+		return SomData.TXT_NO_TARGET
+	_mp_pay_spell(slot, hero, sk)
+	for m in targets:
+		if not is_instance_valid(m) or not enemies.has(m):
+			continue
+		var amt := DamageCalc.spell_base(caster, sp, {"s": enemies[m]["data"]})
+		last_attacker = hid
+		_pending_chain_step = -2
+		damage_enemy(m, maxi(1, roundi(amt * rng.randf_range(0.9, 1.1))), Vector2i.ZERO, true, 1, 0,
+				Color(1, 1, 1), 1.0, SomStaggerData.KIND_SPELL)
+		if eff.has("slow_ticks") and enemies.has(m) and not enemies[m].has("golem"):
+			enemies[m]["sig_slow"] = int(eff["slow_ticks"])
+	return _mp_ok(hero, sk)
+
+
+func _mp_pay_spell(slot: int, hero: Dictionary, sk: Dictionary) -> void:
+	hero["mp"] = int(hero["mp"]) - MpSkillRulesC.mp_cost(sk)
+	# O-4: één gedeelde spreuk-cooldown (TEMPORARY ASSUMPTION 60 ticks); een langere skill-CD zou winnen.
+	_mp_st(slot)["spell_cd"] = maxi(MpSkillRulesC.SPELL_CD_TICKS, MpSkillRulesC.cooldown_ticks(sk))
+
+
+func _mp_pay_meter(slot: int) -> void:
+	_mp_st(slot)["meter_ticks"] = 0
+	# Techniek zet de slag-lock zoals een gewone slag (P5b §4), zodat hij niet sneller cyclet.
+	_coop_swing_lock[slot] = maxf(float(_coop_swing_lock.get(slot, 0.0)), COOP_MIN_SWING_LOCK)
+
+
+func _mp_strike_dir(from: Vector2, m: Node) -> Vector2i:
+	var away := center_of(m) - from
+	return Vector2i(signi(roundi(away.x)), 0) if absf(away.x) >= absf(away.y) else Vector2i(0, signi(roundi(away.y)))
+
+
+func _mp_cast_technique(slot: int, hero: Dictionary, sk: Dictionary) -> String:
+	var id := str(sk.get("id", ""))
+	var eff := MpSkillRulesC.effect(sk)
+	var rule := MpSkillRulesC.target_rule(sk)
+	var hid := str(_coop_slots[slot])
+	var body := _coop_body(slot)
+	if body == null:
+		return SomData.TXT_NO_TARGET
+	var from := _mp_body_pos(slot)
+	var mult := float(eff.get("mult", 1.0))
+	var knock := int(eff.get("knockback_tegels", 1))
+	var atk := float(GameState.effective_stat(hero, "atk"))
+	match rule:
+		"zelf":
+			_mp_pay_meter(slot)
+			_mp_st(slot)["bulwark"] = int(eff.get("duur_ticks", 180))
+			return _mp_ok(hero, sk)
+		"vijanden_in_radius":
+			var hit := _mp_enemies_within(from, MpSkillRulesC.radius(sk))
+			if hit.is_empty():
+				return SomData.TXT_NO_TARGET
+			_mp_pay_meter(slot)
+			for m in hit:
+				enemies[m]["mp_taunt"] = {"slot": slot, "until": _mp_tick + int(eff.get("duur_ticks", MpSkillRulesC.TAUNT_TICKS))}
+				var page_fight: Variant = enemies[m].get("page_warden", null)
+				if page_fight != null and page_threat != null:
+					page_threat.taunt(slot, sim_tick)
+			return _mp_ok(hero, sk)
+		"rondom", "rondom_doel", "vijanden_rond_doel":
+			var center := from
+			if rule != "rondom":
+				var t := _mp_single_target(slot, from, MpSkillRulesC.SPELL_RANGE_PX)
+				if t == null:
+					return SomData.TXT_NO_TARGET
+				center = center_of(t)
+			var hit2 := _mp_enemies_within(center, MpSkillRulesC.radius(sk))
+			if hit2.is_empty():
+				return SomData.TXT_NO_TARGET
+			_mp_pay_meter(slot)
+			for m in hit2:
+				if not enemies.has(m):
+					continue
+				last_attacker = hid
+				var e: Dictionary = enemies[m]
+				damage_enemy(m, physical_damage(atk, float(e["def"]), mult, rng), _mp_strike_dir(from, m), true, knock)
+			return _mp_ok(hero, sk)
+	# doel "1": de bestaande drie cleaven over het slagpad (_land, kijkrichting); de nieuwe vier strikt één doel (O-5).
+	var zone: Array = []
+	for m in enemies.keys():
+		if is_instance_valid(m) and _enemy_in_attack_reach(hid, body, m):
+			zone.append(m)
+	if zone.is_empty():
+		return SomData.TXT_NO_TARGET
+	if not MpSkillRulesC.STRICT_SINGLE.has(id):
+		_mp_pay_meter(slot)
+		chain_reset(hid)
+		_land(hid, body, mult)
+		return _mp_ok(hero, sk)
+	var target: Node = null
+	var bd := 1e9
+	for m in zone:
+		var d := center_of(m).distance_to(from)
+		if d < bd:
+			bd = d
+			target = m
+	_mp_pay_meter(slot)
+	chain_reset(hid)
+	var e2: Dictionary = enemies[target]
+	var dir := Vector2i(body.facing) if "facing" in body else _mp_strike_dir(from, target)
+	last_attacker = hid
+	damage_enemy(target, physical_damage(atk, float(e2["def"]), mult, rng), dir, true, knock)
+	if enemies.has(target):
+		e2 = enemies[target]
+		var fill := int(eff.get("stagger_vulling", 0))
+		var fill_mult := float(eff.get("stagger_vulling_mult", 0.0))
+		if (fill > 0 or fill_mult > 0.0) and not e2.has("golem"):
+			var fm := 1.0 if fill > 0 else MpSkillRulesC.OVERLOAD_FILL_MULT
+			if SomStagger.apply_hit(e2, target, e2["data"], SomStaggerData.KIND_FINISHER, fm):
+				SomStagger.enter_wankel(e2)
+				if e2.has("tg"):
+					(e2["tg"] as TelegraphAttack).interrupt()
+				e2["tele"] = 0.0
+		if eff.has("slow_ticks") and not e2.has("golem"):
+			e2["sig_slow"] = int(eff["slow_ticks"])
+	if str(eff.get("daarna", "")) == "gratis_dodge_terug":
+		var away := from - center_of(target)
+		try_active_dodge(hid, away if away.length_squared() > 0.01 else Vector2(-Vector2(dir)), true)
+		_dodge_cd_ticks[hid] = MpSkillRulesC.EVASIVE_DODGE_CD_TICKS
+	return _mp_ok(hero, sk)
+
+
+# --- 5b-1 AI (P5b §8): AI-stoelen roepen dezelfde mp_cast aan; alleen arena.rng. ---
+func _mp_ai_cast(slot: int) -> void:
+	var hero := _mp_hero(slot)
+	if hero.is_empty() or int(hero.get("hp", 0)) <= 0 or _coop_input_blocked(slot):
+		return
+	var st := _mp_st(slot)
+	var from := _mp_body_pos(slot)
+	if from == Vector2.INF:
+		return
+	var have := MpSkillRulesC.unlocked_ids(hero)
+	var role := MpSkillRulesC.role_of_hero(hero)
+	var cls := MpSkillRulesC.class_of(hero)
+	var meter_full := int(st["meter_ticks"]) >= MpSkillRulesC.METER_FULL_TICKS
+	var spell_ok := int(st["ai_spell_cd"]) <= 0 and int(st["spell_cd"]) <= 0
+	var near: Node = nearest_enemy(from, MpSkillRulesC.SPELL_RANGE_PX)
+	var tele := near != null and _enemy_telegraphing(near)
+	var picks: Array[String] = []
+	match role:
+		"tank":
+			if meter_full:
+				if have.has("uitdaging") and near != null and _mp_enemy_targets_non_tank(near) \
+						and not _mp_enemies_within(from, 64.0).is_empty():
+					picks.append("uitdaging")
+				if have.has("bolwerk") and tele:
+					picks.append("bolwerk")
+				if _mp_enemies_within(from, 36.0).size() >= 2:
+					picks.append("aardespleet")
+				if _mp_enemies_within(from, 30.0).size() >= 2:
+					picks.append("wervelslag")
+				picks.append("schildstoot")
+		"heal":
+			if spell_ok:
+				var low := _mp_lowest_slot()
+				if low >= 0:
+					var lh := _mp_hero(low)
+					if float(lh["hp"]) / maxf(1.0, float(lh["max_hp"])) < MpSkillRulesC.AI_HEAL_BELOW:
+						var wounded := 0
+						for s2 in mp_party_slots():
+							var h2 := _mp_hero(s2)
+							var p := _mp_body_pos(s2)
+							if p != Vector2.INF and p.distance_to(from) <= 96.0 \
+									and float(h2["hp"]) / maxf(1.0, float(h2["max_hp"])) < MpSkillRulesC.AI_HEAL_BELOW:
+								wounded += 1
+						if wounded >= 2:
+							picks.append("glans")
+						picks.append("grote_genezing")
+						picks.append("genees")
+			if meter_full:
+				picks.append("staafstoot")
+		"control":
+			if spell_ok and near != null:
+				if tele:
+					picks.append("bevriezen")
+				if _mp_enemies_within(from, MpSkillRulesC.SPELL_RANGE_PX).size() >= 2:
+					picks.append("bliksem")
+				if rng.randf() < MpSkillRulesC.AI_DAMAGE_SPELL_CHANCE:
+					picks.append("vuurbal")
+					picks.append("vuur")
+			if meter_full:
+				picks.append("vonkstoot")
+		"dps":
+			if cls == "archer":
+				if meter_full and near != null:
+					if tele and have.has("ontwijkschot"):
+						picks.append("ontwijkschot")
+					picks.append("pijlenregen")
+					picks.append("pijlsalvo")
+					picks.append("pinpijl")
+					picks.append("scherpschot")
+			else:
+				if spell_ok and near != null:
+					if _mp_enemies_within(from, MpSkillRulesC.SPELL_RANGE_PX).size() >= 2:
+						picks.append("storm")
+					if rng.randf() < MpSkillRulesC.AI_DAMAGE_SPELL_CHANCE:
+						picks.append("bliksemflits")
+						picks.append("vonk")
+				if meter_full and not chain_wants_followup(str(_coop_slots.get(slot, ""))):
+					if _mp_enemies_within(from, 32.0).size() >= 2:
+						picks.append("prismaring")
+					picks.append("overbelasting")
+	for id in picks:
+		if not have.has(id):
+			continue
+		var sk := MpSkillRulesC.skill(cls, id)
+		if MpSkillRulesC.is_spell(sk) and int(hero.get("mp", 0)) < MpSkillRulesC.mp_cost(sk):
+			continue
+		var res := mp_cast(slot, id)
+		if res == _mp_ok(hero, sk):
+			if MpSkillRulesC.is_spell(sk):
+				st["ai_spell_cd"] = MpSkillRulesC.AI_SPELL_CD_TICKS
+			return
+
+
+## Doel van de vijand is een stoel die geen tank is (klasse, niet story-id).
+func _mp_enemy_targets_non_tank(m: Node) -> bool:
+	if m == null or not enemies.has(m):
+		return false
+	var tid := str(enemies[m].get("target", ""))
+	if tid == "":
+		return false
+	var s := _mp_slot_of_id(tid)
+	return s >= 0 and MpSkillRulesC.role_of_hero(_mp_hero(s)) != "tank"
