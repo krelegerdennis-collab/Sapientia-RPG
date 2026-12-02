@@ -1,0 +1,1063 @@
+{
+ "_uitleg": "Archive Gate hal, variant A (FINAL art, RPG ART 2026-12-01). Alle coordinaten in kamer-px (0,0 = linksboven, 384x224). Tegels: tiles[y][x] = <atlas><index>, atlas D/L/G zie \"atlases\" (index = rij*kolommen + kolom, 16x16). Props: anker onder-midden op \"position\"; \"rect\" = getekende box; ysort op position.y (laag ysort), laag \"floor\" = vloerdecal onder alles, laag \"wall\" = op de muur, boven de tegels en onder ysort. Colliders = [x0,y0,x1,y1] (x1/y1 exclusief).",
+ "size_tiles": [
+  24,
+  14
+ ],
+ "tile_size": 16,
+ "size_px": [
+  384,
+  224
+ ],
+ "atlases": {
+  "D": {
+   "path": "res://assets/tiles/dungeon/archief_grijs_tiles.png",
+   "columns": 16
+  },
+  "L": {
+   "path": "res://assets/tiles/dungeon/archief_grijs_bibliotheek.png",
+   "columns": 16
+  },
+  "G": {
+   "path": "res://assets/tiles/dungeon/archive_gate_tiles.png",
+   "columns": 8
+  }
+ },
+ "tiles": [
+  [
+   "D28",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D23",
+   "D27"
+  ],
+  [
+   "D21",
+   "D34",
+   "L0",
+   "L1",
+   "L7",
+   "L5",
+   "L2",
+   "L1",
+   "L3",
+   "D32",
+   "D32",
+   "D32",
+   "D32",
+   "D32",
+   "D32",
+   "L0",
+   "L1",
+   "L7",
+   "L1",
+   "L2",
+   "L1",
+   "L3",
+   "D36",
+   "D19"
+  ],
+  [
+   "D21",
+   "D35",
+   "L16",
+   "L17",
+   "L23",
+   "L21",
+   "L18",
+   "L17",
+   "L19",
+   "D33",
+   "D33",
+   "D33",
+   "D33",
+   "D33",
+   "D33",
+   "L16",
+   "L17",
+   "L23",
+   "L17",
+   "L18",
+   "L17",
+   "L19",
+   "D37",
+   "D19"
+  ],
+  [
+   "D21",
+   "D10",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D8",
+   "D19"
+  ],
+  [
+   "D21",
+   "D9",
+   "D0",
+   "D1",
+   "D2",
+   "D0",
+   "D1",
+   "D2",
+   "D0",
+   "D1",
+   "D1",
+   "D1",
+   "D1",
+   "D2",
+   "D0",
+   "G0",
+   "G1",
+   "G1",
+   "G1",
+   "G1",
+   "G1",
+   "G2",
+   "D0",
+   "D19"
+  ],
+  [
+   "D21",
+   "D9",
+   "D2",
+   "D0",
+   "D0",
+   "D0",
+   "D2",
+   "D0",
+   "D0",
+   "D1",
+   "D2",
+   "D1",
+   "D0",
+   "D1",
+   "D1",
+   "G3",
+   "L40",
+   "L33",
+   "L32",
+   "L32",
+   "L33",
+   "G4",
+   "D0",
+   "D19"
+  ],
+  [
+   "D21",
+   "D9",
+   "D1",
+   "D2",
+   "D0",
+   "D2",
+   "D1",
+   "D0",
+   "D2",
+   "D1",
+   "D1",
+   "G12",
+   "G13",
+   "D1",
+   "D2",
+   "G3",
+   "L33",
+   "L33",
+   "L32",
+   "L32",
+   "L33",
+   "G4",
+   "D1",
+   "D19"
+  ],
+  [
+   "D21",
+   "D9",
+   "D1",
+   "D2",
+   "D2",
+   "D1",
+   "D2",
+   "D1",
+   "D1",
+   "D1",
+   "D1",
+   "L48",
+   "L50",
+   "D1",
+   "D1",
+   "G3",
+   "L33",
+   "L33",
+   "L32",
+   "L33",
+   "L41",
+   "G4",
+   "D0",
+   "D19"
+  ],
+  [
+   "D21",
+   "D9",
+   "D0",
+   "D1",
+   "G15",
+   "D0",
+   "D2",
+   "D2",
+   "D0",
+   "D1",
+   "D0",
+   "L51",
+   "L53",
+   "D1",
+   "D0",
+   "G3",
+   "L42",
+   "L33",
+   "L32",
+   "L33",
+   "L42",
+   "G4",
+   "D0",
+   "D19"
+  ],
+  [
+   "D21",
+   "D9",
+   "D0",
+   "D1",
+   "D0",
+   "D0",
+   "D0",
+   "D0",
+   "D1",
+   "D1",
+   "D1",
+   "L51",
+   "L53",
+   "D1",
+   "D0",
+   "G5",
+   "G6",
+   "G6",
+   "G6",
+   "G6",
+   "G6",
+   "G7",
+   "D1",
+   "D19"
+  ],
+  [
+   "D21",
+   "D9",
+   "D1",
+   "D0",
+   "D1",
+   "D0",
+   "D0",
+   "D2",
+   "D0",
+   "D0",
+   "D0",
+   "L51",
+   "L53",
+   "D0",
+   "D0",
+   "D0",
+   "D1",
+   "D2",
+   "D0",
+   "G15",
+   "D0",
+   "D0",
+   "D0",
+   "D19"
+  ],
+  [
+   "D21",
+   "D9",
+   "D1",
+   "D0",
+   "D0",
+   "G14",
+   "D0",
+   "D0",
+   "D0",
+   "D1",
+   "D1",
+   "L51",
+   "L53",
+   "D0",
+   "D0",
+   "D0",
+   "D0",
+   "D2",
+   "D1",
+   "D1",
+   "D0",
+   "D1",
+   "D1",
+   "D19"
+  ],
+  [
+   "D21",
+   "D9",
+   "D1",
+   "D1",
+   "D0",
+   "D0",
+   "D1",
+   "D1",
+   "D2",
+   "D2",
+   "D0",
+   "L54",
+   "L56",
+   "D1",
+   "D0",
+   "D1",
+   "D0",
+   "D2",
+   "D1",
+   "D1",
+   "D0",
+   "D0",
+   "D1",
+   "D19"
+  ],
+  [
+   "D26",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D29",
+   "D30",
+   "D30",
+   "D31",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D17",
+   "D25"
+  ]
+ ],
+ "ascii_legend": "# muur  w muurvoorkant  B boekenkast  c wandblaker  . steen  , steenschaduw  ~ loper  : hout  ; houtrand (G0-11)  R runeplaat (G12/13)  d vloerdetail (G14/15)  f meubeltegel (L40-42)  | E uitgang",
+ "ascii": [
+  "########################",
+  "#wBBcBBBBwwwwwwBBcBBBBw#",
+  "#wBBcBBBBwwwwwwBBcBBBBw#",
+  "#,,,,,,,,,,,,,,,,,,,,,,#",
+  "#,.............;;;;;;;.#",
+  "#,.............;f::::;.#",
+  "#,.........RR..;:::::;.#",
+  "#,.........~~..;::::f;.#",
+  "#,..d......~~..;f:::f;.#",
+  "#,.........~~..;;;;;;;.#",
+  "#,.........~~......d...#",
+  "#,...d.....~~..........#",
+  "#,.........~~..........#",
+  "##########|EE|##########"
+ ],
+ "props": [
+  {
+   "id": "archive_gate",
+   "file": "res://assets/sprites/mp_hub/archive_gate_portal.png",
+   "frame": [
+    64,
+    44
+   ],
+   "frames": 4,
+   "fps_ms": 150,
+   "cx": 192,
+   "bottom": 72,
+   "sort_y": 72,
+   "collider": [
+    160,
+    48,
+    224,
+    72
+   ],
+   "rect": [
+    160,
+    28,
+    224,
+    72
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    192,
+    72
+   ],
+   "layer": "ysort",
+   "reuse": false
+  },
+  {
+   "id": "archive_gate_floor_glow",
+   "file": "res://assets/sprites/mp_hub/archive_gate_floor_glow.png",
+   "frame": [
+    96,
+    32
+   ],
+   "frames": 1,
+   "cx": 192,
+   "bottom": 104,
+   "layer": "floor",
+   "collider": null,
+   "rect": [
+    144,
+    70,
+    240,
+    102
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    192,
+    102
+   ],
+   "reuse": false
+  },
+  {
+   "id": "archive_gate_ring",
+   "file": "res://assets/sprites/mp_hub/archive_gate_ring.png",
+   "frame": [
+    48,
+    24
+   ],
+   "frames": 8,
+   "fps_ms": 150,
+   "cx": 192,
+   "bottom": 100,
+   "layer": "floor",
+   "collider": null,
+   "rect": [
+    168,
+    76,
+    216,
+    100
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    192,
+    100
+   ],
+   "reuse": false
+  },
+  {
+   "id": "kandelaber_l",
+   "file": "res://assets/sprites/lichtprops/archief_kandelaber.png",
+   "frame": [
+    16,
+    32
+   ],
+   "frames": 4,
+   "reuse": true,
+   "cx": 150,
+   "bottom": 80,
+   "collider": [
+    144,
+    72,
+    156,
+    80
+   ],
+   "rect": [
+    142,
+    48,
+    158,
+    80
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    150,
+    80
+   ],
+   "layer": "ysort"
+  },
+  {
+   "id": "kandelaber_r",
+   "file": "res://assets/sprites/lichtprops/archief_kandelaber.png",
+   "frame": [
+    16,
+    32
+   ],
+   "frames": 4,
+   "reuse": true,
+   "cx": 234,
+   "bottom": 80,
+   "collider": [
+    228,
+    72,
+    240,
+    80
+   ],
+   "rect": [
+    226,
+    48,
+    242,
+    80
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    234,
+    80
+   ],
+   "layer": "ysort"
+  },
+  {
+   "id": "banier_l",
+   "file": "res://assets/sprites/mp_hub/archive_banner.png",
+   "frame": [
+    16,
+    32
+   ],
+   "frames": 1,
+   "variant": 0,
+   "cx": 152,
+   "bottom": 48,
+   "layer": "wall",
+   "collider": null,
+   "rect": [
+    144,
+    16,
+    160,
+    48
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    152,
+    48
+   ],
+   "reuse": false
+  },
+  {
+   "id": "banier_r",
+   "file": "res://assets/sprites/mp_hub/archive_banner.png",
+   "frame": [
+    16,
+    32
+   ],
+   "frames": 1,
+   "variant": 1,
+   "cx": 232,
+   "bottom": 48,
+   "layer": "wall",
+   "collider": null,
+   "rect": [
+    224,
+    16,
+    240,
+    48
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    232,
+    48
+   ],
+   "reuse": false
+  },
+  {
+   "id": "merchant_sign",
+   "file": "res://assets/sprites/mp_hub/merchant_sign.png",
+   "frame": [
+    40,
+    22
+   ],
+   "frames": 2,
+   "fps_ms": 700,
+   "cx": 72,
+   "bottom": 50,
+   "layer": "wall",
+   "collider": null,
+   "rect": [
+    52,
+    28,
+    92,
+    50
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    72,
+    50
+   ],
+   "reuse": false
+  },
+  {
+   "id": "merchant_counter",
+   "file": "res://assets/sprites/mp_hub/merchant_counter.png",
+   "frame": [
+    48,
+    32
+   ],
+   "frames": 1,
+   "cx": 72,
+   "bottom": 112,
+   "collider": [
+    46,
+    48,
+    98,
+    112
+   ],
+   "rect": [
+    48,
+    80,
+    96,
+    112
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    72,
+    112
+   ],
+   "layer": "ysort",
+   "reuse": false
+  },
+  {
+   "id": "merchant_armor_stand",
+   "file": "res://assets/sprites/mp_hub/merchant_armor_stand.png",
+   "frame": [
+    16,
+    32
+   ],
+   "frames": 1,
+   "cx": 28,
+   "bottom": 106,
+   "collider": [
+    22,
+    98,
+    34,
+    106
+   ],
+   "rect": [
+    20,
+    74,
+    36,
+    106
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    28,
+    106
+   ],
+   "layer": "ysort",
+   "reuse": false
+  },
+  {
+   "id": "merchant_weapon_rack",
+   "file": "res://assets/sprites/mp_hub/merchant_weapon_rack_classes.png",
+   "frame": [
+    32,
+    32
+   ],
+   "frames": 1,
+   "cx": 122,
+   "bottom": 106,
+   "collider": [
+    106,
+    96,
+    138,
+    106
+   ],
+   "rect": [
+    106,
+    74,
+    138,
+    106
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    122,
+    106
+   ],
+   "layer": "ysort",
+   "reuse": false
+  },
+  {
+   "id": "merchant_crates",
+   "file": "res://assets/sprites/mp_hub/merchant_crates.png",
+   "frame": [
+    32,
+    32
+   ],
+   "frames": 1,
+   "cx": 38,
+   "bottom": 198,
+   "collider": [
+    22,
+    180,
+    54,
+    198
+   ],
+   "rect": [
+    22,
+    166,
+    54,
+    198
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    38,
+    198
+   ],
+   "layer": "ysort",
+   "reuse": false
+  },
+  {
+   "id": "archivist_desk",
+   "file": "res://assets/sprites/mp_hub/archivist_desk.png",
+   "frame": [
+    48,
+    32
+   ],
+   "frames": 1,
+   "cx": 296,
+   "bottom": 106,
+   "collider": [
+    270,
+    48,
+    322,
+    106
+   ],
+   "rect": [
+    272,
+    74,
+    320,
+    106
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    296,
+    106
+   ],
+   "layer": "ysort",
+   "reuse": false
+  },
+  {
+   "id": "bench",
+   "file": "res://assets/sprites/arena/arena_bench.png",
+   "frame": [
+    32,
+    16
+   ],
+   "frames": 1,
+   "reuse": true,
+   "cx": 328,
+   "bottom": 186,
+   "collider": [
+    312,
+    176,
+    344,
+    186
+   ],
+   "rect": [
+    312,
+    170,
+    344,
+    186
+   ],
+   "anchor": "bottom_center",
+   "position": [
+    328,
+    186
+   ],
+   "layer": "ysort"
+  }
+ ],
+ "npcs": [
+  {
+   "id": "mp_merchant",
+   "sheet_walk": "res://assets/sprites/npc/mp_merchant_wm1_slim.png",
+   "sheet_idle": "res://assets/sprites/npc/mp_merchant_wm1_slim_idle.png",
+   "frame": [
+    24,
+    32
+   ],
+   "feet": [
+    72,
+    94
+   ],
+   "facing": "down",
+   "anchor": "feet (bottom_center of the 24x32 cell)",
+   "idle_ms": 600,
+   "rows": "down,left,right,up"
+  },
+  {
+   "id": "mp_archivist",
+   "sheet_walk": "res://assets/sprites/npc/mp_archivist_wm1_slim.png",
+   "sheet_idle": "res://assets/sprites/npc/mp_archivist_wm1_slim_idle.png",
+   "frame": [
+    24,
+    32
+   ],
+   "feet": [
+    296,
+    90
+   ],
+   "facing": "down",
+   "anchor": "feet (bottom_center of the 24x32 cell)",
+   "idle_ms": 600,
+   "rows": "down,left,right,up"
+  }
+ ],
+ "spawns": [
+  {
+   "id": 1,
+   "feet": [
+    176,
+    144
+   ],
+   "note": "zelfde conventie als OnlineHal.SPAWNS"
+  },
+  {
+   "id": 2,
+   "feet": [
+    208,
+    144
+   ],
+   "note": "zelfde conventie als OnlineHal.SPAWNS"
+  },
+  {
+   "id": 3,
+   "feet": [
+    176,
+    176
+   ],
+   "note": "zelfde conventie als OnlineHal.SPAWNS"
+  },
+  {
+   "id": 4,
+   "feet": [
+    208,
+    176
+   ],
+   "note": "zelfde conventie als OnlineHal.SPAWNS"
+  }
+ ],
+ "exit": {
+  "rect": [
+   176,
+   208,
+   208,
+   224
+  ],
+  "tiles": [
+   [
+    11,
+    13
+   ],
+   [
+    12,
+    13
+   ]
+  ],
+  "action": "leave hall (zoals de bestaande hal)"
+ },
+ "interact": [
+  {
+   "id": "gate",
+   "point": [
+    192,
+    88
+   ],
+   "radius": 40,
+   "note": "ready-ring; Start/Ready via de bestaande lobby-knoppen"
+  },
+  {
+   "id": "merchant",
+   "point": [
+    72,
+    122
+   ],
+   "radius": 40,
+   "note": "speler staat voor de toonbank en kijkt omhoog"
+  },
+  {
+   "id": "archivist",
+   "point": [
+    296,
+    116
+   ],
+   "radius": 40,
+   "note": "speler staat voor het bureau en kijkt omhoog"
+  }
+ ],
+ "colliders": {
+  "walls": [
+   [
+    0,
+    0,
+    384,
+    48,
+    "muur boven (rij 0-2)"
+   ],
+   [
+    0,
+    48,
+    16,
+    224,
+    "muur links"
+   ],
+   [
+    368,
+    48,
+    384,
+    224,
+    "muur rechts"
+   ],
+   [
+    0,
+    208,
+    176,
+    224,
+    "muur onder links"
+   ],
+   [
+    208,
+    208,
+    384,
+    224,
+    "muur onder rechts"
+   ]
+  ],
+  "props": [
+   [
+    160,
+    48,
+    224,
+    72,
+    "archive_gate"
+   ],
+   [
+    144,
+    72,
+    156,
+    80,
+    "kandelaber_l"
+   ],
+   [
+    228,
+    72,
+    240,
+    80,
+    "kandelaber_r"
+   ],
+   [
+    46,
+    48,
+    98,
+    112,
+    "merchant_counter"
+   ],
+   [
+    22,
+    98,
+    34,
+    106,
+    "merchant_armor_stand"
+   ],
+   [
+    106,
+    96,
+    138,
+    106,
+    "merchant_weapon_rack"
+   ],
+   [
+    22,
+    180,
+    54,
+    198,
+    "merchant_crates"
+   ],
+   [
+    270,
+    48,
+    322,
+    106,
+    "archivist_desk"
+   ],
+   [
+    312,
+    176,
+    344,
+    186,
+    "bench"
+   ]
+  ]
+ },
+ "reserved": {
+  "colosseum_board": [
+   320,
+   16,
+   352,
+   48
+  ],
+  "note": "fase 12, hergebruik arena_notice_board 32x32"
+ },
+ "hud": {
+  "button_row_screen": [
+   164,
+   2,
+   382,
+   22
+  ],
+  "labels_screen": [
+   4,
+   2,
+   "tot ~y 24"
+  ],
+  "camera_center": [
+   192,
+   112
+  ],
+  "screen_to_room_dy": 4,
+  "gate_top_room_y": 28,
+  "gate_top_screen_y": 24
+ }
+}

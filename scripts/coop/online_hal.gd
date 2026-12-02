@@ -90,6 +90,9 @@ var resumed := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if _should_redirect_to_archive_gate():
+		get_tree().change_scene_to_file(GameState.ARCHIVE_GATE_SCENE)
+		return
 	# Alleen als de hal de hoofdscène is (niet ingebed in onlinelobbytest e.d.).
 	if not GameState.in_mp() and get_tree().current_scene == self:
 		GameState.enter_mp(MpSession.new())
@@ -114,6 +117,39 @@ func _ready() -> void:
 		_open_code_screen()
 		if keep != null:
 			_resume_lobby(keep)
+
+
+## Layout-spawnpunten. ArchiveGate overschrijft dit met de P6-layout.
+func spawn_position(seat: int) -> Vector2:
+	return SPAWNS[seat] if seat >= 0 and seat < SPAWNS.size() else SPAWNS[0]
+
+
+## Productie: online_hal als hoofdscène wijst om naar Archive Gate zodra die scene bestaat.
+## Bestaande runner-suites die online_hal.tscn als hoofdscène laden, slaan de redirect over
+## (behalve --mpp7gatetest), zodat die tests niet hoeven te wijzigen.
+func _should_redirect_to_archive_gate() -> bool:
+	if not is_inside_tree() or get_tree().current_scene != self:
+		return false
+	return should_redirect_hall_to_gate(scene_file_path, true, GameState.test_modus, OS.get_cmdline_user_args())
+
+
+static func should_redirect_hall_to_gate(scene_path: String, is_current: bool, test_modus: bool, user_args: PackedStringArray) -> bool:
+	if not is_current:
+		return false
+	if scene_path != GameState.ONLINE_HALL_SCENE:
+		return false
+	if not GameState.mp_hub_exists():
+		return false
+	if test_modus and not _user_args_have(user_args, "--mpp7gatetest"):
+		return false
+	return true
+
+
+static func _user_args_have(user_args: PackedStringArray, flag: String) -> bool:
+	for a in user_args:
+		if str(a) == flag:
+			return true
+	return false
 
 
 func _exit_tree() -> void:
@@ -749,7 +785,7 @@ func _ensure_body(seat: int, row: Dictionary) -> void:
 		body = CoopAvatarScript.new()
 		body.name = "Seat%d" % seat
 		_avatars.add_child(body)
-		var spot: Vector2 = SPAWNS[seat] if seat < SPAWNS.size() else SPAWNS[0]
+		var spot: Vector2 = spawn_position(seat)
 		if not _walk_rect.has_point(spot):
 			spot = _walk_rect.position + Vector2(16 + seat * 20, 16)
 		body.position = spot
