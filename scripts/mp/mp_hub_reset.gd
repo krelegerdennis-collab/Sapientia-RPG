@@ -5,8 +5,8 @@ class_name MpHubReset
 ## HP/MP vol, KO weg, iframes/status/zones weg, `_mp_state` leeg, CoopRevive-teller 0.
 ## Persistent blijft wat fase 6 al bewaart (level, EXP, goud, tas, uitrusting, best_floor, …).
 ## `begin_run` zet de teller al op 0 bij een nieuwe run; in de hub is er geen teller nodig.
-## `_mp_state` / iframes / zones leven op SomArena en zijn leeg in een nieuwe run;
-## clear_combat_ephemera dekt een nog open arena (tests).
+## `_mp_state` / iframes / zones leven op SomArena. apply_game_state(arena) roept
+## clear_combat_ephemera ook op het echte hub- en START_GAME-pad (niet alleen in tests).
 
 const CoopReviveC := preload("res://scripts/coop/coop_revive.gd")
 
@@ -26,9 +26,17 @@ static func apply_session(session: MpSession) -> void:
 				heal_hero(h)
 
 
-static func apply_game_state() -> void:
-	if GameState.in_mp() and GameState.mp != null:
-		apply_session(GameState.mp)
+static func apply_game_state(arena: Variant = null) -> void:
+	if not GameState.in_mp() or GameState.mp == null:
+		return
+	apply_session(GameState.mp)
+	var rows: Array = []
+	for seat in GameState.mp.seats.keys():
+		var hero: Dictionary = GameState.mp.seat_hero(int(seat))
+		if not hero.is_empty():
+			rows.append(hero)
+	reset_revives(rows)
+	clear_combat_ephemera(arena)
 
 
 static func heal_hero(hero: Dictionary) -> void:
