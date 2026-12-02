@@ -7,6 +7,7 @@ const Protocol := preload("res://scripts/net/net_protocol.gd")
 const AvatarBlob := preload("res://scripts/net/avatar_blob.gd")
 const EmoteTable := preload("res://scripts/net/emote_table.gd")
 const MpStatKeyC := preload("res://scripts/mp/mp_stat_key.gd")
+const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
 
 ## Zelfde nummers als NetProtocol.Kind. Hier zodat encode/decode van v2 op één plek staat.
 const KIND_READY := 9
@@ -42,10 +43,13 @@ const BTN_LOCK_TAP := 4
 const BTN_DODGE := 8
 ## Aanvalsknop wordt vastgehouden (zware slag opladen, SomHeavyData).
 const BTN_ATTACK_HELD := 16
+## 5b-2: MP-klasse-skill (flank, zoals BTN_ATTACK). cast_idx (1..5 = positie in de klasse-lijst) zit in byte 5.
+## Zonder dit bit blijft byte 5 nul: oude clients en niet-MP-input zijn byte-gelijk.
+const BTN_CAST := 32
 
 
-static func pack_wire_input(slot: int, stick: Vector2, buttons: int, lock_idx: int) -> PackedByteArray:
-	var body := pack_input(slot, stick, buttons, lock_idx)
+static func pack_wire_input(slot: int, stick: Vector2, buttons: int, lock_idx: int, cast_idx := 0) -> PackedByteArray:
+	var body := pack_input(slot, stick, buttons, lock_idx, cast_idx)
 	var wire := PackedByteArray()
 	wire.append(Protocol.BinKind.INPUT)
 	wire.append_array(body)
@@ -58,7 +62,7 @@ static func unpack_wire_input(raw: PackedByteArray) -> Dictionary:
 	return unpack_input(raw.slice(1))
 
 
-static func pack_input(slot: int, stick: Vector2, buttons: int, lock_idx: int) -> PackedByteArray:
+static func pack_input(slot: int, stick: Vector2, buttons: int, lock_idx: int, cast_idx := 0) -> PackedByteArray:
 	var buf := PackedByteArray()
 	buf.resize(INPUT_SIZE)
 	buf[0] = clampi(slot, 0, Protocol.MAX_PLAYERS - 1)
@@ -66,23 +70,49 @@ static func pack_input(slot: int, stick: Vector2, buttons: int, lock_idx: int) -
 	buf[2] = _clamp_stick(stick.y)
 	buf[3] = buttons & 0xFF
 	buf[4] = clampi(lock_idx, -1, Protocol.SNAPSHOT_ENEMY_BUDGET - 1) & 0xFF
-	buf[5] = 0
+	buf[5] = clampi(cast_idx, 0, MpSkillRulesC.CAST_IDX_MAX) if buttons & BTN_CAST else 0
 	return buf
 
 
 static func unpack_input(raw: PackedByteArray) -> Dictionary:
 	if raw.size() < INPUT_SIZE:
 		return {}
-	return {
+	var out := {
 		"slot": int(raw[0]),
 		"stick": Vector2(_unpack_stick(raw[1]), _unpack_stick(raw[2])),
 		"buttons": int(raw[3]),
 		"lock_idx": int(raw[4]) if int(raw[4]) < 128 else int(raw[4]) - 256,
 	}
+	# 5b-2: alleen met BTN_CAST een cast_idx-sleutel (zonder dat bit blijft de dictionary zoals voorheen).
+	# Waarde buiten 1..CAST_IDX_MAX (nu 5) wordt 0 = genegeerd; niet naar 15 clampen.
+	if int(raw[3]) & BTN_CAST:
+		var ci := int(raw[5])
+		out["cast_idx"] = ci if ci >= 1 and ci <= MpSkillRulesC.CAST_IDX_MAX else 0
+	return out
 
 
-static func pack_snapshot(tick: int, players: Array, enemies: Array, zones: Array = [], roots: Array = []) -> PackedByteArray:
-	return _pack_snapshot_version(tick, players, enemies, CODEC_VERSION, zones, roots)
+static func pack_snapshot(tick: int, players: Array, enemies: Array, zones: Array = [], roots: Array = [], mp_seats: Array = []) -> PackedByteArray:
+	var buf := _pack_snapshot_version(tick, players, enemies, CODEC_VERSION, zones, roots)
+	if mp_seats.is_empty():
+		return buf
+	# 5b-2 (D-3 B1): optionele MP-staart na de roots: [n] + n × [slot, meter_ticks, spell_cd]. Alleen in MP;
+	# zonder MP-stoelen geen enkel extra byte. Oudere decoders lezen na de roots niets meer en negeren hem.
+	var n := mini(mp_seats.size(), Protocol.MAX_PLAYERS)
+	var off := buf.size()
+	buf.resize(off + 1 + n * MP_SEAT_WIRE_BYTES)
+	buf[off] = n
+	off += 1
+	for i in n:
+		var r: Dictionary = mp_seats[i]
+		buf[off] = clampi(int(r.get("slot", 0)), 0, Protocol.MAX_PLAYERS - 1)
+		buf[off + 1] = clampi(int(r.get("meter", 0)), 0, 255)
+		buf[off + 2] = clampi(int(r.get("spell_cd", 0)), 0, 255)
+		off += MP_SEAT_WIRE_BYTES
+	return buf
+
+
+## 5b-2: bytes per MP-stoel in de optionele snapshot-staart.
+const MP_SEAT_WIRE_BYTES := 3
 
 
 static func pack_snapshot_v0(tick: int, players: Array, enemies: Array) -> PackedByteArray:
@@ -165,7 +195,18 @@ static func unpack_snapshot(raw: PackedByteArray) -> Dictionary:
 			var rrow: Dictionary = {}
 			off = _unpack_root(raw, off, rrow)
 			roots.append(rrow)
-	return {"tick": tick, "codec_version": codec_version, "players": players, "enemies": enemies, "zones": zones, "roots": roots}
+	var out := {"tick": tick, "codec_version": codec_version, "players": players, "enemies": enemies, "zones": zones, "roots": roots}
+	if codec_version > 0 and raw.size() > off:
+		var mc := mini(int(raw[off]), Protocol.MAX_PLAYERS)
+		off += 1
+		var mp_seats: Array = []
+		for i in mc:
+			if raw.size() < off + MP_SEAT_WIRE_BYTES:
+				break
+			mp_seats.append({"slot": int(raw[off]), "meter": int(raw[off + 1]), "spell_cd": int(raw[off + 2])})
+			off += MP_SEAT_WIRE_BYTES
+		out["mp_seats"] = mp_seats
+	return out
 
 
 static func _enemy_wire_bytes(codec_version: int) -> int:
@@ -181,6 +222,11 @@ static func _enemy_wire_bytes(codec_version: int) -> int:
 ## Liggend: hoge byte = revive-voortgang 0..100. Staand: hoge byte = max_hp (1..255, som_arena.gd).
 ## Geen los veld, geen RUN_RESULT:
 ## dat pakket is van M3 en hoort niet in deze snapshot.
+## 5b-2: in co-op draagt de `frame`-nibble (hoge 4 bits van byte 5, waarde 0..15) de MP-skill-FX-puls.
+## 0 = rust, 1..5 = positie in de klasse-lijst (`cast_idx`) zolang de host FX_PULSE_TICKS aanhoudt.
+## Dit is géén animatieframe van de held. Als later echte animatieframes over de draad moeten, deze
+## nibble niet hergebruiken: voeg een apart veld/byte toe en bump de snapshot-protocolversie
+## (`codec_version` in de snapshot-header).
 static func _pack_player(buf: PackedByteArray, off: int, p: Dictionary) -> int:
 	buf[off] = int(p.get("slot", 0)) & 0xFF
 	_write_i16(buf, off + 1, int(p.get("x", 0)))

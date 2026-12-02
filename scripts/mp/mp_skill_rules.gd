@@ -171,6 +171,15 @@ static func signature_has(class_id: String, story_id: String) -> bool:
 	return (SIGNATURE_HOOKS.get(class_id, []) as Array).has(story_id)
 
 
+## 5b-2 input/FX (TEMPORARY ASSUMPTION tot Dennis' HUD-keuze A/B):
+## cast_idx = positie 1..5 in de klasse-lijst; guest houdt BTN_CAST 3 frames vast (30 Hz input);
+## de snapshot-FX-puls staat 6 host-ticks (> 3-tick snapshotinterval); 70 ms per FX-frame.
+const CAST_IDX_MAX := 5
+const CAST_HOLD_FRAMES := 3
+const FX_PULSE_TICKS := 6
+const FX_MS := 70
+
+
 static func fx_frames(skill_id: String) -> int:
 	return int(FX_FRAMES.get(skill_id, FX_FRAMES_DEFAULT))
 

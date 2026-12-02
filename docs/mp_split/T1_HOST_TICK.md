@@ -118,7 +118,7 @@ Dennis beslist: (a) fix zo mergen en de balans/tests opnieuw tunen op solo-tempo
 
 ## Suite-uitkomsten (head van deze PR, Godot 4.3, serieel)
 
-Groen (0 FAIL, 0 SCRIPT ERROR): mphosttest 39, mpsolobaselinetest 22 (goldens ongewijzigd), mpclassskilltest 146, mprewardtest 116, mppartytest 95, mpswitchtest 30, mpstoretest 23,
+Groen (0 FAIL, 0 SCRIPT ERROR): mphosttest 44, mpsolobaselinetest 22 (goldens ongewijzigd), mpclassskilltest 146, mprewardtest 116, mppartytest 95, mpswitchtest 30, mpstoretest 23,
 lobbyreturntest 61, playerstatefacadetest, worldstatefacadetest, nettest 53, netsynctest 19, coope2etest 71, coophosttest, coopguestsavetest, coopdlstest, coopguesthudsynctest,
 cooponlymenutest, coopplaytesttest, relaytest, onlinedlsmodetest, onlineprofiletest, onlinerewardtest, rewardacktest, liveseatloottest, lobbyportraitslottest, seatstest,
 telegraphcooptest 12, telegraphtest, roottest, zonetest, protocolv2test, easycoopbalanstest 29, pagewardentest, arenatest, arenawavestest, arenawavesfollowuptest, golem*, bossphasetest,
