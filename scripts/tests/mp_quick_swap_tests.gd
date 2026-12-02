@@ -108,6 +108,9 @@ func _data_tests() -> void:
 	check("opslaan via user://mp/quick_slots.json", MpQuickLoadoutC.save_for(UID, h20, [4, 2, 3]))
 	check("MpStore laat quick_slots.json toe", MpStoreC.pad_toegestaan(MpQuickLoadoutC.PATH)
 			and MpStoreC.pad_toegestaan(MpQuickLoadoutC.PATH + ".tmp"))
+	check("MpStore laat quick_slots.corrupt.json toe",
+			MpStoreC.pad_toegestaan(MpQuickLoadoutC.CORRUPT_PATH)
+			and MpStoreC.pad_toegestaan(MpQuickLoadoutC.CORRUPT_PATH + ".tmp"))
 	var loaded: Array = MpQuickLoadoutC.load_for(UID, h20)
 	check("laden geeft de opgeslagen slots", loaded == [4, 2, 3])
 	# 'in-memory' via resolved na note_local_uid, zonder uid op de held
@@ -117,6 +120,24 @@ func _data_tests() -> void:
 	MpQuickLoadoutC.note_local_uid("")
 	MpQuickLoadoutC.erase_for(UID)
 	check("na wissen: weer default", MpQuickLoadoutC.load_for(UID, h20) == [1, 2, 3])
+	# Corrupte file: backup + vers v1, daarna is opslaan weer mogelijk.
+	MpStoreC._ensure_mp_dir()
+	var cf := FileAccess.open(MpQuickLoadoutC.PATH, FileAccess.WRITE)
+	check("corrupte quick_slots.json (version 0) geschreven", cf != null)
+	var corrupt_body := "{\"version\":0,\"chars\":{}}"
+	if cf != null:
+		cf.store_string(corrupt_body)
+		cf.close()
+	check("save_for herstelt na corrupte file", MpQuickLoadoutC.save_for(UID, h20, [4, 2, 3]))
+	check("corrupte file staat in quick_slots.corrupt.json",
+			FileAccess.file_exists(MpQuickLoadoutC.CORRUPT_PATH)
+			and FileAccess.get_file_as_string(MpQuickLoadoutC.CORRUPT_PATH) == corrupt_body)
+	check("na herstel: load_for geeft de nieuwe slots in een v1-bestand",
+			MpQuickLoadoutC.load_for(UID, h20) == [4, 2, 3]
+			and int((JSON.parse_string(FileAccess.get_file_as_string(MpQuickLoadoutC.PATH)) as Dictionary)
+					.get("version", 0)) == 1)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MpQuickLoadoutC.CORRUPT_PATH))
+	MpQuickLoadoutC.erase_for(UID)
 
 
 func _boot(cls: String, lv: int, uid := UID) -> Dictionary:
@@ -231,19 +252,35 @@ func _panel_tests() -> void:
 		panel._on_slot_pressed(1)
 		await get_tree().process_frame
 		await _shot(dir.path_join("mp_quick_swap_pick.png"))
-	# Corrupte quick_slots.json: save_for geeft false, paneel toont geen vals-positieve 'Saved.'
 	# Ná de screenshots, zodat die het paneel na de geslaagde wissel tonen.
-	MpStoreC._ensure_mp_dir()
-	var cf := FileAccess.open(MpQuickLoadoutC.PATH, FileAccess.WRITE)
-	check("corrupte quick_slots.json geschreven", cf != null)
-	if cf != null:
-		cf.store_string("{\"version\":0,\"chars\":{}}")
-		cf.close()
+	# save_for false (ongeldige uid): slots in de sessie terugzetten, geen unsaved UI.
+	var before: Array = panel._slots.duplicate()
+	var real_uid: String = str(panel._uid)
+	panel._uid = "x"
 	panel._on_slot_pressed(0)
 	panel._on_skill_pressed(1)
 	check("paneel: hint 'Could not save.' als save_for false teruggeeft",
 			panel._hint.text == "Could not save.")
+	check("paneel: _slots teruggezet bij mislukte opslag",
+			panel._slots == before and int(panel._slots[0]) == 4)
+	check("paneel: schijf ongewijzigd na mislukte opslag",
+			MpQuickLoadoutC.load_for(real_uid, h20) == [4, 2, 3])
+	panel._uid = real_uid
+	# Corrupte file: herstel (backup + vers v1), daarna slaagt de opslag.
+	MpStoreC._ensure_mp_dir()
+	var pcf := FileAccess.open(MpQuickLoadoutC.PATH, FileAccess.WRITE)
+	check("corrupte quick_slots.json voor paneelherstel geschreven", pcf != null)
+	if pcf != null:
+		pcf.store_string("{\"version\":0,\"chars\":{}}")
+		pcf.close()
+	panel._on_slot_pressed(0)
+	panel._on_skill_pressed(1)
+	check("paneel: na corrupt-herstel 'Saved.' en slots op schijf",
+			panel._hint.text == "Saved." and int(panel._slots[0]) == 1
+			and MpQuickLoadoutC.load_for(panel._uid, h20)[0] == 1
+			and FileAccess.file_exists(MpQuickLoadoutC.CORRUPT_PATH))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MpQuickLoadoutC.PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MpQuickLoadoutC.CORRUPT_PATH))
 	panel._on_back()
 	await get_tree().process_frame
 	if store.has_slot(0):

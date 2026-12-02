@@ -12,6 +12,7 @@ const MpProgressC := preload("res://scripts/mp/mp_progress.gd")
 const MpCharacterC := preload("res://scripts/mp/mp_character.gd")
 
 const PATH := MpStoreC.QUICK_SLOTS_PATH
+const CORRUPT_PATH := MpStoreC.QUICK_SLOTS_CORRUPT_PATH
 const FORMAT_VERSION := 1
 const SLOT_COUNT := 3
 const EMPTY := 0
@@ -127,10 +128,12 @@ static func save_for(uid: String, hero: Dictionary, slots: Array) -> bool:
 		return false
 	var clean := sanitize(hero, slots)
 	var all := load_all()
-	if not bool(all.get("ok", true)):
-		# ontbrekend bestand is ok=true; bij corrupt overschrijven we niet
-		if str(all.get("reason", "")) == "corrupt":
+	if not bool(all.get("ok", true)) and str(all.get("reason", "")) == "corrupt":
+		# Backup naar quick_slots.corrupt.json, daarna vers v1-bestand, zodat
+		# de speler niet permanent op "Could not save." vastzit.
+		if not _quarantine_corrupt():
 			return false
+		all = {"ok": true, "chars": {}}
 	var chars: Dictionary = all.get("chars", {})
 	chars[clean_uid] = clean
 	return _save(chars)
@@ -190,6 +193,16 @@ static func load_all() -> Dictionary:
 			continue
 		out[uid] = (chars_v as Dictionary)[k]
 	return {"ok": true, "chars": out}
+
+
+static func _quarantine_corrupt() -> bool:
+	if not FileAccess.file_exists(PATH):
+		return true
+	var ruw := FileAccess.get_file_as_bytes(PATH)
+	MpStoreC._ensure_mp_dir()
+	if not MpStoreC._schrijf_bytes(CORRUPT_PATH, ruw):
+		return false
+	return FileAccess.get_file_as_bytes(CORRUPT_PATH) == ruw
 
 
 static func _save(chars: Dictionary) -> bool:

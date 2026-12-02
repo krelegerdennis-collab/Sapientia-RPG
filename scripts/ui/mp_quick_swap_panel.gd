@@ -177,12 +177,18 @@ func _on_skill_pressed(cast_idx: int) -> void:
 	if next == _slots:
 		_hint.text = "That skill isn't available."
 		return
+	var previous: Array = _slots.duplicate()
 	_slots = next
 	var saved := true
 	if _uid != "":
 		saved = MpQuickLoadoutC.save_for(_uid, _hero, _slots)
+	if not saved:
+		_slots = previous
+		_hint.text = "Could not save."
+		_refresh()
+		return
 	loadout_changed.emit()
-	_hint.text = "Saved." if saved else "Could not save."
+	_hint.text = "Saved."
 	_refresh()
 
 
