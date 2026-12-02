@@ -38,6 +38,8 @@ static func skill_id_at(hero: Dictionary, cast_idx: int) -> String:
 
 
 ## Eerste SLOT_COUNT vrijgespeelde skills in klasse-volgorde, als 1-based index (0 = leeg).
+## Heeft een personage minder dan 3 vrijgespeelde skills, dan is de rest leeg
+## en toont de HUD evenveel knoppen als er vrijgespeelde zijn (entries() slaat 0 over).
 static func default_slots(hero: Dictionary) -> Array:
 	var out: Array = []
 	var list := MpClassDataC.skills(class_of(hero))
@@ -52,31 +54,40 @@ static func default_slots(hero: Dictionary) -> Array:
 	return out
 
 
+## Geldig: unieke vrijgespeelde indices, geen gaten, evenveel gevulde slots als default.
+## Gedeeltelijk leeg (bv. [1, 0, 0] bij 3+ vrijgespeelde) is ongeldig; sanitize valt
+## terug op default (eerste 3 vrijgespeelde). Lege slots alleen achteraan, en alleen
+## als default ook niet vol is (minder dan 3 vrijgespeelde skills).
 static func is_clean(hero: Dictionary, slots: Array) -> bool:
 	if slots.size() != SLOT_COUNT:
 		return false
 	var seen := {}
+	var filled := 0
+	var seen_empty := false
 	for v in slots:
 		if not (v is int or v is float):
 			return false
 		var n := int(v)
 		if n == EMPTY:
+			seen_empty = true
 			continue
+		if seen_empty:
+			return false
 		if n < 1 or n > MpSkillRulesC.CAST_IDX_MAX or seen.has(n):
 			return false
 		var id := skill_id_at(hero, n)
 		if id == "" or not MpSkillRulesC.unlocked(hero, id):
 			return false
 		seen[n] = true
-	# Allemaal leeg terwijl er wel vrijgespeelde skills zijn: geen geldige loadout.
-	if seen.is_empty():
-		for v in default_slots(hero):
-			if int(v) != EMPTY:
-				return false
-	return true
+		filled += 1
+	var expected := 0
+	for v in default_slots(hero):
+		if int(v) != EMPTY:
+			expected += 1
+	return filled == expected
 
 
-## Ongeldige/verouderde/dubbele waarden → volledige default.
+## Ongeldige/verouderde/dubbele/te-lege waarden → volledige default.
 static func sanitize(hero: Dictionary, raw: Variant) -> Array:
 	var slots: Array = []
 	if raw is Array:
@@ -138,6 +149,7 @@ static func erase_for(uid: String) -> void:
 
 
 ## Zet slot (0..2) op cast_idx. Al in een andere slot: wissel. Niet vrijgespeeld: ongewijzigd.
+## Maakt geen slot leeg: een wissel naar een lege doel-slot wordt geweigerd.
 static func assign(hero: Dictionary, current: Array, slot_i: int, cast_idx: int) -> Array:
 	var slots := sanitize(hero, current)
 	if slot_i < 0 or slot_i >= SLOT_COUNT:
@@ -152,6 +164,9 @@ static func assign(hero: Dictionary, current: Array, slot_i: int, cast_idx: int)
 			break
 	if other >= 0:
 		var tmp: int = int(slots[slot_i])
+		# Geen slot leegmaken: wissel met een lege doel-slot zou de andere legen.
+		if tmp == EMPTY:
+			return slots
 		slots[slot_i] = cast_idx
 		slots[other] = tmp
 	else:

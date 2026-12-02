@@ -86,6 +86,24 @@ func _data_tests() -> void:
 	check("ongeldige data (range + dubbel) → default", bad == [1, 2, 3])
 	var stale: Array = MpQuickLoadoutC.sanitize(h1, [1, 2, 3])
 	check("verouderde data (2 en 3 niet vrij op lv 1) → default", stale == [1, 0, 0])
+	check("gedeeltelijk leeg [1,0,0] bij 3+ vrijgespeelde → default",
+			not MpQuickLoadoutC.is_clean(h20, [1, 0, 0])
+			and MpQuickLoadoutC.sanitize(h20, [1, 0, 0]) == [1, 2, 3])
+	check("lv 1 default [1,0,0] blijft geldig (1 vrijgespeelde, HUD-knoppen = 1)",
+			MpQuickLoadoutC.is_clean(h1, [1, 0, 0])
+			and MpQuickLoadoutC.sanitize(h1, [1, 0, 0]) == [1, 0, 0])
+	var h6 := _hero("mage", 6, "cccc6666")
+	check("lv 6 default [1,2,0] (2 vrijgespeelde, HUD-knoppen = 2)",
+			MpQuickLoadoutC.default_slots(h6) == [1, 2, 0]
+			and MpQuickLoadoutC.is_clean(h6, [1, 2, 0]))
+	check("herschikking [2,1,0] bij 2 vrijgespeelde blijft geldig",
+			MpQuickLoadoutC.is_clean(h6, [2, 1, 0])
+			and MpQuickLoadoutC.sanitize(h6, [2, 1, 0]) == [2, 1, 0])
+	check("gat [1,0,2] bij 2 vrijgespeelde → default",
+			not MpQuickLoadoutC.is_clean(h6, [1, 0, 2])
+			and MpQuickLoadoutC.sanitize(h6, [1, 0, 2]) == [1, 2, 0])
+	check("assign maakt geen slot leeg (lv 1: skill 1 naar slot 1 blijft [1,0,0])",
+			MpQuickLoadoutC.assign(h1, [1, 0, 0], 1, 1) == [1, 0, 0])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MpQuickLoadoutC.PATH))
 	check("opslaan via user://mp/quick_slots.json", MpQuickLoadoutC.save_for(UID, h20, [4, 2, 3]))
 	check("MpStore laat quick_slots.json toe", MpStoreC.pad_toegestaan(MpQuickLoadoutC.PATH)
@@ -203,6 +221,7 @@ func _panel_tests() -> void:
 	panel._on_skill_pressed(4)
 	check("paneel: slot 0 gewisseld naar 4 en opgeslagen",
 			panel._slots[0] == 4 and MpQuickLoadoutC.load_for(panel._uid, h20)[0] == 4)
+	check("paneel: hint 'Saved.' na geslaagde opslag", panel._hint.text == "Saved.")
 	var dir := _shots_dir()
 	if dir != "":
 		DirAccess.make_dir_recursive_absolute(dir)
@@ -212,6 +231,19 @@ func _panel_tests() -> void:
 		panel._on_slot_pressed(1)
 		await get_tree().process_frame
 		await _shot(dir.path_join("mp_quick_swap_pick.png"))
+	# Corrupte quick_slots.json: save_for geeft false, paneel toont geen vals-positieve 'Saved.'
+	# Ná de screenshots, zodat die het paneel na de geslaagde wissel tonen.
+	MpStoreC._ensure_mp_dir()
+	var cf := FileAccess.open(MpQuickLoadoutC.PATH, FileAccess.WRITE)
+	check("corrupte quick_slots.json geschreven", cf != null)
+	if cf != null:
+		cf.store_string("{\"version\":0,\"chars\":{}}")
+		cf.close()
+	panel._on_slot_pressed(0)
+	panel._on_skill_pressed(1)
+	check("paneel: hint 'Could not save.' als save_for false teruggeeft",
+			panel._hint.text == "Could not save.")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MpQuickLoadoutC.PATH))
 	panel._on_back()
 	await get_tree().process_frame
 	if store.has_slot(0):
