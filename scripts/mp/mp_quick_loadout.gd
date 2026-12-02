@@ -131,10 +131,11 @@ static func save_for(uid: String, hero: Dictionary, slots: Array) -> bool:
 	# Alleen bij reason=="corrupt": een geldig v1-bestand wordt nooit in quarantaine gezet of gewist.
 	if not bool(all.get("ok", true)) and str(all.get("reason", "")) == "corrupt":
 		# Backup naar quick_slots.corrupt.json (bestaande backup niet overschrijven),
-		# daarna vers v1-bestand, zodat de speler niet permanent op "Could not save." vastzit.
+		# daarna vers v1-bestand met geredde geldige uid-entries, zodat de speler
+		# niet permanent op "Could not save." vastzit en andere personages niet kwijtraakt.
 		if not _quarantine_corrupt():
 			return false
-		all = {"ok": true, "chars": {}}
+		all = {"ok": true, "chars": all.get("chars", {})}
 	var chars: Dictionary = all.get("chars", {})
 	chars[clean_uid] = clean
 	return _save(chars)
@@ -145,7 +146,15 @@ static func erase_for(uid: String) -> void:
 	if clean_uid == "":
 		return
 	var all := load_all()
+	# Alleen bij reason=="corrupt": geldig v1 nooit in quarantaine. Zelfde regels als save_for.
 	if not bool(all.get("ok", true)):
+		if str(all.get("reason", "")) != "corrupt":
+			return
+		if not _quarantine_corrupt():
+			return
+		var recovered: Dictionary = all.get("chars", {})
+		recovered.erase(clean_uid)
+		_save(recovered)
 		return
 	var chars: Dictionary = all.get("chars", {})
 	if chars.erase(clean_uid):
@@ -183,7 +192,7 @@ static func load_all() -> Dictionary:
 		return {"ok": true, "chars": {}}
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	if not (data is Dictionary) or int((data as Dictionary).get("version", 0)) != FORMAT_VERSION:
-		return {"ok": false, "chars": {}, "reason": "corrupt"}
+		return {"ok": false, "chars": _salvage_chars(data), "reason": "corrupt"}
 	var chars_v: Variant = (data as Dictionary).get("chars", {})
 	if not (chars_v is Dictionary):
 		return {"ok": false, "chars": {}, "reason": "corrupt"}
@@ -194,6 +203,27 @@ static func load_all() -> Dictionary:
 			continue
 		out[uid] = (chars_v as Dictionary)[k]
 	return {"ok": true, "chars": out}
+
+
+## Geldige uid-entries uit een verder corrupte file. Alleen als JSON een
+## Dictionary is met een chars-Dictionary: bij kapotte JSON geeft parse_string
+## geen Dictionary (geen parse-boom), en valt er niets te redden.
+static func _salvage_chars(data: Variant) -> Dictionary:
+	if not (data is Dictionary):
+		return {}
+	var chars_v: Variant = (data as Dictionary).get("chars", {})
+	if not (chars_v is Dictionary):
+		return {}
+	var out := {}
+	for k in (chars_v as Dictionary).keys():
+		var uid := str(k).to_lower()
+		if not _uid_ok(uid):
+			continue
+		var rec: Variant = (chars_v as Dictionary)[k]
+		if not (rec is Array):
+			continue
+		out[uid] = rec
+	return out
 
 
 ## Zet een corrupte quick_slots.json opzij. Bestaande backup niet overschrijven
