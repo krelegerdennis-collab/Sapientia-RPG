@@ -45,7 +45,7 @@ Als Dennis wél een hall-fight wil, is dat een nieuw voorstel, niet fase 7.
 | Stoelen | Max 4. Lege stoelen worden AI vóór START_GAME. Held per stoel via `MpPartyBuilder` (`mp_s<stoel>`). | FEIT, PLAN §4 |
 | Terugkeer | Run klaar, wipe, disconnect of host-weg: terug naar de hub, niet naar de titel en niet naar een verhaal-kaart. | FEIT intentie PLAN §6; scène nu nog `online_hal.tscn` |
 | Persistente staat | Level, EXP, goud, tas, uitrusting, `best_floor`, `colo_best` via bundel + ACK (fase 6). Geen story-save in MP. | FEIT |
-| Run-staat | `_mp_state` (meter, CD, Bulwark, taunt), HP/MP/KO, CoopRevive-teller: niet in PLAN voor de hub vastgelegd. Zie §5 en vraag 2. | VOORSTEL |
+| Run-staat | `_mp_state` (meter, CD, Bulwark, taunt), HP/MP/KO, CoopRevive-teller: volle reset in de hub en bij START_GAME (§5.2). | BESLOTEN 2-12 14:46 |
 
 ## 3. Ingang dungeon en (later) Colosseum
 
@@ -107,15 +107,15 @@ PLAN §4 zegt letterlijk: AI-stoelen krijgen de startset. P5 gaat ervan uit dat 
 | Drankjes / veren | Niet in MP v1 (P4 keuze 5b, D11). Ring is in MP verborgen (besluit Dennis 2-12 09:13); item-use in de Ring is dus geen MP-pad. | BESLOTEN |
 | Party-wipe | Run eindigt als elke stoel down is (`coop_wiped`). | `som_arena.gd:33, 3203-3209` |
 
-Tussen rustpunten op Normal/Hard (tot 9 vloeren) is sustain alleen Priest-heal, skills, en die ene revive. Dat is de combat-impact van “geen consumables”; uitwerking en vraag 3 staan in `MP_P4_P5_COMBAT.md` §2.3.
+Tussen rustpunten op Normal/Hard (tot 9 vloeren) is sustain alleen Priest-heal, skills, en die ene revive. Dat is de combat-impact van “geen consumables”; besloten (2-12 14:46): geen extra herstel in v1, eerst meten; onder 60% winkans zonder Priest terug naar Dennis (`MP_P4_P5_COMBAT.md` §2.3).
 
 Colosseum (BESLOTEN, P5-6a, fase 12, niet fase 7): pauze 6 s, levenden +30% HP, KO staat op met 30% HP **zonder** revive-lading.
 
-### 5.2 Terug in de hub / start van een nieuwe run (niet in PLAN — vraag 2)
+### 5.2 Terug in de hub / start van een nieuwe run (BESLOTEN — vraag 2)
 
 PLAN zegt niet wat er met HP, MP, KO, `_mp_state` en de revive-teller gebeurt als de party de hub weer in loopt.
 
-**VOORSTEL (advies):** bij terugkeer naar Archive Gate, en opnieuw bij START_GAME van de volgende run:
+**BESLOTEN (Dennis, 2-12-2026 14:46):** bij terugkeer naar Archive Gate, en opnieuw bij START_GAME van de volgende run:
 
 - HP en MP van elke stoel naar max.
 - KO weg, iframes/status/zones weg.
@@ -123,13 +123,13 @@ PLAN zegt niet wat er met HP, MP, KO, `_mp_state` en de revive-teller gebeurt al
 - CoopRevive-teller 0 (dat doet `begin_run` al bij een nieuwe run; in de hub is er geen teller nodig).
 - Persistent blijft wat fase 6 al bewaart: level, EXP, goud, tas, uitrusting, `best_floor`, `colo_best`, `applied_grants`.
 
-Zonder deze reset zou een wipe of een nipte finish de volgende run in de hub “ziek” starten, en zonder drankjes is dat onnodig hard. Opties voor Dennis: zie §9 en `MP_P4_P5_COMBAT.md` §6.
+Zonder deze reset zou een wipe of een nipte finish de volgende run in de hub “ziek” starten, en zonder drankjes is dat onnodig hard. Fase 7 bouwt dit (RPG CODE).
 
-### 5.3 Wipe en beloning (VOORSTEL, D9-analoog — vraag 4)
+### 5.3 Wipe en beloning (BESLOTEN, D9-analoog — vraag 4)
 
 PLAN §6 regelt disconnect en host-weg, niet expliciet party-wipe in de dungeon. P5 zegt voor het Colosseum al: circuit stopt, gecleared golven zijn uitbetaald.
 
-**Advies:** hetzelfde voor de dungeon. Wipe → terug naar Archive Gate. ACKte vloeren blijven (D9). De vloer waarop de wipe gebeurde levert geen bundel. Het ledger van die vloer vervalt, zoals bij “host weg midden op een vloer” (`MpRunLedger.discard`).
+**BESLOTEN (Dennis, 2-12-2026 14:46):** hetzelfde voor de dungeon. Wipe → terug naar Archive Gate. ACKte vloeren blijven (D9). De vloer waarop de wipe gebeurde levert geen bundel. Het ledger van die vloer vervalt, zoals bij “host weg midden op een vloer” (`MpRunLedger.discard`).
 
 ## 6. Netcode-notities (combat-relevant)
 
@@ -158,7 +158,7 @@ Voorstel (fase 7 bouwt dit; dit document levert alleen de lijst):
 5. Host + 1–3 lege stoelen: bij START_GAME zijn er 4 stoelen, AI op klasse (niet `dennis`/`lotte` als id), helden via `MpPartyBuilder`, id `mp_s<n>`.
 6. Run starten via Dungeon gate komt in `OnlineRunScene`; Easy is speelbaar. Normal/Hard blijven in fase 7 op slot (tot fase 10).
 7. Run-einde, party-wipe, gast-disconnect en host-weg keren terug naar `archive_gate.tscn`. ACKte beloning blijft; de open vloer niet (als fase 6 al in de branch zit — FEIT).
-8. Tweede START_GAME vanuit de hub: HP/MP vol, geen KO, `_mp_state` leeg, revive-teller 0 (zodra vraag 2 is bevestigd).
+8. Tweede START_GAME vanuit de hub: HP/MP vol, geen KO, `_mp_state` leeg, revive-teller 0 (besloten 2-12 14:46, vraag 2).
 9. `exit_mp` op de weg hub → titel zet `active` terug op solo; `--mpsolobaselinetest` blijft groen.
 10. Geen schrijfactie naar `user://save_*` / autosave / `som_save_*` tijdens hub of run (fase 4-guard).
 
@@ -177,8 +177,8 @@ Volledige keuzekaart met opties en advies: `MP_P4_P5_COMBAT.md` §6.
 | # | Vraag | Waarom fase 7 het voelt |
 |---|---|---|
 | 1 | ~~AI-uitrusting~~ **BESLOTEN 2-12 14:39: startset** (PLAN §4) | Een 1-mens-run is zwaarder; meten in de sim, niet met gear. |
-| 2 | State-reset in de hub / bij nieuwe run? | PLAN zwijgt; zonder reset start de volgende run met KO/leeg MP. |
-| 3 | Extra herstel op Normal/Hard tussen rustvloeren? (P4, geen drankjes) | Fase 10, maar het ontwerp moet nu vastliggen. |
-| 4 | Wipe → hub, ACKte vloeren houden? | PLAN §6 noemt wipe niet expliciet. |
+| 2 | ~~State-reset~~ **BESLOTEN 2-12 14:46: volle reset** (HP/MP vol, geen KO, `_mp_state` leeg, teller 0) | PLAN zwijgt; zonder reset start de volgende run met KO/leeg MP. |
+| 3 | ~~Extra herstel~~ **BESLOTEN 2-12 14:46: niet in v1, eerst meten** (<60% zonder Priest → Dennis) | Fase 10, maar het ontwerp moet nu vastliggen. |
+| 4 | ~~Wipe~~ **BESLOTEN 2-12 14:46: terug naar hub, ACKte vloeren blijven** | PLAN §6 noemt wipe niet expliciet. |
 
 Conflicten met PLAN.md: zie `MP_P4_P5_COMBAT.md` §7.

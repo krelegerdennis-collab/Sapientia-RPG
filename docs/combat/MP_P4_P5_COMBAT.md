@@ -85,7 +85,7 @@ Zonder items is dit de hele sustain-kit:
 - **Normal/Hard-dungeon** heeft tot 9 vloeren zonder automatisch herstel. Een tweede KO op dezelfde stoel vóór het rustpunt is definitief voor die stoel (teller al gebruikt). Een party zonder Priest leunt op één revive en op niet-geraakt worden. Dat is bewust strakker dan Easy, maar het is **niet** met een sim getoetst.
 - **Colosseum** is soepeler tussen golven dan Normal/Hard tussen vloeren (iedereen komt terug), maar er is geen rustpunt-vol-heal en geen veren bij een wipe. Wipe stopt het circuit; gecleared golven blijven betaald.
 
-Vraag 3 aan Dennis: extra tussen-vloer-herstel op Normal/Hard in v1, of eerst meten en de huidige regel houden.
+**BESLOTEN (Dennis, 2-12-2026 14:46, vraag 3):** geen extra tussen-vloer-herstel op Normal/Hard in v1. Eerst meten met de sim (§4.3 stap 4); zakt de winkans zonder Priest onder 60%, dan gaat dat terug naar Dennis.
 
 ## 3. P5 — Colosseum, combat-kant
 
@@ -187,7 +187,7 @@ Doel: h-factoren en `break_damage` kalibreren, sustain zonder drankjes toetsen, 
 1. **Uitbreiding battlesim**, niet de live scene: headless, deterministisch, seed vast, host-logica alleen. Input: circuit, modus, h = 1–4, klassenmix, level = P8 L* bij golf 1, gear mensen = hoogste toegestane tier, gear lobby-AI = startset T1 (BESLOTEN, vraag 1). Extra cel: 1 mens + 3 T1-AI op Hard lv 30 als zwaarste geval.
 2. **Per cel** 200 seeds (zelfde orde als Page Warden): Easy/Normal/Hard × h 1–4 × (volle party met Priest, en een run zonder Priest). Rapport: winkans, mediane duur per golf en per circuit, KO-telling, aantal revive-ladingen, of golf 8/9/10 het plafond van 8 vijanden of 2 telegraphs raakt, DPS vs baas-HP.
 3. **Aanpassen alleen van SCHATTING-velden** na de sim: h-factoren, `break_damage`, eventueel baas-HP als de formule ver naast de winkans zit. Besloten kaders (10 golven, poorten, EXP/goud, 30%-pauze, geen consumables) niet stilletjes wijzigen.
-4. **Dungeon-zijde (fase 10, zelfde tool):** Normal- en Hard-strook zonder vloerheal, met 1 revive, met/zonder Priest, 9 vloeren tot het rustpunt. Als de winkans onder 60% zakt, is dat input voor vraag 3, niet een stille nerf.
+4. **Dungeon-zijde (fase 10, zelfde tool):** Normal- en Hard-strook zonder vloerheal, met 1 revive, met/zonder Priest, 9 vloeren tot het rustpunt. Als de winkans zonder Priest onder 60% zakt, gaat dat terug naar Dennis (besluit vraag 3), niet een stille nerf of buff.
 5. **Performance** hoort niet in deze sim: 60 fps op de Galaxy S25 blijft een toestel-`--perfprobe` (P5 §3.8, PLAN R2).
 
 Zolang stap 2 niet gedraaid is, blijven h-factoren, baas-HP en circuitduur **SCHATTING**.
@@ -200,7 +200,7 @@ Zolang stap 2 niet gedraaid is, blijven h-factoren, baas-HP en circuitduur **SCH
 - AI vult in de lobby tot 4, op klasse, niet op verhaal-ids (D1).
 - Bestaande tijdelijke skillgetallen blijven tot de kalibratie in fase 10/12.
 
-## 6. Keuzes voor Dennis (max 4, elk met advies; 1 beantwoord)
+## 6. Keuzes voor Dennis (alle 4 beantwoord)
 
 Niet opnieuw: P4/P5-keuzes, farm optie 1 + EXP optie 0, daglimiet (komt bij de drankjes-tab), tijdelijke skillgetallen.
 
@@ -223,7 +223,7 @@ PLAN zwijgt.
 - **(b)** HP/MP/KO blijven over runs heen staan (zwaar zonder drankjes).
 - **(c)** HP vol en KO weg, MP behouden.
 
-**Advies: (a).** De hub is geen ziekenhuis-scène en v1 heeft geen veren. `begin_run` zet de teller al op 0; (a) trekt HP/MP en `_mp_state` daarmee gelijk.
+**BESLOTEN (Dennis, 2-12-2026 14:46): (a).** Bij terugkeer naar Archive Gate en bij START_GAME van een nieuwe run: iedereen vol HP/MP, geen KO, `_mp_state` leeg, revive-teller 0. `begin_run` zet de teller al op 0; fase 7 trekt HP/MP en `_mp_state` daarmee gelijk (RPG CODE, `MP_FASE7_ARCHIVE_GATE.md` §5.2, test 8).
 
 ### 3. Herstel op Normal/Hard tussen rustvloeren
 
@@ -233,7 +233,7 @@ FEIT: alleen Easy krijgt +50% bij elke vloer > 1. Normal/Hard hebben tot 9 vloer
 - **(b)** Zelfde +50% als Easy, op alle modi, alleen levenden; KO blijft liggen tot het rustpunt of een revive.
 - **(c)** KO staat tussen vloeren op met 30% HP, zoals de Colosseum-pauze (zonder lading).
 
-**Advies: (a).** Niet veranderen vóór een sim. Als die winkans zonder Priest onder 60% zakt, is (b) de kleinste ingreep (Easy-regel hergebruiken). (c) maakt Normal/Hard bijna even vergevingsgezind als het Colosseum en haalt druk van de rustpunten.
+**BESLOTEN (Dennis, 2-12-2026 14:46): (a).** Geen extra herstel in v1; eerst meten met §4.3 stap 4. Zakt de winkans zonder Priest onder 60%, dan komt het terug bij Dennis (combat-advies dan: (b), de Easy-regel hergebruiken). Geen stille aanpassing.
 
 ### 4. Party-wipe in de dungeon
 
@@ -243,7 +243,7 @@ PLAN §6 noemt wipe niet; P5 doet het voor het Colosseum al zo.
 - **(b)** Wipe = run ongeldig, ook ACKte vloeren van deze run terugdraaien.
 - **(c)** Wipe → zelfde vloer opnieuw, HP vol, zonder nieuwe beloning.
 
-**Advies: (a).** Dat is D9 en de Colosseum-nederlaag. (b) straft een late wipe te hard. (c) vraagt extra sync en een “retry”-staat die fase 7 niet heeft.
+**BESLOTEN (Dennis, 2-12-2026 14:46): (a).** Wipe → terug naar Archive Gate; ACKte vloeren blijven (D9), de open vloer levert niets en zijn ledger vervalt (`MpRunLedger.discard`). Fase 7 bouwt dit (RPG CODE, `MP_FASE7_ARCHIVE_GATE.md` §5.3, test 7).
 
 ## 7. Conflicten en verouderde stukken in PLAN.md
 
@@ -251,8 +251,8 @@ PLAN §6 noemt wipe niet; P5 doet het voor het Colosseum al zo.
 |---|---|---|
 | AI-gear (PLAN §4) | AI krijgt startuitrusting | Geen conflict meer: Dennis koos 2-12 14:39 de startset (vraag 1). |
 | Hub-combat | PLAN §7 noemt geen gevecht in de hal | VOORSTEL: veilige zone; niet in PLAN vastgelegd. |
-| State-reset in de hub | Ontbreekt | Vraag 2. |
-| Party-wipe | §6 behandelt disconnect/host-weg, niet wipe | Vraag 4, D9-analoog. |
+| State-reset in de hub | Ontbreekt | BESLOTEN 2-12 14:46 (vraag 2): volle reset in de hub en bij START_GAME. |
+| Party-wipe | §6 behandelt disconnect/host-weg, niet wipe | BESLOTEN 2-12 14:46 (vraag 4): terug naar hub, ACKte vloeren blijven (D9). |
 | Colosseum-bord | Alleen fase 12 (D10) | Fase 7 toont het niet; alleen een anker. Geen conflict, wel een haak. |
 | `_mp_switch_scene_ok` | Accepteert nu alleen `online_hal.tscn` of de titel | Fase 7 moet Archive Gate toevoegen. Gat in code, niet in de tekst van §2.2. |
 | `fill_heroes` | Verhaal-ids `dennis` / `lotte` / … | Botst met D1. VOORSTEL: in MP op klasse vullen. |
@@ -261,4 +261,4 @@ PLAN §6 noemt wipe niet; P5 doet het voor het Colosseum al zo.
 | Placeholder class data (§4 laatste bullet) | Tot P1–P3 | Achterhaald: data staat in `data/mp/`. T2–T5-items ontbreken nog. |
 | P5 open punt Easy-schade ×1,2 buiten de DLS-vlag | `som_data.gd` | Blijft een bouwpunt voor fase 12, geen nieuw besluit. |
 
-Geen van deze punten wijzigt een door Dennis gegeven cijfer of keuze. Vraag 1 is beantwoord (startset); vragen 2–4 wachten op Dennis.
+Geen van deze punten wijzigt een door Dennis gegeven cijfer of keuze. Alle vier vragen zijn beantwoord: 1 startset (14:39), 2–4 optie (a) (14:46).
