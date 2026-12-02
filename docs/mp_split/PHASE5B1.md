@@ -12,7 +12,7 @@ Niet in 5b-1 (dat is 5b-2): input-draad `BTN_CAST`/`cast_idx`, FX-puls naar gast
 | `_mp_state[slot]` = `{meter_ticks, spell_cd, bulwark, ai_spell_cd, last_cast_tick}` (per stoel, O-1) | idem |
 | `_tick_mp_skills()`: alleen vanuit `coop_host_step` | idem |
 | `mp_party_slots()`: levende stoelen, oplopend (O-9) | idem |
-| O-10 `_mp_target_for`: taunt → Bulwark → dichtstbijzijnde levende stoel (gelijk → laagste stoel), alleen in MP | idem, haak in `_target_for` |
+| O-10 `_mp_target_for`: taunt → (sig_aggro) → Bulwark → dichtstbijzijnde levende stoel (gelijk → laagste stoel), alleen in MP | idem, haak in `_target_for` |
 | AI: `_mp_ai_cast(slot)` vanuit `_ai_virtual_inputs` (alleen MP), via dezelfde `mp_cast` | idem |
 | Bulwark ×0,7 in `hit_member` en `hit_member_zone_dot` (alleen MP) | idem |
 | `try_active_dodge(id, dir, free := false)`: `free` slaat alleen de stamina over (Evasive Shot) | idem |
@@ -65,12 +65,23 @@ Sheets in `assets/fx/skills/` (24 stuks; `uitdaging.png` ontbreekt bewust → `f
 
 1. `hero["spells"]` wordt **niet** gevuld (I6-1 zegt van wel): dat zou de Ring veranderen (D-2/5b-2). De AI leest `MpSkillRules.unlocked_ids` over `skills`.
 2. Effecten vallen direct op de host-tick in `mp_cast`, niet op het animatie-hitframe (FX/animatie = 5b-2). Deterministisch en testbaar.
-3. Taunt gebruikt een eigen sleutel `mp_taunt = {slot, until}` in MP-ticks, niet `sig_aggro` met `sim_tick` (T7 in de spec). Reden: `sim_tick` loopt niet in `coop_host_step` en `aggro_target` hangt aan `SomSignatureData.is_active()`. O-10 leest `mp_taunt` als eerste.
+3. Taunt gebruikt een eigen sleutel `mp_taunt = {slot, until}` in MP-ticks, niet `sig_aggro` met `sim_tick` (T7 in de spec). Reden: `sim_tick` loopt niet in `coop_host_step` en `aggro_target` hangt aan `SomSignatureData.is_active()`. In MP leest `_target_for` `mp_taunt` **vóór** `sig_aggro` (Kael-lock); daarna `sig_aggro`, Bulwark, dichtstbijzijnde (review S-3, opgelost in code; buiten MP ongewijzigd).
 4. Wapenmeter (D-3 open): `meter_ticks` is een aparte poort voor technieken per stoel; gewone slagen van gasten zijn niet veranderd.
 5. Single-target-technieken (nieuwe vier) krijgen geen backstab (alleen het `_land`-pad heeft backstab).
 6. `_mp_role` staat in `MpSkillRules.role_of_hero`, niet in `seat_controller.gd` (bestaand bestand onaangeroerd).
 
+## Review-fixes (#613, RPG COMBAT 7,5/10)
+
+- B-1: de T1-check is een INFO-regel (geen assert); de T1-fix is een aparte PR en hoeft de suite niet te wijzigen.
+- S-1: een mislukte 0,5-worp van de AI zet ook `ai_spell_cd` (150), zoals solo; check in de suite.
+- S-3: MP-`_target_for` leest `mp_taunt` vóór `sig_aggro`; solo/Classic ongewijzigd (check: buiten MP wordt `mp_taunt` genegeerd).
+- S-2: T9 (dodge ↔ techniek/spreuk; effecten vallen direct, dus "dodge annuleert de animatie" is N.v.t.; bewezen: treffer valt al, meter/MP komen niet terug, dodge-cd 9), T8 (28 px over 13 ticks), T13 (solo-digest van `use_skill`/`cast_spell`/`quick_cast`, gemeten op @9237a229 en in de suite vastgezet), T14 (9 kapotte skill-rijen → hele bestand geweigerd, niet half laden, na reset weer geladen). Het palet-73-script van ART is extern en niet in de suite.
+- Nits: `lock_idx` wordt pas na de CD/MP/meter-poort gezet; de Evasive-Shot-dodge-cd 9 alleen bij een geslaagde dodge (beide alleen in het MP-pad).
+
 ## Open punten
+- **Voorstel van RPG COMBAT, NIET gebouwd in #613 (code ongewijzigd; bron `review_613/BULWARK_RANGE.md`).** Bulwark trekt nu vijanden zonder afstandsgrens (volgt O-10 letterlijk).
+  - Bulwark-aggro-range (open, voorstel COMBAT, TEMPORARY ASSUMPTION tot fase 10): de ×0,7-buff blijft op de caster zonder afstand; alleen O-10-pass "dichtstbijzijnde levende stoel met Bulwark" krijgt een cirkel van `BULWARK_RANGE_PX := 112` (`SomData.CHASE_RANGE * 16`). Vijanden daarbuiten houden hun doel / vallen terug op de dichtstbijzijnde levende stoel. Check in `_mp_target_for` met integer-afstand-kwadraat (`dx*dx+dy*dy <= 112*112`), host-authoritatief. Niet ruimer dan 112 kiezen zonder ook de chase-limiet mee te trekken, anders staart de vijand. Alternatieven: 96 (strakker, breekt de O-10-test op 100 px) of 160 (breder, dode zone 113-160). Test: 111 px wel trekken, 113 px niet; bestaande O-10-check op 100 px blijft groen.
+- Single-target-technieken knockbacken in kijkrichting (`body.facing`), niet weg van de caster: de spec bepaalt dit niet; **richtingsvoorstel from RPG COMBAT pending**; code ongewijzigd.
 
 - Forge: dubbel tickpad op de online host (T1-bevinding).
 - Forge/COMBAT: psytech-signatuur (stagger ×1,4 keten) nog niet gebouwd.
@@ -81,3 +92,5 @@ Sheets in `assets/fx/skills/` (24 stuks; `uitdaging.png` ontbreekt bewust → `f
 ## Review #611 (aparte commit)
 
 `online_run_scene.gd`: de host negeerde de status van `MpProgress.apply` voor de eigen stoel. Nu `mp_apply_local`: `save_failed` → `push_warning` en de bundel blijft in een statische wachtrij (`mp_local_pending`), opnieuw geprobeerd bij de volgende uitbetaling en aan het eind van de run, met dezelfde grant_key (idempotent). `rejected` → warning en vervalt. De eigen stoel stuurt geen ACK. Checks in `--mpclassskilltest`.
+
+**Let op (S-4): geen persistentie.** `mp_local_pending` is een statische wachtrij in procesgeheugen: hij overleeft scènewissels binnen één app-run, maar **niet** een app-kill of Android-procesdood; dan is de wachtende bundel weg. Opslaan naar `user://` is een aparte vervolg-PR.

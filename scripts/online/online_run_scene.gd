@@ -56,8 +56,8 @@ var _return_asked := false
 var _mp_pay_seq := 0
 ## Vloeren waarvan het kisten-deel al betaald is (niet opnieuw bij heen-en-weer lopen).
 var _mp_cleared := {}
-## Host-eigen stoel: bundels die MpProgress niet kon opslaan (save_failed). Static = overleeft een
-## scènewissel; opnieuw geprobeerd bij de volgende uitbetaling en aan het eind van de run (zelfde grant_key,
+## Host-eigen stoel: bundels die MpProgress niet kon opslaan (save_failed). Static = alleen procesgeheugen (overleeft een
+## scènewissel, NIET een app-kill); opnieuw geprobeerd bij de volgende uitbetaling en aan het eind van de run (zelfde grant_key,
 ## dus idempotent). Nooit stil weggegooid; de host-eigen stoel stuurt geen ACK.
 static var mp_local_pending: Array = []
 

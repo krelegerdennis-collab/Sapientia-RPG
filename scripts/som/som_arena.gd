@@ -1679,6 +1679,10 @@ func _slot_for_hero(hero_id: String) -> int:
 
 
 func _target_for(m: Node) -> String:
+	if coop_mode and mp_seats_live():
+		var taunted := _mp_taunt_target(m)     # 5b-1 S-3: Challenge gaat in MP vóór sig_aggro (Kael-lock)
+		if taunted != "":
+			return taunted
 	var aggro := SomSignature.aggro_target(self, m)
 	if aggro != "":
 		return aggro
@@ -4757,13 +4761,21 @@ func _is_tank_id(id: String) -> bool:
 ## O-10 (zoals doorgegeven door RPG FORGE): in MP eerst het doel dat een actieve taunt (Challenge) afdwingt,
 ## dan de dichtstbijzijnde levende stoel met actieve Bulwark, anders de dichtstbijzijnde levende stoel.
 ## Gelijke afstand: laagste stoel. Solo en Classic komen hier nooit.
-func _mp_target_for(m: Node) -> String:
+## Actieve Challenge (mp_taunt) van een levende stoel: arena-held-id, anders "".
+func _mp_taunt_target(m: Node) -> String:
 	var e: Dictionary = enemies.get(m, {})
 	var tt: Dictionary = e.get("mp_taunt", {})
 	if not tt.is_empty() and int(tt.get("until", 0)) > _mp_tick:
 		var ts := int(tt.get("slot", -1))
 		if _mp_alive(ts) and _coop_slots.has(ts):
 			return str(_coop_slots[ts])
+	return ""
+
+
+func _mp_target_for(m: Node) -> String:
+	var taunted := _mp_taunt_target(m)
+	if taunted != "":
+		return taunted
 	var at := center_of(m)
 	var best := -1
 	var bd := 1e9
@@ -4837,18 +4849,20 @@ func mp_cast(slot: int, skill_id: String, lock_idx := -1) -> String:
 		return ""
 	var sk := MpSkillRulesC.skill(MpSkillRulesC.class_of(hero), skill_id)
 	var st := _mp_st(slot)
-	if lock_idx >= 0:
-		_coop_lock_idx[slot] = lock_idx
 	var out := ""
 	if MpSkillRulesC.is_spell(sk):
 		if int(st["spell_cd"]) > 0:
 			return SomData.TXT_NOT_READY
 		if int(hero.get("mp", 0)) < MpSkillRulesC.mp_cost(sk):
 			return SomData.TXT_NO_MP
+		if lock_idx >= 0:
+			_coop_lock_idx[slot] = lock_idx      # pas na de CD/MP-poort: een geweigerde cast wijzigt geen lock-state
 		out = _mp_cast_spell(slot, hero, sk)
 	else:
 		if int(st["meter_ticks"]) < MpSkillRulesC.METER_FULL_TICKS:
 			return SomData.TXT_NOT_READY
+		if lock_idx >= 0:
+			_coop_lock_idx[slot] = lock_idx
 		out = _mp_cast_technique(slot, hero, sk)
 	if out == _mp_ok(hero, sk):
 		mp_cast_count[slot] = int(mp_cast_count.get(slot, 0)) + 1
@@ -5022,8 +5036,8 @@ func _mp_cast_technique(slot: int, hero: Dictionary, sk: Dictionary) -> String:
 			e2["sig_slow"] = int(eff["slow_ticks"])
 	if str(eff.get("daarna", "")) == "gratis_dodge_terug":
 		var away := from - center_of(target)
-		try_active_dodge(hid, away if away.length_squared() > 0.01 else Vector2(-Vector2(dir)), true)
-		_dodge_cd_ticks[hid] = MpSkillRulesC.EVASIVE_DODGE_CD_TICKS
+		if try_active_dodge(hid, away if away.length_squared() > 0.01 else Vector2(-Vector2(dir)), true):
+			_dodge_cd_ticks[hid] = MpSkillRulesC.EVASIVE_DODGE_CD_TICKS     # alleen bij een geslaagde dodge
 	return _mp_ok(hero, sk)
 
 
@@ -5085,6 +5099,8 @@ func _mp_ai_cast(slot: int) -> void:
 				if rng.randf() < MpSkillRulesC.AI_DAMAGE_SPELL_CHANCE:
 					picks.append("vuurbal")
 					picks.append("vuur")
+				else:
+					st["ai_spell_cd"] = MpSkillRulesC.AI_SPELL_CD_TICKS      # mislukte worp = ook ritme (zoals solo)
 			if meter_full:
 				picks.append("vonkstoot")
 		"dps":
@@ -5103,6 +5119,8 @@ func _mp_ai_cast(slot: int) -> void:
 					if rng.randf() < MpSkillRulesC.AI_DAMAGE_SPELL_CHANCE:
 						picks.append("bliksemflits")
 						picks.append("vonk")
+					else:
+						st["ai_spell_cd"] = MpSkillRulesC.AI_SPELL_CD_TICKS
 				if meter_full and not chain_wants_followup(str(_coop_slots.get(slot, ""))):
 					if _mp_enemies_within(from, 32.0).size() >= 2:
 						picks.append("prismaring")

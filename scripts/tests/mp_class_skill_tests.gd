@@ -16,10 +16,15 @@ const SpellRulesC := preload("res://scripts/data/spell_rules.gd")
 const DamageCalcC := preload("res://scripts/battle/damage_calc.gd")
 const MockRoom := preload("res://scripts/tests/perfect_dodge_mock_room.gd")
 const MapMonsterC := preload("res://scripts/dungeon/map_monster.gd")
+const CombatStaminaC := preload("res://scripts/som/combat_stamina.gd")
+const CombatRootsC := preload("res://scripts/som/combat_roots.gd")
+const PlayerScriptC := preload("res://scripts/player.gd")
 const CombatSimC := preload("res://scripts/som/combat_sim.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 
 const SEED := 20261020
+## Gemeten met dezelfde _solo_digest() op origin/feature/mp-split @9237a229 (de basis van 5b-1, zonder mijn wijzigingen).
+const SOLO_DIGEST_BEFORE := "Dax uses Whirl Slash!||Vesper casts Spark!|Vesper casts Chain Lightning!|Seren casts Minor Heal! Dax recovers 22 HP.|Seren casts Minor Heal! Dax recovers 22 HP.||854/0|873/0|dennis:42/0|lotte:32/6|noor:28/6|kael:30/16|b0.0000|rng6559159929483705396"
 const CLASSES: Array[String] = ["warrior", "mage", "priest", "psytech", "archer"]
 const DT := CombatSimC.TICK_DT
 
@@ -78,6 +83,9 @@ func _run() -> void:
 	_signature_class_tests()
 	_ai_tests()
 	_determinism_tests()
+	_dodge_interaction_tests()
+	_ai_rhythm_tests()
+	_broken_data_tests()
 	_extra_tests()
 	if GameState.in_mp():
 		GameState.exit_mp()
@@ -364,6 +372,11 @@ func _solo_unchanged_tests() -> void:
 			and a._sig_is("noor", "noor") and not a._sig_is("kael", "dennis"))
 	check("T13: _is_tank_id buiten MP == PageWardenBoss.is_tank", a._is_tank_id("dennis") == PageWardenBoss.is_tank("dennis")
 			and a._is_tank_id("lotte") == PageWardenBoss.is_tank("lotte"))
+	var d1 := _solo_digest()
+	var d2 := _solo_digest()
+	print("INFO  T13 digest: %s" % d1)
+	check("T13: solo-digest use_skill/cast_spell/quick_cast deterministisch (2 runs gelijk)", d1 == d2 and d1 != "")
+	check("T13: solo-digest == waarde gemeten op feature/mp-split @9237a229 (vóór 5b-1)", d1 == SOLO_DIGEST_BEFORE)
 	check("T13: SomData.SKILLS/B_MAGIC onaangeroerd (dennis wervelslag 0.9 r30)", str(SomData.SKILLS["dennis"][0]["id"]) == "wervelslag")
 	a.free()
 
@@ -397,7 +410,9 @@ func _t1_tickpath_tests() -> void:
 	var d_clock: int = arena.sim_tick - clock0
 	var d_mp: int = arena.mp_skill_ticks - mp0
 	print("INFO  T1: 5 host-frames: sim_step-ticks=%d, coop_host_step-ticks=%d" % [d_clock, d_mp])
-	check("T1 (bevinding): op de online host lopen BEIDE tickpaden per frame (sim_step via _process: +5)", d_clock == 5)
+	# B-1: alleen informatief. Het dubbele tickpad is een bestaand gedrag (T1-fix = aparte PR); geen assert, zodat die fix
+	# deze suite niet hoeft aan te passen.
+	print("INFO  T1: per host-frame sim_step %.2f + coop_host_step %.2f tickpad(en); 2 totaal = bekend dubbel pad, 1 = na de T1-fix" % [float(d_clock) / 5.0, float(d_mp) / 5.0])
 	check("T1: coop_host_step precies 1× per frame (+5)", d_mp == 5)
 	check("T1: _mp_state telt per frame exact 1 af (30 → 25), beide stoelen", int(_st(arena, 0)["spell_cd"]) == 25 and int(_st(arena, 1)["spell_cd"]) == 25)
 	# sim_step alleen (bv. step_ticks) raakt de MP-skillstate niet.
@@ -741,6 +756,12 @@ func _evasive_tests() -> void:
 		check("T8: stamina onveranderd (free)", is_equal_approx(float(arena.combat_stamina.current(hid)), stam0))
 	else:
 		check("T8: stamina-API aanwezig", false)
+	var p_before: Vector2 = arena.player.position
+	for i in SomData.DODGE_DURATION_TICKS:
+		arena._tick_stamina_and_dodge()
+	var moved: float = arena.player.position.distance_to(p_before)
+	check("T8: totale verplaatsing 28 px over de rol (%.2f px)" % moved, absf(moved - 28.0) < 0.5 and SomData.DODGE_DISTANCE_PX == 28.0)
+	check("T8: rol voorbij na 13 ticks", int(arena._dodge_roll_ticks.get(hid, 0)) == 0)
 	check("T8: richting weg van het doel", (arena._dodge_dir.get(hid, Vector2.ZERO) as Vector2).x < 0.0)
 	check("T8: keten gereset", arena.chain_of(hid).is_empty() or int(arena.chain_of(hid).get("last", -1)) == -1
 			or str(arena.chain_of(hid).get("state", "")) in ["", "idle"])
@@ -918,3 +939,255 @@ func _determinism_tests() -> void:
 	check("T10: zelfde seed 20261020 → zelfde digest (600 ticks, 4 stoelen, 2 AI)", a == b and a != "")
 	check("T10: andere seed → andere digest", a != c)
 	check("T10: AI-stoelen hebben gecast", a.contains("|2:") and not a.ends_with(":0"))
+
+
+# --- T9: dodge/slag-interactie ----------------------------------------------------
+## Effecten vallen direct op de host-tick (afwijking 2 in PHASE5B1.md); "dodge annuleert de animatie" is daarom N.v.t.
+## Wel bewezen: treffer valt direct, meter/MP komen niet terug, dodge-cd 9 blijft gelden.
+
+func _dodge_interaction_tests() -> void:
+	var pack := _boot(["archer", "mage"], [25, 25], ["local", "remote"])
+	var arena: SomArena = pack["arena"]
+	var hid := str(arena._coop_slots[0])
+	var ac := Vector2(300, 200)
+	_pos(arena, 0, ac)
+	arena.player.facing = Vector2i.RIGHT
+	arena.combat_stamina.init_member(hid)
+	var m := _enemy(arena, ac + Vector2(SomData.attack_offset(hid), 0), 99999)
+	# Dodge vlak na een techniek: treffer is al gevallen, meter niet terug.
+	_fill(arena, 0)
+	var hp0 := int(arena.enemies[m]["hp"])
+	var r := arena.mp_cast(0, "scherpschot")
+	var hp1 := int(arena.enemies[m]["hp"])
+	var dodged := arena.try_active_dodge(hid, Vector2.LEFT)
+	check("T9: dodge direct na techniek mag; treffer was al gevallen", r == _ok(arena, 0, "scherpschot") and hp1 < hp0 and dodged)
+	check("T9: meter niet terug na dodge (0), techniek niet opnieuw", int(_st(arena, 0)["meter_ticks"]) == 0
+			and arena.mp_cast(0, "scherpschot") == SomData.TXT_NOT_READY)
+	check("T9: dodge-cd 9 ticks na gewone dodge", int(arena._dodge_cd_ticks.get(hid, 0)) == SomData.DODGE_COOLDOWN_TICKS and SomData.DODGE_COOLDOWN_TICKS == 9)
+	check("T9: tweede dodge tijdens cd/rol geweigerd", not arena.try_active_dodge(hid, Vector2.LEFT))
+	for i in 9:
+		arena._tick_stamina_and_dodge()
+	check("T9: dodge-cd loopt in 9 ticks af", not arena._dodge_cd_ticks.has(hid))
+	# Evasive Shot: dodge-cd 9 blijft gelden; mislukte dodge zet de cd niet (nit).
+	for i in 20:
+		arena._tick_stamina_and_dodge()
+	_fill(arena, 0)
+	arena._dodge_roll_ticks[hid] = 5          # dodge kan nu niet starten (rol loopt)
+	arena._dodge_cd_ticks.erase(hid)
+	_pos(arena, 0, ac)
+	arena.player.facing = Vector2i.RIGHT
+	var res := arena.mp_cast(0, "ontwijkschot")
+	check("T9: Evasive Shot raakt ook als de vrije dodge niet kan starten", res == _ok(arena, 0, "ontwijkschot"))
+	check("nit: mislukte dodge zet de dodge-cd niet op 9", not arena._dodge_cd_ticks.has(hid))
+	arena._dodge_roll_ticks.erase(hid)
+	# Dodge tijdens/na een spreuk: spreuk is vrijgekomen, MP al betaald, CD blijft.
+	var mage: Dictionary = GameState.mp.seat_hero(1)
+	_pos(arena, 1, ac + Vector2(-60, 0))
+	mage["mp"] = 50
+	var mid := str(arena._coop_slots[1])
+	arena.combat_stamina.init_member(mid)
+	var e_hp := int(arena.enemies[m]["hp"])
+	arena.mp_cast(1, "vuur")
+	var dodged2 := arena.try_active_dodge(mid, Vector2.LEFT)
+	check("T9: dodge na spreuk: schade viel al, MP betaald (46), spreuk-CD blijft 60", int(arena.enemies[m]["hp"]) < e_hp and int(mage["mp"]) == 46
+			and int(_st(arena, 1)["spell_cd"]) == 60 and dodged2)
+	check("T9: dodge-cd 9 raakt de spreuk-cd niet", int(arena._dodge_cd_ticks.get(mid, 0)) == 9 and int(_st(arena, 1)["spell_cd"]) == 60)
+	_drop(pack)
+
+
+# --- review S-1/S-3 + nits --------------------------------------------------------
+
+func _ai_rhythm_tests() -> void:
+	# S-1: mislukte worp zet ook het AI-spreukritme; AI cast niet bijna elke tick.
+	var pack := _boot(["warrior", "mage"], [25, 25], ["local", "ai"])
+	var arena: SomArena = pack["arena"]
+	arena.seed_rng(SEED)
+	var c := Vector2(300, 300)
+	_pos(arena, 1, c)
+	_pos(arena, 0, c + Vector2(0, 250))
+	_enemy(arena, c + Vector2(60, 0), 9999999)
+	var mh: Dictionary = GameState.mp.seat_hero(1)
+	var casts := 0
+	var rolls_cd := 0
+	for t in 600:
+		mh["mp"] = 999
+		arena._mp_ai_cast(1)
+		if int(arena.mp_cast_count.get(1, 0)) > casts:
+			casts = int(arena.mp_cast_count.get(1, 0))
+		arena._tick_mp_skills()
+		for k in arena.enemies.keys():
+			arena.enemies[k]["cd"] = 999.0
+	var max_possible := 600 / RulesC.AI_SPELL_CD_TICKS + 1
+	print("INFO  S-1: AI-spreuken in 600 ticks = %d (ritme 150 ticks: max %d)" % [casts, max_possible])
+	check("S-1: AI cast ≤ 1 spreuk per ritme (150 ticks), niet bijna elke tick", casts >= 1 and casts <= max_possible)
+	# Mislukte worp zet de cd: forceer een worp die faalt door een rng-seed die > 0,5 geeft.
+	var fails := 0
+	for sd in range(1, 200):
+		arena.seed_rng(sd)
+		var probe := RandomNumberGenerator.new()
+		probe.seed = arena.rng.seed
+		probe.state = arena.rng.state
+		if probe.randf() >= 0.5:
+			arena._mp_st(1)["ai_spell_cd"] = 0
+			arena._mp_st(1)["spell_cd"] = 0
+			arena._mp_ai_cast(1)
+			if int(arena._mp_st(1)["ai_spell_cd"]) == 150 and int(arena.mp_cast_count.get(1, 0)) == casts:
+				fails += 1
+			break
+	check("S-1: mislukte 0,5-worp zet ai_spell_cd = 150 zonder te casten", fails == 1)
+	_drop(pack)
+	# S-3: Challenge (mp_taunt) wint in MP van de Kael-lock (sig_aggro).
+	pack = _boot(["warrior", "warrior", "mage"], [25, 25, 25], ["local", "remote", "remote"])
+	arena = pack["arena"]
+	var m := _enemy(arena, Vector2(300, 300))
+	_pos(arena, 0, Vector2(340, 300))
+	_pos(arena, 1, Vector2(500, 300))
+	_pos(arena, 2, Vector2(300, 320))
+	var id0 := str(arena._coop_slots[0])
+	var id1 := str(arena._coop_slots[1])
+	arena.enemies[m]["sig_aggro"] = {"hero": id0, "until": arena.sim_tick + 150}
+	arena.enemies[m]["mp_taunt"] = {"slot": 1, "until": arena._mp_tick + 100}
+	check("S-3: MP: Challenge van warrior B wint van Kael-lock van warrior A", arena._target_for(m) == id1)
+	arena.enemies[m]["mp_taunt"]["until"] = arena._mp_tick
+	check("S-3: taunt voorbij → sig_aggro geldt weer", arena._target_for(m) == id0)
+	_drop(pack)
+	# Solo/Classic byte-identiek: _target_for buiten MP kijkt alleen naar sig_aggro (en stoel 0 in co-op).
+	GameState.new_game("Solo")
+	var a := SomArena.new()
+	var mm := MapMonsterC.new()
+	mm.size = Vector2i.ONE
+	a.enemies[mm] = {"hp": 10, "data": {}, "mp_taunt": {"slot": 1, "until": 99999}}
+	a.coop_mode = true
+	a._coop_slots = {0: "dennis", 1: "lotte"}
+	check("S-3: buiten MP wordt mp_taunt genegeerd (stoel 0)", a._target_for(mm) == "dennis")
+	mm.free()
+	a.free()
+	# nit: lock_idx pas na CD/MP-poort.
+	pack = _boot(["mage", "warrior"], [25, 25], ["local", "remote"])
+	arena = pack["arena"]
+	_enemy(arena, Vector2(110, 74), 99999)
+	var h: Dictionary = GameState.mp.seat_hero(0)
+	h["mp"] = 0
+	arena._coop_lock_idx.erase(0)
+	arena.mp_cast(0, "vuur", 3)
+	check("nit: geweigerde cast (geen MP) wijzigt lock_idx niet", not arena._coop_lock_idx.has(0))
+	h["mp"] = 50
+	_st(arena, 0)["spell_cd"] = 10
+	arena.mp_cast(0, "vuur", 3)
+	check("nit: geweigerde cast (CD) wijzigt lock_idx niet", not arena._coop_lock_idx.has(0))
+	_st(arena, 0)["spell_cd"] = 0
+	arena.mp_cast(0, "vuur", 0)
+	check("nit: geslaagde cast zet lock_idx", int(arena._coop_lock_idx.get(0, -1)) == 0)
+	_drop(pack)
+
+
+# --- T14: kapotte data ------------------------------------------------------------
+
+func _broken_data_tests() -> void:
+	var stats_raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(MpClassDataC.STATS_PATH))
+	var skills_raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(MpClassDataC.SKILLS_PATH))
+	var gear_raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(MpClassDataC.GEAR_PATH))
+	var broken: Array = [
+		["rij zonder id", func(d: Dictionary): (d["mage"][0] as Dictionary).erase("id")],
+		["dubbel id", func(d: Dictionary): d["mage"][1]["id"] = d["mage"][0]["id"]],
+		["unlock_lv niet oplopend", func(d: Dictionary): d["priest"][2]["unlock_lv"] = 1],
+		["unlock_lv > cap", func(d: Dictionary): d["archer"][4]["unlock_lv"] = 31],
+		["kosten.bron onbekend", func(d: Dictionary): d["warrior"][0]["kosten"]["bron"] = "goud"],
+		["negatieve MP-kost", func(d: Dictionary): d["mage"][0]["kosten"]["waarde"] = -1],
+		["effect.soort onbekend", func(d: Dictionary): d["psytech"][0]["effect"]["soort"] = "magie"],
+		["rij is geen object", func(d: Dictionary): d["archer"][0] = 5],
+		["klasse leeg", func(d: Dictionary): d["priest"] = []],
+	]
+	var all_refused := true
+	var none_half := true
+	for row in broken:
+		var copy: Dictionary = (skills_raw as Dictionary).duplicate(true)
+		(row[1] as Callable).call(copy)
+		var ok := MpClassDataC.load_from(stats_raw, copy, gear_raw)
+		var empty := MpClassDataC.skills("mage").is_empty() and MpClassDataC.stats_at("mage", 1).is_empty() \
+				and MpClassDataC.skill_ids_at("mage", 30).is_empty()
+		if ok or not empty:
+			all_refused = false
+			print("INFO  T14: rij '%s' niet geweigerd of half geladen" % str(row[0]))
+		if not empty:
+			none_half = false
+	check("T14: %d kapotte skill-rijen → hele bestand geweigerd" % broken.size(), all_refused)
+	check("T14: nooit half laden (geen skills, stats of skill-ids na een fout)", none_half)
+	var forged: Dictionary = {"vuur": 1}
+	check("T14: mp_cast/unlocked zonder geladen data geweigerd, geen crash", not RulesC.unlocked({"mp_class": "mage", "skills": ["vuur"], "level": 30}, "vuur")
+			and RulesC.skill("mage", "vuur").is_empty() and forged.size() == 1)
+	MpClassDataC.reset()
+	check("T14: na reset opnieuw geladen en spel-data intact", MpClassDataC.ensure_loaded() and MpClassDataC.skills("mage").size() == 5)
+	check("T14: ontbrekende FX-PNG (uitdaging) = \"\", geen fout", MpClassDataC.fx_path("uitdaging") == "")
+	# Paletcheck (RPG ART palet_check.py) is een extern Python-hulpmiddel, hier niet nagebouwd; maatvoering staat bij de FX-checks.
+	print("INFO  T14: palet 73-check = extern (art/p5b_fx/checker/tools/art_audit/palet_check.py), niet in deze suite")
+
+
+## T13: solo-digest van use_skill / quick_cast / cast_spell (vóór en na 5b-1 identiek).
+func _solo_digest() -> String:
+	if GameState.in_mp():
+		GameState.exit_mp()
+	GameState.new_game("Dax")
+	for id in ["lotte", "noor", "kael", "orion"]:
+		GameState.add_member(id)
+	for h in GameState.party:
+		h["hp"] = int(h["max_hp"])
+		h["mp"] = int(h["max_mp"])
+	var a := SomArena.new()
+	a.down = false
+	a.combat_stamina = CombatStaminaC.new()
+	a.combat_roots = CombatRootsC.new()
+	a.active_id = "dennis"
+	a.charge = 1.0
+	for hid in SomSignatureData.HERO_IDS:
+		a.combat_stamina.init_member(hid)
+	var r := MockRoom.new()
+	var objs := Node2D.new()
+	objs.name = "Objects"
+	r.add_child(objs)
+	a.room = r
+	a.add_child(r)
+	var p := CharacterBody2D.new()
+	p.set_script(PlayerScriptC)
+	p.facing = Vector2i.RIGHT
+	p.position = Vector2(96, 120)
+	a.player = p
+	a.add_child(p)
+	a.seed_rng(SEED)
+	var ms: Array = []
+	for i in 2:
+		var m := MapMonsterC.new()
+		m.size = Vector2i.ONE
+		m.facing = Vector2i.LEFT
+		m.position = Vector2(128 + 8 * i, 120)
+		m.tile = Vector2i(int(m.position.x / 16), int(m.position.y / 16))
+		var e := {"hp": 900, "max_hp": 900, "atk": 5, "def": 2, "flash": 0.0, "tele": 0.0, "cd": 99.0, "chase": 99.0,
+			"hitstop": 0, "target": "dennis", "data": {"max_hp": 900, "def": 2, "unique": false}, "stg": 0,
+			"stg_idle": 0, "stg_wankel": 0, "stg_immune": 0}
+		a.enemies[m] = e
+		m.room = r
+		ms.append(m)
+	var out: Array = []
+	out.append(a.use_skill("wervelslag", "dennis"))
+	a.step_ticks(60)
+	a.charge = 1.0
+	out.append(a.use_skill("nope", "dennis"))
+	a.active_id = "noor"
+	out.append(a.cast_spell("vuur", "noor", {}))
+	out.append(a.cast_spell("bliksem", "noor", {}))
+	a.step_ticks(60)
+	a.active_id = "lotte"
+	GameState.member("dennis")["hp"] = 5
+	out.append(a.cast_spell("genees", "lotte", GameState.member("dennis")))
+	out.append(a.quick_cast())
+	out.append(a.quick_cast())
+	a.step_ticks(90)
+	var parts: Array = out.duplicate()
+	for m in ms:
+		parts.append("%d/%d" % [int(a.enemies[m]["hp"]), int(a.enemies[m]["stg"])])
+	for h in GameState.party:
+		parts.append("%s:%d/%d" % [h["id"], int(h["hp"]), int(h["mp"])])
+	parts.append("b%.4f" % a.b_cast_cd)
+	parts.append("rng%d" % a.rng.state)
+	a.free()
+	return "|".join(parts)
