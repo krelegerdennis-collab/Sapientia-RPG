@@ -15,11 +15,19 @@ const MAX_BUTTONS := 3
 const SIZE := UiTouchC.TOUCH_MIN      # 25: zichtbaar = tikvlak
 const GAP := 3.0
 const PLACEHOLDER := Color(1.0, 0.0, 1.0)
+## Icoon-slot in het 25×25-frame (RPG ART): 16×16 op (4, 4). Het skill-label komt eronder of ernaast,
+## nooit over dit slot of over het magenta kader.
+const ICON_POS := Vector2(4, 4)
+const ICON_SIZE := Vector2(16, 16)
+const LABEL_H := 8.0
+const LABEL_GAP := 2.0
 
 var arena: Node = null
 ## Laatste geplaatste knoppen: [{"rect": Rect2, "idx": int, "id": String}] (HUD-eenheden).
 var buttons: Array = []
 var tap_count := 0
+## Hoe vaak refresh() liep (tests: mag niet elke _process stijgen).
+var refresh_count := 0
 
 
 func _ready() -> void:
@@ -27,7 +35,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_to_group("touch_priority")
+	add_to_group("touch_safe_inset")      # layout volgt refit()/insets, niet elke frame
+	if arena != null and arena.has_signal("mp_quick_dirty"):
+		if not arena.mp_quick_dirty.is_connected(_on_mp_quick_dirty):
+			arena.mp_quick_dirty.connect(_on_mp_quick_dirty)
 	refresh()
+	visible = shown()
 
 
 func _touch() -> Control:
@@ -88,18 +101,46 @@ func layout_rects(n: int) -> Array[Rect2]:
 
 
 func refresh() -> void:
+	refresh_count += 1
 	buttons.clear()
 	var ents := entries()
 	var rects := layout_rects(ents.size())
+	var blocked: Array = []
+	for r in rects:
+		blocked.append(r)
 	for i in mini(ents.size(), rects.size()):
-		buttons.append({"rect": rects[i], "idx": int(ents[i]["idx"]), "id": str(ents[i]["id"])})
+		var id := str(ents[i]["id"])
+		var lr := place_label(rects[i], id, blocked)
+		buttons.append({"rect": rects[i], "idx": int(ents[i]["idx"]), "id": id, "label": lr})
+		if lr.size != Vector2.ZERO:
+			blocked.append(lr)
+	queue_redraw()
 
 
-func _process(_delta: float) -> void:
+## Snapshot, CD/meter-flank, of safe-inset-refit: opnieuw leggen + tekenen. Niet elke frame.
+func _on_mp_quick_dirty() -> void:
 	visible = shown()
 	if visible:
 		refresh()
-		queue_redraw()
+
+
+## touch_safe_inset (UiTouch.insets_override / schermwissel).
+func refit() -> void:
+	if shown():
+		refresh()
+	else:
+		visible = false
+
+
+func _process(_delta: float) -> void:
+	# Alleen de zichtbaarheid volgen (touch_mode aan/uit). Geen refresh() per frame;
+	# dimmen gebeurt in _draw via mp_skill_ready, en queue_redraw volgt mp_quick_dirty.
+	var on := shown()
+	if visible == on:
+		return
+	visible = on
+	if on:
+		refresh()
 
 
 ## Valt deze tik (viewport-coördinaten) op een snelknop? Dan laat touch_controls.gd hem liggen.
@@ -145,18 +186,94 @@ func _draw() -> void:
 		var ready := bool(arena.mp_skill_ready(_slot(), id))
 		var a := 1.0 if ready else 0.4
 		draw_rect(r, Color(0.05, 0.05, 0.1, 0.75 * a))
-		# PLACEHOLDER-icoon: magenta rand + "PH" (geen definitieve art)
-		var icon := Rect2(r.position + Vector2(6, 2), Vector2(13, 11))
+		# PLACEHOLDER-icoon 16×16 op (4, 4); magenta kader blijft (geen definitieve art tot Dennis' ja).
+		var icon := icon_rect(r)
 		draw_rect(icon, Color(PLACEHOLDER, 0.35 * a))
 		draw_rect(icon, Color(PLACEHOLDER, a), false, 1.0)
-		draw_string(f, icon.position + Vector2(1, 8), "PH", HORIZONTAL_ALIGNMENT_CENTER, 11, 8, Color(1, 1, 1, a))
+		draw_string(f, icon.position + Vector2(0, 12), "PH", HORIZONTAL_ALIGNMENT_CENTER, ICON_SIZE.x, 8, Color(1, 1, 1, a))
 		draw_rect(r, Color(PLACEHOLDER, 0.9 * a), false, 1.0)
-		draw_string(f, r.position + Vector2(0, 22), short_label(id), HORIZONTAL_ALIGNMENT_CENTER, SIZE, 8,
-				Color(1, 1, 1, a))
+		# Skill-label onder of naast de knop, niet over het icoon (y+22 viel erin).
+		var lr: Rect2 = b.get("label", Rect2())
+		if lr.size != Vector2.ZERO:
+			draw_string(f, Vector2(lr.position.x, lr.position.y + LABEL_H), short_label(id),
+					HORIZONTAL_ALIGNMENT_CENTER, lr.size.x, 8, Color(1, 1, 1, a))
 
 
-## Label uit MpClassData.skill_name (eerste woord, max 5 tekens zodat het in 25 eenheden past).
+## Icoon-slot: 16×16 op (4, 4) in het 25×25-frame.
+static func icon_rect(r: Rect2) -> Rect2:
+	return Rect2(r.position + ICON_POS, ICON_SIZE)
+
+
+## Label uit MpClassData.skill_name (eerste woord, max 5 tekens).
 static func short_label(skill_id: String) -> String:
 	var n := MpClassData.skill_name(skill_id)
 	var w := n.split(" ")[0] if n != "" else skill_id
 	return w.substr(0, 5)
+
+
+func _font() -> Font:
+	return THEME.default_font if THEME.default_font else ThemeDB.fallback_font
+
+
+func label_extent(skill_id: String) -> Vector2:
+	var t := short_label(skill_id)
+	var f := _font()
+	var w := 8.0
+	if f != null:
+		w = ceili(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) + 2.0
+	return Vector2(maxf(8.0, w), LABEL_H)
+
+
+func _label_candidates(r: Rect2, sz: Vector2) -> Array[Rect2]:
+	var g := LABEL_GAP
+	var mx := r.position.x + (r.size.x - sz.x) / 2.0
+	var my := r.position.y + (r.size.y - sz.y) / 2.0
+	return [
+		Rect2(Vector2(mx, r.end.y + g), sz),                 # onder
+		Rect2(Vector2(r.position.x - g - sz.x, my), sz),     # links
+		Rect2(Vector2(r.end.x + g, my), sz),                 # rechts
+		Rect2(Vector2(mx, r.position.y - g - sz.y), sz),     # boven (laatste redmiddel)
+	]
+
+
+func _overlaps_circle(r: Rect2, c: Vector2, rad: float) -> bool:
+	var q := Vector2(clampf(c.x, r.position.x, r.end.x), clampf(c.y, r.position.y, r.end.y))
+	return q.distance_to(c) < rad
+
+
+func _label_blocked(lr: Rect2, blocked: Array) -> bool:
+	var tc := _touch()
+	if tc == null:
+		return true
+	var safe := Rect2(Vector2(tc.safe_inset.x, tc.safe_inset.y),
+			tc.size - Vector2(tc.safe_inset.x + tc.safe_inset.z, tc.safe_inset.y + tc.safe_inset.w))
+	safe.position += tc.position
+	if not safe.encloses(lr):
+		return true
+	var br := float(tc.button_radius) * 1.25
+	if _overlaps_circle(lr, tc.position + tc.a_center(), br):
+		return true
+	if _overlaps_circle(lr, tc.position + tc.b_center(), br):
+		return true
+	if _overlaps_circle(lr, tc.position + tc.stick_center(), tc.stick_reach()):
+		return true
+	var kern: Rect2 = UiTouchC.hit_rect(tc.kern_rect(), 4.0)
+	kern.position += tc.position
+	var menu: Rect2 = UiTouchC.hit_rect(tc.menu_rect(), 4.0)
+	menu.position += tc.position
+	var runr: Rect2 = UiTouchC.hit_rect(tc.run_rect(), 2.0)
+	runr.position += tc.position
+	if lr.intersects(kern) or lr.intersects(menu) or lr.intersects(runr):
+		return true
+	for item in blocked:
+		if lr.intersects(item):
+			return true
+	return false
+
+
+## Eerste vrije plek onder of naast (dan boven) de knop. Lege Rect2 als niets past.
+func place_label(r: Rect2, skill_id: String, blocked: Array) -> Rect2:
+	for cand in _label_candidates(r, label_extent(skill_id)):
+		if not _label_blocked(cand, blocked):
+			return cand
+	return Rect2()

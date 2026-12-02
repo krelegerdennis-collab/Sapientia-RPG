@@ -219,6 +219,11 @@ static func _enemy_wire_bytes(codec_version: int) -> int:
 ## Liggend: hoge byte = revive-voortgang 0..100. Staand: hoge byte = max_hp (1..255, som_arena.gd).
 ## Geen los veld, geen RUN_RESULT:
 ## dat pakket is van M3 en hoort niet in deze snapshot.
+## 5b-2: in co-op draagt de `frame`-nibble (hoge 4 bits van byte 5, waarde 0..15) de MP-skill-FX-puls.
+## 0 = rust, 1..5 = positie in de klasse-lijst (`cast_idx`) zolang de host FX_PULSE_TICKS aanhoudt.
+## Dit is géén animatieframe van de held. Als later echte animatieframes over de draad moeten, deze
+## nibble niet hergebruiken: voeg een apart veld/byte toe en bump de snapshot-protocolversie
+## (`codec_version` in de snapshot-header).
 static func _pack_player(buf: PackedByteArray, off: int, p: Dictionary) -> int:
 	buf[off] = int(p.get("slot", 0)) & 0xFF
 	_write_i16(buf, off + 1, int(p.get("x", 0)))

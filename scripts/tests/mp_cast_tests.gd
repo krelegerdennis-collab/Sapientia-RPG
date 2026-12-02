@@ -17,6 +17,7 @@ const TouchC := preload("res://scripts/touch_controls.gd")
 const UiTouchC := preload("res://scripts/ui/ui_touch.gd")
 const QuickC := preload("res://scripts/mp/mp_quick_skills.gd")
 const SomHudC := preload("res://scripts/som/som_hud.gd")
+const SomFx := preload("res://scripts/som/som_fx.gd")
 
 const DT := 1.0 / 60.0
 const SEED := 20261202
@@ -142,6 +143,7 @@ func _run() -> void:
 	_first_frame_tests()
 	_meter_wire_tests()
 	await _hud_tests()
+	await _review_nits()
 	if GameState.in_mp():
 		GameState.exit_mp()
 	SomSignatureData.force_active = null
@@ -372,6 +374,46 @@ func _layout_ok(tc: Control, rects: Array) -> String:
 	return ""
 
 
+## Punt 6: icoon 16×16 op (4, 4), label onder/naast (niet over icoon/knop/A/B/joystick/andere labels), in de safe area.
+func _labels_ok(tc: Control, q: Control) -> String:
+	var br := float(tc.button_radius) * 1.25
+	var safe := Rect2(Vector2(tc.safe_inset.x, tc.safe_inset.y),
+			tc.size - Vector2(tc.safe_inset.x + tc.safe_inset.z, tc.safe_inset.y + tc.safe_inset.w))
+	safe.position += tc.position
+	var labels: Array = []
+	for i in q.buttons.size():
+		var b: Dictionary = q.buttons[i]
+		var r: Rect2 = b["rect"]
+		var ir := QuickC.icon_rect(r)
+		var lr: Rect2 = b.get("label", Rect2())
+		if ir.size != Vector2(16, 16) or ir.position != r.position + Vector2(4, 4):
+			return "knop %d: icoon is niet 16×16 op (4, 4) (%s)" % [i, str(ir)]
+		if lr.size == Vector2.ZERO:
+			return "knop %d: geen label-plek" % i
+		if ir.intersects(lr):
+			return "knop %d: label over het icoon" % i
+		if r.intersects(lr):
+			return "knop %d: label over de knop" % i
+		if not safe.encloses(lr):
+			return "knop %d: label buiten safe area %s" % [i, str(lr)]
+		if _rects_overlap_circle(lr, tc.position + tc.a_center(), br):
+			return "knop %d: label raakt A" % i
+		if _rects_overlap_circle(lr, tc.position + tc.b_center(), br):
+			return "knop %d: label raakt B" % i
+		if _rects_overlap_circle(lr, tc.position + tc.stick_center(), tc.stick_reach()):
+			return "knop %d: label raakt joystick" % i
+		for j in q.buttons.size():
+			if i == j:
+				continue
+			if lr.intersects(q.buttons[j]["rect"]):
+				return "label %d raakt knop %d" % [i, j]
+		for j in labels.size():
+			if lr.intersects(labels[j]):
+				return "label %d raakt label %d" % [i, j]
+		labels.append(lr)
+	return ""
+
+
 func _shots_dir() -> String:
 	for a in OS.get_cmdline_user_args():
 		if str(a).begins_with("--shots="):
@@ -424,9 +466,12 @@ func _hud_tests() -> void:
 		var nm := MpClassDataC.skill_name(str(b["id"]))
 		labels_ok = labels_ok and nm != "" and QuickC.short_label(str(b["id"])) == nm.split(" ")[0].substr(0, 5)
 	check("A2: labels via MpClassData.skill_name (%s)" % ", ".join(q.buttons.map(func(b): return MpClassDataC.skill_name(str(b["id"])))), labels_ok)
+	var lwhy := _labels_ok(tc, q)
+	check("A2: icoon 16×16 op (4, 4), label onder/naast (niet over icoon/knop/A/B/joystick), in beeld %s" % lwhy, lwhy == "")
 	# safe-insets + touch-maten
 	var base_r := float(tc.button_radius)
 	var worst := ""
+	var lworst := ""
 	for scale in [0.85, 1.0, 1.15]:
 		for ins in [Vector4.ZERO, Vector4(24, 6, 32, 16), Vector4(0, 0, 48, 24)]:
 			UiTouchC.insets_override = ins
@@ -439,7 +484,11 @@ func _hud_tests() -> void:
 			var w := _layout_ok(tc, rr)
 			if w != "" and worst == "":
 				worst = "schaal %.2f inset %s: %s" % [scale, str(ins), w]
+			var lw := _labels_ok(tc, q)
+			if lw != "" and lworst == "":
+				lworst = "schaal %.2f inset %s: %s" % [scale, str(ins), lw]
 	check("A2: ook bij safe-insets en touch_size 0,85/1,0/1,15 geen overlap %s" % worst, worst == "")
+	check("A2: labels ook bij safe-insets en touch_size 0,85/1,0/1,15 vrij van icoon/knoppen/A/B/joystick %s" % lworst, lworst == "")
 	UiTouchC.insets_override = null
 	tc.button_radius = base_r
 	tc.refit()
@@ -549,3 +598,105 @@ func _hide_title() -> void:
 		(cs as CanvasItem).visible = false
 	for n in cs.find_children("*", "CanvasLayer", true, false):
 		(n as CanvasLayer).visible = false
+
+
+
+## Review #617 (punten 1-3): refresh op signaal i.p.v. elke _process, FX-cache, CAST_IDX_MAX.
+func _review_nits() -> void:
+	var pack := _boot(["mage", "warrior"], [20, 20], ["local", "remote"])
+	var arena: SomArena = pack["arena"]
+	var list0 := MpClassDataC.skills(RulesC.class_of(arena._mp_hero(0)))
+	check("cast_idx: mp_skill_id_at begrenst op CAST_IDX_MAX (%d) én list.size() (%d)" % [RulesC.CAST_IDX_MAX, list0.size()],
+			RulesC.CAST_IDX_MAX == 5 and arena.mp_skill_id_at(0, 1) != ""
+			and arena.mp_skill_id_at(0, mini(list0.size(), RulesC.CAST_IDX_MAX)) != ""
+			and arena.mp_skill_id_at(0, RulesC.CAST_IDX_MAX + 1) == ""
+			and arena.mp_skill_id_at(0, 0) == "")
+	check("FX-cache: na setup_coop zijn de skill-sheets voorgeladen (24 sheets; uitdaging heeft geen png)",
+			arena._mp_fx_tex.size() == 25 and arena.mp_fx_cache_size() == 24
+			and arena.mp_fx_tex("vuur") != null and arena.mp_fx_tex("uitdaging") == null)
+	var sid := "vuur"
+	var t1: Texture2D = arena.mp_fx_tex(sid)
+	var t1_id := t1.get_instance_id() if t1 != null else 0
+	arena._mp_fx_play(0, sid)
+	var t2: Texture2D = arena.mp_fx_tex(sid)
+	check("FX-cache: play hergebruikt dezelfde Texture2D-instantie (mp_fx_tex, geen load())",
+			t1 != null and t2 != null and t2.get_instance_id() == t1_id
+			and t1 == SomFx.tex(MpClassDataC.fx_path(sid)))
+	# A2: refresh op signaal, niet elke _process
+	var layer := CanvasLayer.new()
+	layer.name = "TouchControls"
+	(pack["room"] as Node).add_child(layer)
+	var tc: Control = TouchC.new()
+	tc.name = "Control"
+	layer.add_child(tc)
+	tc.analog_only = true
+	TouchC.touch_mode = true
+	arena.touch = tc
+	var hud: Node = SomHudC.new()
+	hud.arena = arena
+	arena.add_child(hud)
+	arena.hud = hud
+	await get_tree().process_frame
+	tc.refit()
+	var q: Control = arena.mp_ensure_quick_skills()
+	await get_tree().process_frame
+	var c0 := int(q.refresh_count)
+	for i in 12:
+		await get_tree().process_frame
+	check("A2: refresh() niet elke _process (blijft %d over 12 frames)" % c0, q.refresh_count == c0)
+	# Host: spell_cd 30, één tick → 29, klaar-staat valt (signaal, dimmen)
+	var spell_id := ""
+	for b in q.buttons:
+		if RulesC.is_spell(RulesC.skill("mage", str(b["id"]))):
+			spell_id = str(b["id"])
+			break
+	arena._mp_st(0)["spell_cd"] = 30
+	arena._tick_mp_skills()
+	check("A2: tick die spell_cd 30→29 vuurt mp_quick_dirty (refresh +1) en dimt de spreuk",
+			spell_id != "" and q.refresh_count == c0 + 1 and not arena.mp_skill_ready(0, spell_id))
+	for i in 5:
+		arena._tick_mp_skills()
+	check("A2: verdere ticks terwijl CD loopt geven geen extra refresh (dim blijft)",
+			q.refresh_count == c0 + 1 and not arena.mp_skill_ready(0, spell_id))
+	while int(arena._mp_st(0)["spell_cd"]) > 0:
+		arena._tick_mp_skills()
+	check("A2: tick die spell_cd 1→0 vuurt opnieuw (refresh +1) en de spreuk is weer klaar",
+			q.refresh_count == c0 + 2 and arena.mp_skill_ready(0, spell_id))
+	_drop(pack)
+	# Gast: snapshot met andere CD/meter vuurt hetzelfde signaal
+	var gp := _boot(["mage", "warrior"], [20, 20], ["local", "remote"], false)
+	var ga: SomArena = gp["arena"]
+	var glayer := CanvasLayer.new()
+	(gp["room"] as Node).add_child(glayer)
+	var gtc: Control = TouchC.new()
+	gtc.name = "Control"
+	glayer.add_child(gtc)
+	gtc.analog_only = true
+	TouchC.touch_mode = true
+	ga.touch = gtc
+	var ghud: Node = SomHudC.new()
+	ghud.arena = ga
+	ga.add_child(ghud)
+	ga.hud = ghud
+	await get_tree().process_frame
+	gtc.refit()
+	var gq: Control = ga.mp_ensure_quick_skills()
+	await get_tree().process_frame
+	var gc0 := int(gq.refresh_count)
+	var hp0 := int(ga._mp_hero(0).get("hp", 1))
+	ga.apply_coop_snapshot({
+		"players": [{"slot": 0, "x": 64, "y": 80, "face": 2, "hp": hp0, "flags": 0, "frame": 0}],
+		"enemies": [],
+		"mp_seats": [{"slot": 0, "meter": 0, "spell_cd": 40}, {"slot": 1, "meter": 60, "spell_cd": 0}],
+	})
+	check("A2: snapshot (spell_cd 40) vuurt refresh en dimt volgens de host-waarde",
+			gq.refresh_count == gc0 + 1 and int(ga._mp_st(0)["spell_cd"]) == 40
+			and not ga.mp_skill_ready(0, "vuur"))
+	ga.apply_coop_snapshot({
+		"players": [{"slot": 0, "x": 64, "y": 80, "face": 2, "hp": hp0, "flags": 0, "frame": 0}],
+		"enemies": [],
+		"mp_seats": [{"slot": 0, "meter": 0, "spell_cd": 40}, {"slot": 1, "meter": 60, "spell_cd": 0}],
+	})
+	check("A2: dezelfde snapshot nogmaals vuurt geen extra refresh", gq.refresh_count == gc0 + 1)
+	_drop(gp)
+	TouchC.touch_mode = DisplayServer.is_touchscreen_available()

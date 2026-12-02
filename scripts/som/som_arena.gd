@@ -3693,6 +3693,8 @@ func setup_coop(session: Node, roster: Array, local_slot: int) -> void:
 	if not coop_sim_host:
 		player.set_analog(func() -> Vector2: return Vector2.ZERO, SomData.MOVE_SPEED)
 	mp_ensure_quick_skills()
+	if mp_seats_live():
+		_mp_fx_preload()          # 5b-2 review: skill-FX-sheets cachen vóór de eerste cast
 
 
 func _roster_opts_seats(roster: Array) -> bool:
@@ -4000,6 +4002,64 @@ func mp_skill_ready(slot: int, skill_id: String) -> bool:
 
 ## 5b-2 A2: snelknoppen naast Aanval (alleen MP; solo maakt deze node nooit aan).
 var mp_quick: Control = null
+## 5b-2 review: HUD-snelknoppen verversen op dit signaal (snapshot / CD-meter-flank), niet elke _process.
+signal mp_quick_dirty
+var _mp_quick_sig_seen := ""
+## Skill-FX-sheets, voorgeladen bij setup_coop (id -> Texture2D / null).
+var _mp_fx_tex: Dictionary = {}
+
+
+func _mp_quick_sig() -> String:
+	if not mp_seats_live() or coop_local_slot < 0:
+		return ""
+	var parts: PackedStringArray = []
+	var hero := _mp_hero(coop_local_slot)
+	for sk in MpClassData.skills(MpSkillRulesC.class_of(hero)):
+		var id := str(sk.get("id", ""))
+		parts.append("%s:%d" % [id, 1 if mp_skill_ready(coop_local_slot, id) else 0])
+	return ",".join(parts)
+
+
+func _mp_notify_quick() -> void:
+	_mp_quick_sig_seen = _mp_quick_sig()
+	mp_quick_dirty.emit()
+
+
+func _mp_notify_quick_if_changed() -> void:
+	var sig := _mp_quick_sig()
+	if sig == _mp_quick_sig_seen:
+		return
+	_mp_quick_sig_seen = sig
+	mp_quick_dirty.emit()
+
+
+## Laadt alle klasse-skill-FX in de cache (SomFx.tex + _mp_fx_tex). Geeft het aantal geldige sheets.
+func _mp_fx_preload() -> int:
+	var n := 0
+	for c in MpClassData.CLASS_IDS:
+		for sk in MpClassData.skills(c):
+			var id := str(sk.get("id", ""))
+			if not _mp_fx_tex.has(id):
+				var path := MpClassData.fx_path(id)
+				_mp_fx_tex[id] = SomFx.tex(path) if path != "" else null
+			if _mp_fx_tex[id] != null:
+				n += 1
+	return n
+
+
+func mp_fx_tex(skill_id: String) -> Texture2D:
+	if not _mp_fx_tex.has(skill_id):
+		var path := MpClassData.fx_path(skill_id)
+		_mp_fx_tex[skill_id] = SomFx.tex(path) if path != "" else null
+	return _mp_fx_tex[skill_id]
+
+
+func mp_fx_cache_size() -> int:
+	var n := 0
+	for t in _mp_fx_tex.values():
+		if t != null:
+			n += 1
+	return n
 
 
 func mp_ensure_quick_skills() -> Control:
@@ -4713,6 +4773,7 @@ func apply_coop_snapshot(snap: Dictionary) -> void:
 			var st_g := _mp_st(int(row.get("slot", 0)))      # gast simuleert niet: alleen de host-waarde tonen
 			st_g["meter_ticks"] = int(row.get("meter", 0))
 			st_g["spell_cd"] = int(row.get("spell_cd", 0))
+		_mp_notify_quick_if_changed()
 	for row in snap.get("enemies", []):
 		var idx := int(row.get("idx", -1))
 		if idx < 0 or idx >= _enemy_order.size():
@@ -4824,6 +4885,7 @@ func _tick_mp_skills() -> void:
 		st["bulwark"] = maxi(0, int(st["bulwark"]) - 1)
 		if float(_coop_swing_lock.get(slot, 0.0)) <= 0.0:
 			st["meter_ticks"] = mini(MpSkillRulesC.METER_FULL_TICKS, int(st["meter_ticks"]) + 1)
+	_mp_notify_quick_if_changed()      # dim/meter: alleen als de klaar-staat verandert, geen refresh per frame
 
 
 ## Bulwark-factor op inkomende schade voor een arena-held-id (1,0 zonder buff).
@@ -4995,7 +5057,7 @@ func mp_skill_id_at(slot: int, cast_idx: int) -> String:
 	if hero.is_empty():
 		return ""
 	var list := MpClassData.skills(MpSkillRulesC.class_of(hero))
-	if cast_idx < 1 or cast_idx > list.size():
+	if cast_idx < 1 or cast_idx > mini(list.size(), MpSkillRulesC.CAST_IDX_MAX):
 		return ""
 	return str(list[cast_idx - 1].get("id", ""))
 
@@ -5039,6 +5101,7 @@ func _mp_fx_start(slot: int, skill_id: String) -> void:
 		return
 	_mp_fx[slot] = {"idx": idx, "ticks": MpSkillRulesC.FX_PULSE_TICKS}
 	_mp_fx_play(slot, skill_id)
+	_mp_notify_quick()                 # knop dimt meteen na een geslaagde cast
 
 
 func _mp_fx_tick(slot: int) -> void:
@@ -5077,7 +5140,7 @@ func _mp_fx_play(slot: int, skill_id: String) -> void:
 	var body: Node2D = _coop_body(slot)
 	if path == "" or body == null or room == null or not room.has_node("Objects"):
 		return
-	var tex: Texture2D = load(path)
+	var tex: Texture2D = mp_fx_tex(skill_id)      # cache (voorgeladen in setup_coop); geen load() bij de first-cast
 	if tex == null:
 		return
 	var n := MpSkillRulesC.fx_frames(skill_id)
