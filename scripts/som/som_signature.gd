@@ -96,10 +96,11 @@ static func after_melee_hit(arena, attacker_id: String, _m: Node, e: Dictionary,
 		return
 	var fin := step >= 0 and SomChainData.is_finisher(step)
 	var heavy_hit := heavy > 0
-	if attacker_id == "kael" and fin and icd_ready(arena._sig_icd, "kael"):
-		e["sig_aggro"] = {"hero": "kael", "until": arena.sim_tick + SomSignatureData.KAEL_LOCK_TICKS}
-		arena._sig_icd["kael"] = SomSignatureData.KAEL_ICD_TICKS
-	if attacker_id == "orion" and (fin or heavy_hit) and not e.has("golem"):
+	# 5b-1: in MP gelden de hooks per klasse (arena._sig_is); buiten MP is _sig_is exact id == story-id.
+	if _sig(arena, attacker_id, "kael") and fin and icd_ready(arena._sig_icd, attacker_id):
+		e["sig_aggro"] = {"hero": attacker_id, "until": arena.sim_tick + SomSignatureData.KAEL_LOCK_TICKS}
+		arena._sig_icd[attacker_id] = SomSignatureData.KAEL_ICD_TICKS
+	if _sig(arena, attacker_id, "orion") and (fin or heavy_hit) and not e.has("golem"):
 		e["sig_slow"] = SomSignatureData.ORION_SLOW_TICKS
 		if e.has("tg"):
 			var tg: TelegraphAttack = e["tg"]
@@ -113,9 +114,9 @@ static func after_melee_hit(arena, attacker_id: String, _m: Node, e: Dictionary,
 static func try_seren_heal(arena, caster_id: String, step: int, hits: int) -> void:
 	if not SomSignatureData.is_active():
 		return
-	if caster_id != "lotte" or hits <= 0 or step < 0 or not SomChainData.is_finisher(step):
+	if not _sig(arena, caster_id, "lotte") or hits <= 0 or step < 0 or not SomChainData.is_finisher(step):
 		return
-	if not icd_ready(arena._sig_icd, "lotte"):
+	if not icd_ready(arena._sig_icd, caster_id):
 		return
 	var from: Vector2 = arena.body_of(caster_id)
 	var tgt := _lowest_ally_within(arena, from, SomSignatureData.SEREN_HEAL_RADIUS_PX)
@@ -127,11 +128,18 @@ static func try_seren_heal(arena, caster_id: String, step: int, hits: int) -> vo
 		return
 	arena.last_sig_heal = int(got.x)
 	arena.sig_heal_total += int(got.x)
-	arena._sig_icd["lotte"] = SomSignatureData.SEREN_ICD_TICKS
+	arena._sig_icd[caster_id] = SomSignatureData.SEREN_ICD_TICKS
 	if arena.room != null and arena.has_method("heal_glow") and arena.room.has_node("Objects"):
 		var tid := str(tgt.get("id", ""))
 		SomFx.number(arena.room.get_node("Objects"), arena.body_of(tid) + Vector2(0, -22), "+%d" % got.x, Color(0.4, 1, 0.5))
 		arena.heal_glow(tid)
+
+
+## Signatuur-hook: arena._sig_is als die bestaat (SomArena), anders de oude id-vergelijking.
+static func _sig(arena, id: String, story: String) -> bool:
+	if arena != null and arena.has_method("_sig_is"):
+		return bool(arena._sig_is(id, story))
+	return id == story
 
 
 static func _lowest_ally_within(arena, from: Vector2, radius: float) -> Dictionary:

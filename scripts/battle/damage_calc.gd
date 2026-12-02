@@ -30,7 +30,7 @@ static func physical_base(attacker: Dictionary, target: Dictionary, mult: float)
 
 
 static func spell_base(caster: Dictionary, spell: Dictionary, target: Dictionary) -> float:
-	var lvl := int(caster["s"].get("level", 1))
+	var lvl := int(caster["s"].get("spell_level", caster["s"].get("level", 1)))
 	var mag := float(caster["s"].get("mag", 0))
 	var power := SpellRules.power_at(spell, lvl) * SpellRules.spell_mag_scale(mag)
 	if not SpellRules.spell_is_heal_kind(spell):
