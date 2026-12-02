@@ -1,6 +1,7 @@
 extends Control
 ## Action-HUD OVERAL (Dennis, 21 okt 2026): kleine, hoge joystick (midden-links), A- en B-knop (rechtsonder)
-## en de knoppenrij rechtsboven ([RUN] .. [MENU]; in de Action-arena [RUN][Swap][Ring][MENU]). De oude D-pad is weg.
+## en de knoppenrij rechtsboven ([RUN] .. [MENU]; in de Action-arena [RUN][Swap][Codex][Ring][MENU];
+## in MP [RUN][Swap][Codex][MENU], Ring verborgen via hide_ring_slot). De oude D-pad is weg.
 ## Rasterbeweging (veld, dorpen, World Warper) en menu's/Classic-gevecht: de joystick drukt buiten de dode zone
 ## de overheersende richting in als move_* en ui_* (4 richtingen; een 'flick' = één stap/menuregel). In de
 ## Action-arena leest de speler alleen de analoge joy_raw (analog_only, som_arena.gd).
@@ -154,7 +155,7 @@ func joy_radius() -> float:
 	return roundf(dpad_radius * SomDataC.JOY_SCALE)
 
 
-## Bovenste rij rechts: [RUN][MENU] in het veld, [RUN][Swap][Ring][MENU] in de Action-arena (Swap/Ring: som_hud.gd).
+## Bovenste rij rechts: [RUN][MENU] in het veld, [RUN][Swap][Codex][Ring][MENU] in de Action-arena (Swap/Codex/Ring: som_hud.gd).
 ## MP (Dennis 09:13): geen Ring-slot in de bovenste rij; RUN/Swap/Codex schuiven naar MENU toe.
 ## Standaard false: solo/Action-HUD ongewijzigd (hudtest).
 var hide_ring_slot := false
