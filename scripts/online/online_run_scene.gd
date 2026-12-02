@@ -23,7 +23,9 @@ const UiStyleC := preload("res://scripts/ui/ui_style.gd")
 const THEME := preload("res://assets/theme.tres")
 
 const HALL_SCENE := "res://scenes/coop/online_hal.tscn"
-## Run → hub: GameState.mp_hub_scene() (Archive Gate als die scene bestaat, anders HALL_SCENE).
+## Run → hub: GameState.mp_resolve_destination("archive_gate") (host-routing; gast volgt
+## dezelfde resolver, geen protocolwijziging). Zolang archive_gate.tscn ontbreekt is het pad
+## identiek aan HALL_SCENE / mp_hub_scene() = online_hal.
 const END_HOST_LEFT := "host_left"
 const END_RUN_DONE := Protocol.SESSION_END_RUN_DONE
 const END_RETURN := Protocol.SESSION_END_RETURN_TO_LOBBY
@@ -303,6 +305,13 @@ func _end_run(reason: String, message: String) -> void:
 		_back_to_hall(message, false)
 
 
+## Host-authoritatieve hub-bestemming via mp_resolve_destination. Bij weigering: mp_hub_scene().
+func _hub_return_path() -> String:
+	var d: Dictionary = GameState.mp_resolve_destination("archive_gate")
+	var p := str(d.get("path", "")) if bool(d.get("ok", false)) else ""
+	return p if p != "" else GameState.mp_hub_scene()
+
+
 ## Zacht: alleen de run stopt. De lobby (verbinding, stoelen, kamercode) blijft bij GameState;
 ## de online hal pakt haar weer op (OnlineHal._resume_lobby). Zonder open kamer: hard (_back_to_hall).
 func _return_to_room(message: String) -> void:
@@ -319,7 +328,7 @@ func _return_to_room(message: String) -> void:
 	Run.stop()
 	OnlineHal.resume_notice = message
 	if is_inside_tree() and get_tree().current_scene == self:
-		get_tree().change_scene_to_file.call_deferred(GameState.mp_hub_scene())
+		get_tree().change_scene_to_file.call_deferred(_hub_return_path())
 
 
 ## Run-deel van het vertrek: knop weg, gevechtssessie dicht. De lobby blijft (nog) staan.
@@ -362,7 +371,7 @@ func _back_to_hall(message: String, send_leave: bool) -> void:
 	Run.stop()
 	LobbyScreen.hall_message = message
 	if is_inside_tree() and get_tree().current_scene == self:
-		get_tree().change_scene_to_file.call_deferred(GameState.mp_hub_scene())
+		get_tree().change_scene_to_file.call_deferred(_hub_return_path())
 
 
 # --- MP-split fase 6: beloningen (PLAN §5/§6, D8/D9) ---------------------------

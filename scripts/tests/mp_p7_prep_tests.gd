@@ -83,26 +83,37 @@ func _routing() -> void:
 func _enter_exit() -> void:
 	if GameState.in_mp():
 		GameState.exit_mp()
+	var tree := get_tree()
+	var prev: Node = tree.current_scene
+	var stub := Node.new()
+	stub.name = "P7PrepSceneStub"
+	tree.root.add_child(stub)
+	tree.current_scene = stub
 	var sess: MpSession = MpSessionC.new()
-	var cur := ""
-	if GameState.is_inside_tree() and GameState.get_tree().current_scene != null:
-		cur = String(GameState.get_tree().current_scene.scene_file_path)
-	# Zonder allow_title mag enter_mp alleen op een hub-scene (niet op de titel).
-	if cur != HALL and cur != GATE:
-		var refused := not GameState.enter_mp(sess, false)
-		check("enter_mp zonder allow_title weigert buiten de hub (R1)", refused and not GameState.in_mp())
-	else:
-		check("huidige scene is al een hub (onverwacht in deze suite)", false)
-	# allow_title = huidige scene is de titel (zo draait de runner meestal) → enter_mp slaagt.
-	# Op een andere niet-hub-scene zou het weigeren; dat pad dekt mp_is_allowed_mp_scene(RUN).
-	if cur == TITLE:
-		check("enter_mp op de titel met allow_title", GameState.enter_mp(sess, true) and GameState.in_mp())
+	# Scene-pad in de test zelf gezet (niet afhankelijk van de boot-scene van de runner).
+	stub.scene_file_path = TITLE
+	check("enter_mp zonder allow_title weigert op de titel (R1)",
+			not GameState.enter_mp(sess, false) and not GameState.in_mp())
+	check("enter_mp op de titel met allow_title", GameState.enter_mp(sess, true) and GameState.in_mp())
+	GameState.exit_mp()
+	check("exit_mp zet in_mp uit", not GameState.in_mp())
+	stub.scene_file_path = RUN
+	check("enter_mp weigert op een run-scene, ook met allow_title",
+			not GameState.enter_mp(sess, true) and not GameState.in_mp())
+	stub.scene_file_path = HALL
+	check("enter_mp op de online hal zonder allow_title", GameState.enter_mp(sess, false) and GameState.in_mp())
+	GameState.exit_mp()
+	stub.scene_file_path = GATE
+	check("enter_mp op het Archive Gate-pad (allow-list; scene hoeft niet te bestaan)",
+			GameState.enter_mp(sess, false) and GameState.in_mp())
+	GameState.exit_mp()
+	if GameState.in_mp():
 		GameState.exit_mp()
-		check("exit_mp zet in_mp uit", not GameState.in_mp())
-	else:
-		var refused_title := not GameState.enter_mp(sess, true)
-		check("enter_mp(allow_title) weigert als de huidige scene geen titel/hub is",
-				refused_title and not GameState.in_mp())
+	if is_instance_valid(prev):
+		tree.current_scene = prev
+	if stub.get_parent() != null:
+		stub.get_parent().remove_child(stub)
+	stub.free()
 	check("mp_is_allowed_mp_scene dekt precies titel+hal+gate",
 			GameState.mp_is_allowed_mp_scene(HALL) and GameState.mp_is_allowed_mp_scene(GATE)
 			and GameState.mp_is_allowed_mp_scene(TITLE, true)
