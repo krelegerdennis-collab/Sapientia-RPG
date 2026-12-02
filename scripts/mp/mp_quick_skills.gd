@@ -4,7 +4,10 @@ extends Control
 ## (BTN_CAST + cast_idx); de host beslist. Dimmen = niet klaar volgens de (snapshot-)staat.
 ## Plaatsing: een boog links/boven van B, afgeleid van touch_controls.gd (a_center/b_center/button_radius,
 ## dus mee met touch_size en safe-insets). Tikvlak = zichtbare knop = UiTouch.TOUCH_MIN (25 × 25).
-## Icoon = PLACEHOLDER (magenta rand + "PH"); definitieve art: RPG ART (zie docs/mp_split/PHASE5B2.md).
+## Icoon = RPG ART-sheets (Dennis 02-12 10:02 ja, zoals doorgegeven door RPG FORGE):
+## assets/ui/icons/mp_skills/<klasse>.png (80×16) + assets/ui/knop_mp_snel.png (50×25, 2 frames).
+## Icoon voor cast_idx n op x=(n-1)*16 (n begint bij 1); 16×16 op (4, 4) in het 25×25-kader.
+## Nearest-filtering, AtlasTexture-regio. Magenta "PH" blijft fallback als een texture ontbreekt.
 ## Bezetting: MpQuickLoadout (default = eerste 3 vrijgespeelde; wisselmenu op het titel-personagescherm).
 
 const UiTouchC := preload("res://scripts/ui/ui_touch.gd")
@@ -16,6 +19,23 @@ const MAX_BUTTONS := 3
 const SIZE := UiTouchC.TOUCH_MIN      # 25: zichtbaar = tikvlak
 const GAP := 3.0
 const PLACEHOLDER := Color(1.0, 0.0, 1.0)
+const ICON_PX := 16
+const SHEET_SIZE := Vector2(80, 16)
+const KNOP_SIZE := Vector2(50, 25)
+const FRAME_SIZE := Vector2(25, 25)
+## LEESMIJ / RPG COMBAT: icoon n (cast_idx, 1-based) op x=(n-1)*16 in de 80×16-sheet.
+const CAST_IDX_COUNT := 5
+## knop_mp_snel.png: frame 0 normaal (x 0..24), frame 1 ingedrukt (x 25..49).
+const FRAME_PRESSED_X := 25.0
+
+const SHEETS := {
+	"warrior": preload("res://assets/ui/icons/mp_skills/warrior.png"),
+	"mage": preload("res://assets/ui/icons/mp_skills/mage.png"),
+	"priest": preload("res://assets/ui/icons/mp_skills/priest.png"),
+	"psytech": preload("res://assets/ui/icons/mp_skills/psytech.png"),
+	"archer": preload("res://assets/ui/icons/mp_skills/archer.png"),
+}
+const KNOP := preload("res://assets/ui/knop_mp_snel.png")
 ## Icoon-slot in het 25×25-frame (RPG ART): 16×16 op (4, 4). Het skill-label komt eronder of ernaast,
 ## nooit over dit slot of over het magenta kader.
 const ICON_POS := Vector2(4, 4)
@@ -29,11 +49,18 @@ var buttons: Array = []
 var tap_count := 0
 ## Hoe vaak refresh() liep (tests: mag niet elke _process stijgen).
 var refresh_count := 0
+## Ingedrukte knopindex (−1 = geen); toont frame 1 van knop_mp_snel.
+var _held_i := -1
+## Atlas-cache: "class:idx" -> AtlasTexture.
+var _atlas_cache: Dictionary = {}
+## Tests: deze klasse-id levert geen sheet (fallback PH). Leeg = uit.
+var test_missing_class := ""
 
 
 func _ready() -> void:
 	name = "MpQuickSkills"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = TEXTURE_FILTER_NEAREST
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_to_group("touch_priority")
 	add_to_group("touch_safe_inset")      # layout volgt refit()/insets, niet elke frame
@@ -50,6 +77,62 @@ func _touch() -> Control:
 
 func _slot() -> int:
 	return int(arena.coop_local_slot) if arena != null else -1
+
+
+func _class_id() -> String:
+	if arena == null or not arena.has_method("mp_local_hero"):
+		return ""
+	return MpSkillRulesC.class_of(arena.mp_local_hero())
+
+
+## Sheet voor een klasse, of null (dan PH-fallback). test_missing_class slaat de preload over.
+func sheet_for(class_id: String) -> Texture2D:
+	if class_id == "" or class_id == test_missing_class:
+		return null
+	var tex: Variant = SHEETS.get(class_id, null)
+	return tex if tex is Texture2D else null
+
+
+func knop_tex() -> Texture2D:
+	if test_missing_class == "*knop*":
+		return null
+	return KNOP
+
+
+## Icoon-regio: cast_idx n (1..5) op x=(n-1)*16, 16×16.
+static func icon_region(cast_idx: int) -> Rect2:
+	if cast_idx < 1 or cast_idx > CAST_IDX_COUNT:
+		return Rect2()
+	return Rect2(float((cast_idx - 1) * ICON_PX), 0.0, float(ICON_PX), float(ICON_PX))
+
+
+## Kaderframe in knop_mp_snel.png (LEESMIJ).
+static func frame_region(pressed: bool) -> Rect2:
+	return Rect2(FRAME_PRESSED_X if pressed else 0.0, 0.0, FRAME_SIZE.x, FRAME_SIZE.y)
+
+
+func clear_atlas_cache() -> void:
+	_atlas_cache.clear()
+
+
+## AtlasTexture voor (klasse, cast_idx), of null als de sheet/regio ontbreekt.
+func icon_atlas(class_id: String, cast_idx: int) -> AtlasTexture:
+	var region := icon_region(cast_idx)
+	var sheet := sheet_for(class_id)
+	if sheet == null or region.size == Vector2.ZERO:
+		return null
+	if sheet.get_width() < int(region.end.x) or sheet.get_height() < int(region.end.y):
+		return null
+	var key := "%s:%d" % [class_id, cast_idx]
+	if _atlas_cache.has(key):
+		var cached: Variant = _atlas_cache[key]
+		return cached if cached is AtlasTexture else null
+	var at := AtlasTexture.new()
+	at.atlas = sheet
+	at.region = region
+	at.filter_clip = true
+	_atlas_cache[key] = at
+	return at
 
 
 ## Zichtbaar alleen in MP met de touch-HUD in beeld.
@@ -175,28 +258,49 @@ func tap(i: int) -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventScreenTouch) or not event.pressed:
+	if not (event is InputEventScreenTouch):
 		return
-	var i := button_at(_to_local(event.position))
-	if i >= 0:
-		tap(i)
-		get_viewport().set_input_as_handled()
+	if event.pressed:
+		var i := button_at(_to_local(event.position))
+		if i >= 0:
+			_held_i = i
+			tap(i)
+			queue_redraw()
+			get_viewport().set_input_as_handled()
+	elif _held_i >= 0:
+		_held_i = -1
+		queue_redraw()
 
 
 func _draw() -> void:
 	var f: Font = THEME.default_font if THEME.default_font else ThemeDB.fallback_font
-	for b in buttons:
+	var cls := _class_id()
+	var knop := knop_tex()
+	for i in buttons.size():
+		var b: Dictionary = buttons[i]
 		var r: Rect2 = b["rect"]
 		var id := str(b["id"])
-		var ready := bool(arena.mp_skill_ready(_slot(), id))
+		var idx := int(b["idx"])
+		var ready := bool(arena.mp_skill_ready(_slot(), id)) if arena != null else true
 		var a := 1.0 if ready else 0.4
-		draw_rect(r, Color(0.05, 0.05, 0.1, 0.75 * a))
-		# PLACEHOLDER-icoon 16×16 op (4, 4); magenta kader blijft (geen definitieve art tot Dennis' ja).
+		var col := Color(1, 1, 1, a)
+		var pressed := i == _held_i
+		if knop != null:
+			draw_texture_rect_region(knop, r, frame_region(pressed), col)
+		else:
+			draw_rect(r, Color(0.05, 0.05, 0.1, 0.75 * a))
+			draw_rect(r, Color(PLACEHOLDER, 0.9 * a), false, 1.0)
 		var icon := icon_rect(r)
-		draw_rect(icon, Color(PLACEHOLDER, 0.35 * a))
-		draw_rect(icon, Color(PLACEHOLDER, a), false, 1.0)
-		draw_string(f, icon.position + Vector2(0, 12), "PH", HORIZONTAL_ALIGNMENT_CENTER, ICON_SIZE.x, 8, Color(1, 1, 1, a))
-		draw_rect(r, Color(PLACEHOLDER, 0.9 * a), false, 1.0)
+		var at: AtlasTexture = icon_atlas(cls, idx)
+		if at != null:
+			draw_texture_rect(at, icon, false, col)
+		else:
+			# PLACEHOLDER-fallback (magenta PH) als de sheet of regio ontbreekt.
+			draw_rect(icon, Color(PLACEHOLDER, 0.35 * a))
+			draw_rect(icon, Color(PLACEHOLDER, a), false, 1.0)
+			draw_string(f, icon.position + Vector2(0, 12), "PH", HORIZONTAL_ALIGNMENT_CENTER, ICON_SIZE.x, 8, Color(1, 1, 1, a))
+			if knop != null:
+				draw_rect(r, Color(PLACEHOLDER, 0.9 * a), false, 1.0)
 		# Skill-label onder of naast de knop, niet over het icoon (y+22 viel erin).
 		var lr: Rect2 = b.get("label", Rect2())
 		if lr.size != Vector2.ZERO:

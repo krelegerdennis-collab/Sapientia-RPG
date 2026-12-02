@@ -967,6 +967,7 @@ func _ready() -> void:
 	# MP-split 5b-1b follow-up (Bulwark-range 112 px, S-4 persistente wachtrij; runner-only): of  godot -- --mp5b1followuptest  (scripts/tests/mp_5b1_followup_tests.gd).
 	# MP-split 5b-2 stap 2 (BTN_CAST-input, host mp_cast, FX-puls; runner-only): of  godot -- --mpcasttest  (scripts/tests/mp_cast_tests.gd).
 	# MP-split ring-hide (Ring verborgen in MP, solo houdt Ring; runner-only): of  godot -- --mpringhidetest  (scripts/tests/mp_ring_hide_tests.gd).
+	# MP-split skill-iconen (RPG ART, Dennis 10:02 ja; runner-only): of  godot -- --mpskilliconstest  (scripts/tests/mp_skill_icons_tests.gd).
 	# MP-split snelknop-wisselmenu (Dennis 08:37; runner-only): of  godot -- --mpquickswaptest  (scripts/tests/mp_quick_swap_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
@@ -1178,6 +1179,7 @@ func _ready() -> void:
 			["--mp5b1followuptest", "res://scripts/tests/mp_5b1_followup_tests.gd", "Mp5b1FollowupTest", "mp5b1followuptest"],
 			["--mpcasttest", "res://scripts/tests/mp_cast_tests.gd", "MpCastTest", "mpcasttest"],
 			["--mpringhidetest", "res://scripts/tests/mp_ring_hide_tests.gd", "MpRingHideTest", "mpringhidetest"],
+			["--mpskilliconstest", "res://scripts/tests/mp_skill_icons_tests.gd", "MpSkillIconsTest", "mpskilliconstest"],
 			["--mpquickswaptest", "res://scripts/tests/mp_quick_swap_tests.gd", "MpQuickSwapTest", "mpquickswaptest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
