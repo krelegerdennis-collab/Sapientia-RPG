@@ -179,7 +179,7 @@ func _draw_bars() -> void:
 		bars.draw_rect(Rect2(4, y + 12, 64.0 * r, 2), Color(0.3, 1, 0.4) if r > 0.25 else Color(1, 0.3, 0.3))
 		if act:
 			var c: float = arena.charge
-			bars.draw_rect(Rect2(4, y + 15, 64.0 * c, 2), Color(0.3, 0.9, 1.0) if c >= 1.0 else Color(1.0, 0.8, 0.2))
+			_draw_meter(y, c)
 			var st := float(arena.combat_stamina.current(id)) / float(SomData.STAMINA_MAX)
 			bars.draw_rect(Rect2(4, y + 18, 64, 2), Color(0.05, 0.08, 0.15))
 			bars.draw_rect(Rect2(4, y + 18, 64.0 * st, 2), Color(0.45, 0.75, 1.0))
@@ -200,4 +200,21 @@ func _draw_seat_bars(rows: Array) -> void:
 		var r := float(hp) / float(max_hp)
 		bars.draw_rect(Rect2(4, y + 12, 64, 2), Color(0.2, 0.05, 0.05))
 		bars.draw_rect(Rect2(4, y + 12, 64.0 * r, 2), Color(0.3, 1, 0.4) if r > 0.25 else Color(1, 0.3, 0.3))
+		if row.has("meter"):
+			_draw_meter(y, float(row["meter"]))      # 5b-2 D-3 B1: zelfde balk als solo, waarde uit de host-snapshot
 		y += 21.0
+
+
+## Wapenmeter (solo: lading; MP: meter_ticks): 64 × 2 onder de HP-balk in het heldframe, cyaan als vol.
+func _draw_meter(y: float, c: float) -> void:
+	bars.draw_rect(Rect2(4, y + 15, 64.0 * c, 2), Color(0.3, 0.9, 1.0) if c >= 1.0 else Color(1.0, 0.8, 0.2))
+
+
+## Schermrechthoek (HUD-eenheden) van de volle meterbalk in heldframe-rij i (tests/screenshots).
+func meter_rect(i: int) -> Rect2:
+	return Rect2(bars.position + Vector2(4, 21.0 * i + 15), Vector2(64, 2))
+
+
+## Schermrechthoek van heldframe-rij i.
+func frame_rect(i: int) -> Rect2:
+	return Rect2(bars.position + Vector2(0, 21.0 * i), Vector2(72, 20))

@@ -85,6 +85,7 @@ const CombatRoots := preload("res://scripts/som/combat_roots.gd")
 const CombatStamina := preload("res://scripts/som/combat_stamina.gd")
 const MpRunLedgerC := preload("res://scripts/mp/mp_run_ledger.gd")
 const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
+const MpQuickSkillsC := preload("res://scripts/mp/mp_quick_skills.gd")
 const RING_ACTION := "som_ring"
 const SWITCH_ACTION := "som_switch"
 const DODGE_ACTION := "som_dodge"
@@ -3691,6 +3692,7 @@ func setup_coop(session: Node, roster: Array, local_slot: int) -> void:
 	apply_online_easy_entry()
 	if not coop_sim_host:
 		player.set_analog(func() -> Vector2: return Vector2.ZERO, SomData.MOVE_SPEED)
+	mp_ensure_quick_skills()
 
 
 func _roster_opts_seats(roster: Array) -> bool:
@@ -3955,7 +3957,62 @@ func coop_hud_name(hero_id: String) -> String:
 func coop_hud_rows() -> Array:
 	if seat_controller == null:
 		return []
-	return seat_controller.hud_rows()
+	var rows: Array = seat_controller.hud_rows()
+	if mp_seats_live():
+		for row in rows:
+			row["meter"] = mp_meter_ratio(int(row.get("slot", 0)))      # 5b-2 D-3 B1
+	return rows
+
+
+## 5b-2 D-3 B1: wapenmeter 0..1 voor de HUD (host: eigen telling; gast: laatste snapshot-waarde).
+func mp_meter_ratio(slot: int) -> float:
+	if not mp_seats_live():
+		return 0.0
+	return clampf(float(_mp_st(slot)["meter_ticks"]) / float(MpSkillRulesC.METER_FULL_TICKS), 0.0, 1.0)
+
+
+## 5b-2: per stoel meter + spreuk-CD voor de snapshot-staart (alleen MP-host; anders leeg = geen bytes).
+func _mp_wire_seats() -> Array:
+	var out: Array = []
+	if not mp_seats_live() or not coop_sim_host:
+		return out
+	var keys: Array = _coop_slots.keys()
+	keys.sort()
+	for k in keys:
+		var st := _mp_st(int(k))
+		out.append({"slot": int(k), "meter": int(st["meter_ticks"]), "spell_cd": int(st["spell_cd"])})
+	return out
+
+
+## 5b-2 A2: is deze skill nu bruikbaar volgens de (snapshot-)staat? Alleen voor dimmen; de host beslist.
+func mp_skill_ready(slot: int, skill_id: String) -> bool:
+	var hero := _mp_hero(slot)
+	if hero.is_empty() or int(hero.get("hp", 0)) <= 0:
+		return false
+	var sk := MpSkillRulesC.skill(MpSkillRulesC.class_of(hero), skill_id)
+	if sk.is_empty():
+		return false
+	var st := _mp_st(slot)
+	if MpSkillRulesC.is_spell(sk):
+		return int(st["spell_cd"]) <= 0
+	return int(st["meter_ticks"]) >= MpSkillRulesC.METER_FULL_TICKS
+
+
+## 5b-2 A2: snelknoppen naast Aanval (alleen MP; solo maakt deze node nooit aan).
+var mp_quick: Control = null
+
+
+func mp_ensure_quick_skills() -> Control:
+	if mp_quick != null and is_instance_valid(mp_quick):
+		return mp_quick
+	mp_quick = null
+	if not coop_mode or not mp_seats_live() or hud == null:
+		return null
+	mp_quick = MpQuickSkillsC.new()
+	mp_quick.arena = self
+	var root_c: Node = hud.get("root") if "root" in hud else null
+	(root_c if root_c != null else hud).add_child(mp_quick)
+	return mp_quick
 
 
 func _merge_ai_inputs(inputs: Array, dt: float) -> void:
@@ -4420,7 +4477,29 @@ func coop_poll_local_input() -> Dictionary:
 	var lock_idx := -1
 	if target_lock and target_lock.locked_enemy() != null:
 		lock_idx = _enemy_index(target_lock.locked_enemy())
-	return {"stick": stick, "buttons": buttons, "lock_idx": lock_idx}
+	var out := {"stick": stick, "buttons": buttons, "lock_idx": lock_idx}
+	if _mp_cast_req_frames > 0:          # 5b-2: alleen na mp_request_cast (MP-pad); anders dezelfde rij als voorheen
+		_mp_cast_req_frames -= 1
+		out["buttons"] = buttons | Codec.BTN_CAST
+		out["cast_idx"] = _mp_cast_req_idx
+	return out
+
+
+## 5b-2: lokale cast-aanvraag (positie 1..5 in de eigen klasse-lijst), los van welke HUD hem aanroept.
+## De host beslist (mp_cast); een guest houdt het bit een paar frames vast zodat een 30 Hz-inputpakket
+## het zeker meeneemt. Dubbel aankomen is onschuldig: de tweede wordt door CD/meter geweigerd.
+var _mp_cast_req_idx := 0
+var _mp_cast_req_frames := 0
+
+
+func mp_request_cast(cast_idx: int) -> bool:
+	if not coop_mode or coop_local_slot < 0 or not mp_seats_live():
+		return false
+	if cast_idx < 1 or cast_idx > MpSkillRulesC.CAST_IDX_MAX:
+		return false
+	_mp_cast_req_idx = cast_idx
+	_mp_cast_req_frames = 1 if coop_sim_host else MpSkillRulesC.CAST_HOLD_FRAMES
+	return true
 
 
 ## T1: waar zodra coop_host_step minstens één keer liep (de sessie drijft de host); dan slaat sim_step de
@@ -4507,6 +4586,8 @@ func _apply_coop_input(inp: Dictionary, dt: float) -> void:
 		if hid2 != "":
 			var d := stick if stick.length_squared() > 0.01 else _dodge_facing_dir(hid2)
 			try_active_dodge(hid2, d)
+	if buttons & Codec.BTN_CAST and mp_seats_live():
+		mp_cast_from_input(slot, int(inp.get("cast_idx", 0)), lock_i)
 
 
 func _enemy_index(m: Node) -> int:
@@ -4545,7 +4626,7 @@ func coop_encode_snapshot(tick: int) -> PackedByteArray:
 			"x": int(body.position.x),
 			"y": int(body.position.y),
 			"face": _coop_face_bits(body.facing),
-			"frame": 0,
+			"frame": _mp_fx_frame(int(slot)),
 			"hp": hp,
 			"mp": combat_stamina.wire_stamina(hid),
 			"flags": flags,
@@ -4578,7 +4659,7 @@ func coop_encode_snapshot(tick: int) -> PackedByteArray:
 		for k in wf.keys():
 			row[k] = wf[k]
 		elist.append(row)
-	return Codec.pack_snapshot(tick, players, elist, combat_zones.wire_rows(), combat_roots.wire_rows(_coop_slots))
+	return Codec.pack_snapshot(tick, players, elist, combat_zones.wire_rows(), combat_roots.wire_rows(_coop_slots), _mp_wire_seats())
 
 
 func apply_coop_snapshot(snap: Dictionary) -> void:
@@ -4625,6 +4706,13 @@ func apply_coop_snapshot(snap: Dictionary) -> void:
 				_coop_apply_guest_down(slot, hid, body, int(row.get("flags", 0)))
 	if not coop_sim_host:
 		_coop_guest_ring()
+	if mp_seats_live():
+		for row in snap.get("players", []):
+			_mp_fx_guest_edge(int(row.get("slot", Protocol.NO_SLOT)), int(row.get("frame", 0)))
+		for row in snap.get("mp_seats", []):
+			var st_g := _mp_st(int(row.get("slot", 0)))      # gast simuleert niet: alleen de host-waarde tonen
+			st_g["meter_ticks"] = int(row.get("meter", 0))
+			st_g["spell_cd"] = int(row.get("spell_cd", 0))
 	for row in snap.get("enemies", []):
 		var idx := int(row.get("idx", -1))
 		if idx < 0 or idx >= _enemy_order.size():
@@ -4728,6 +4816,7 @@ func _tick_mp_skills() -> void:
 		var slot := int(k)
 		var st := _mp_st(slot)
 		st["spell_cd"] = maxi(0, int(st["spell_cd"]) - 1)
+		_mp_fx_tick(slot)
 		st["ai_spell_cd"] = maxi(0, int(st["ai_spell_cd"]) - 1)
 		if not _mp_alive(slot):
 			st["bulwark"] = 0          # KO wist Bulwark (I6-6); cooldowns blijven
@@ -4896,7 +4985,109 @@ func mp_cast(slot: int, skill_id: String, lock_idx := -1) -> String:
 	if out == _mp_ok(hero, sk):
 		mp_cast_count[slot] = int(mp_cast_count.get(slot, 0)) + 1
 		st["last_cast_tick"] = _mp_tick
+		_mp_fx_start(slot, skill_id)
 	return out
+
+
+## 5b-2: positie (1..5) in de klasse-lijst van deze stoel -> skill-id ("" = buiten de lijst).
+func mp_skill_id_at(slot: int, cast_idx: int) -> String:
+	var hero := _mp_hero(slot)
+	if hero.is_empty():
+		return ""
+	var list := MpClassData.skills(MpSkillRulesC.class_of(hero))
+	if cast_idx < 1 or cast_idx > list.size():
+		return ""
+	return str(list[cast_idx - 1].get("id", ""))
+
+
+func _mp_skill_idx(slot: int, skill_id: String) -> int:
+	var hero := _mp_hero(slot)
+	if hero.is_empty():
+		return 0
+	var list := MpClassData.skills(MpSkillRulesC.class_of(hero))
+	for i in list.size():
+		if str(list[i].get("id", "")) == skill_id:
+			return i + 1
+	return 0
+
+
+## 5b-2: input-pad naar mp_cast (BTN_CAST + cast_idx). Host-authoritative: CD/MP/meter/ontgrendeling
+## blijven bij mp_cast; een ongeldige positie doet niets.
+func mp_cast_from_input(slot: int, cast_idx: int, lock_idx := -1) -> String:
+	var id := mp_skill_id_at(slot, cast_idx)
+	if id == "":
+		mp_cast_rejected_idx += 1
+		return ""
+	return mp_cast(slot, id, lock_idx)
+
+
+var mp_cast_rejected_idx := 0
+
+## 5b-2 FX-puls: na een geslaagde cast draagt de snapshot-spelersrij `frame` = skillpositie (1..5)
+## gedurende FX_PULSE_TICKS host-ticks (> 1 snapshotinterval bij 20 Hz). De guest speelt de FX op de
+## flank (0 -> n of n -> m). Geen extra pakket, geen protocolwijziging.
+var _mp_fx: Dictionary = {}          # slot -> {"idx": int, "ticks": int}
+var _mp_fx_seen: Dictionary = {}     # guest: slot -> laatst geziene frame-waarde
+## Log van afgespeelde skill-FX (host en guest) voor tests/debug; begrensd.
+var mp_fx_log: Array = []
+signal mp_skill_fx(slot: int, skill_id: String)
+
+
+func _mp_fx_start(slot: int, skill_id: String) -> void:
+	var idx := _mp_skill_idx(slot, skill_id)
+	if idx <= 0:
+		return
+	_mp_fx[slot] = {"idx": idx, "ticks": MpSkillRulesC.FX_PULSE_TICKS}
+	_mp_fx_play(slot, skill_id)
+
+
+func _mp_fx_tick(slot: int) -> void:
+	if not _mp_fx.has(slot):
+		return
+	var f: Dictionary = _mp_fx[slot]
+	f["ticks"] = int(f["ticks"]) - 1
+	if int(f["ticks"]) <= 0:
+		_mp_fx.erase(slot)
+
+
+func _mp_fx_frame(slot: int) -> int:
+	if _mp_fx.is_empty() or not _mp_fx.has(slot):
+		return 0
+	return int(_mp_fx[slot]["idx"]) & 0x0F
+
+
+func _mp_fx_guest_edge(slot: int, frame: int) -> void:
+	if coop_sim_host or slot == Protocol.NO_SLOT:
+		return
+	var prev := int(_mp_fx_seen.get(slot, 0))
+	_mp_fx_seen[slot] = frame
+	if frame == 0 or frame == prev:
+		return
+	var id := mp_skill_id_at(slot, frame)
+	if id != "":
+		_mp_fx_play(slot, id)
+
+
+func _mp_fx_play(slot: int, skill_id: String) -> void:
+	mp_fx_log.append({"slot": slot, "id": skill_id, "tick": _mp_tick})
+	while mp_fx_log.size() > 32:
+		mp_fx_log.pop_front()
+	mp_skill_fx.emit(slot, skill_id)
+	var path := MpClassData.fx_path(skill_id)
+	var body: Node2D = _coop_body(slot)
+	if path == "" or body == null or room == null or not room.has_node("Objects"):
+		return
+	var tex: Texture2D = load(path)
+	if tex == null:
+		return
+	var n := MpSkillRulesC.fx_frames(skill_id)
+	var fw := MpSkillRulesC.fx_frame_w(skill_id, tex.get_width())
+	var fh := tex.get_height()
+	var d := {"sheet": path, "cell": [fw, fh], "frames": n, "ms": MpSkillRulesC.FX_MS, "anchor": [fw / 2, fh]}
+	var fx := SomFx.oneshot(room.get_node("Objects"), d, body.position, "MpSkillFx", Color(1, 1, 1, 0.8))
+	if fx is Sprite2D:
+		var face: Vector2i = body.facing if "facing" in body else Vector2i(1, 0)
+		(fx as Sprite2D).flip_h = MpSkillRulesC.fx_mirror(skill_id, face)
 
 
 func _mp_ok(hero: Dictionary, sk: Dictionary) -> String:

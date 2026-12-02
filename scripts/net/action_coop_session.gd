@@ -34,6 +34,8 @@ var _display: Dictionary = {}
 var _stick := Vector2.ZERO
 var _buttons := 0
 var _lock_idx := -1
+## 5b-2: MP-skillpositie (1..5) bij BTN_CAST; 0 = geen.
+var _cast_idx := 0
 var _peer_to_slot: Dictionary = {}
 var _tick := 0
 var _skip_arena_poll := false
@@ -96,6 +98,10 @@ func attach_arena(p_arena: Node) -> void:
 	arena = p_arena
 	if arena and "coop_ring_no_pause" in arena:
 		arena.coop_ring_no_pause = true
+	# T1-vervolg (5b-2): een host-arena die deze sessie per tick drijft, tikt de wereld vanaf het eerste frame
+	# alleen in coop_host_step (anders kan het eerste frame na setup_coop 1x dubbel tikken).
+	if arena and is_host and arena_drive and "coop_host_driven" in arena and bool(arena.get("coop_sim_host")):
+		arena.coop_host_driven = true
 
 
 func bind_seats(sc: RefCounted) -> void:
@@ -114,6 +120,7 @@ func note_ping_timeout(peer_id: int) -> void:
 func set_local_input(stick: Vector2, attack: bool, ring: bool, lock_tap: bool, lock_idx: int = -1) -> void:
 	_stick = stick
 	_buttons = 0
+	_cast_idx = 0
 	if attack:
 		_buttons |= Codec.BTN_ATTACK
 	if ring:
@@ -121,6 +128,16 @@ func set_local_input(stick: Vector2, attack: bool, ring: bool, lock_tap: bool, l
 	if lock_tap:
 		_buttons |= Codec.BTN_LOCK_TAP
 	_lock_idx = lock_idx
+	_skip_arena_poll = true
+
+
+## 5b-2 (tests/HUD-onafhankelijk): zet BTN_CAST + cast_idx bovenop de handmatige input van set_local_input.
+func set_local_cast(cast_idx: int) -> void:
+	if cast_idx > 0:
+		_buttons |= Codec.BTN_CAST
+	else:
+		_buttons &= ~Codec.BTN_CAST
+	_cast_idx = maxi(0, cast_idx)
 	_skip_arena_poll = true
 
 
@@ -165,6 +182,7 @@ func _poll_local_from_arena() -> void:
 	_stick = inp.get("stick", Vector2.ZERO)
 	_buttons = int(inp.get("buttons", 0))
 	_lock_idx = int(inp.get("lock_idx", -1))
+	_cast_idx = int(inp.get("cast_idx", 0))
 
 
 func _host_frame(delta: float) -> void:
@@ -217,18 +235,21 @@ func poll_result() -> void:
 func _collect_local_input() -> void:
 	if local_slot == Protocol.NO_SLOT:
 		return
-	_inputs.append({
+	var row := {
 		"slot": local_slot,
 		"stick": _stick,
 		"buttons": _buttons,
 		"lock_idx": _lock_idx,
-	})
+	}
+	if _buttons & Codec.BTN_CAST:
+		row["cast_idx"] = _cast_idx      # 5b-2: alleen met het cast-bit (anders dezelfde rij als voorheen)
+	_inputs.append(row)
 
 
 func _send_input_packet() -> void:
 	if _peer == null or local_slot == Protocol.NO_SLOT:
 		return
-	var raw := Codec.pack_wire_input(local_slot, _stick, _buttons, _lock_idx)
+	var raw := Codec.pack_wire_input(local_slot, _stick, _buttons, _lock_idx, _cast_idx)
 	_peer.set_target_peer(Protocol.HOST_PEER_ID)
 	_peer.put_packet(raw)
 
