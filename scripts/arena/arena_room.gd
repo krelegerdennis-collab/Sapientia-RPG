@@ -36,8 +36,8 @@ var _gate: Array[Vector2i] = []
 var _solid: Dictionary = {}
 var invuln_left := 0.0
 var _blink_t := 0.0
-## Gekoppelde ArenaHud (CanvasLayer, laag 30). Alleen gezet in _attach_hud.
-var arena_hud: CanvasLayer
+## Gekoppelde ArenaHud (HudScript, CanvasLayer laag 30). Alleen gezet in _attach_hud.
+var arena_hud: HudScript
 const INVULN := 1.5
 const BLINK := 0.1
 
@@ -349,18 +349,20 @@ func _attach_hud() -> void:
 	var arena := gs.get_node_or_null("ArenaRun")
 	if arena == null:
 		return
-	var hud: CanvasLayer = HudScript.new()
+	var hud: HudScript = HudScript.new()
 	hud.name = ARENA_HUD_NAME
 	add_child(hud)
 	hud.bind(arena)
 	arena_hud = hud
 
 
-## ArenaHud blijft in de boom tijdens lobby/wave (laag 30), maar alleen het
-## keuze-/resultaatpaneel is een blokkerend scherm. We hergebruiken map.gd
-## screen_open(): als het paneel dicht is, verbergen we de HUD even voor die
-## check, zodat latere wijzigingen in map.gd (drempel, uitzonderingen) meeliften.
-## De zichtbaarheid wordt in dezelfde aanroep teruggezet. (Dennis 2 dec 2026)
+## ArenaHud (laag 30) blijft als kind in de boom tijdens lobby/wave; alleen het
+## keuze-/resultaatpaneel is een blokkerend scherm. Deze override roept
+## super.screen_open() (map.gd) aan. Is het paneel dicht en de HUD zichtbaar,
+## dan zetten we arena_hud.visible tijdelijk op false vóór die aanroep (de
+## node blijft in de boom), zodat de laag-30-HUD niet als schermvullend menu
+## telt, en zetten we visible in dezelfde functie weer op true. Drempel en
+## uitzonderingen in map.gd liften zo later mee. (Dennis 2 dec 2026)
 func screen_open() -> bool:
 	var hide_for_super := _arena_hud_attached() and not _arena_hud_panel_open() and arena_hud.visible
 	if hide_for_super:
@@ -378,7 +380,7 @@ func _arena_hud_attached() -> bool:
 func _arena_hud_panel_open() -> bool:
 	if not _arena_hud_attached():
 		return false
-	var panel: CanvasItem = arena_hud.get("panel") as CanvasItem
+	var panel: PanelContainer = arena_hud.panel
 	return panel != null and panel.visible
 
 
