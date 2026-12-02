@@ -134,7 +134,7 @@ func _playtest() -> void:
 	, 30.0)
 	print("INFO  gast-staat: %s" % JSON.stringify(_guest()))
 	check("titel-join: gast start in de co-op-lobby (titel-route)", str(_guest().get("first_scene", "")) == "res://scenes/ui/coop_lobby.tscn")
-	check("titel-join: Join online brengt de gast naar de online hal", str(_guest().get("code_screen_scene", "")) == HAL_SCENE)
+	check("titel-join: Join online brengt de gast naar de online hal", str(_guest().get("code_screen_scene", "")) == "res://scenes/mp/archive_gate.tscn")
 	check("titel-join: gast spreekt protocol v2", int(_guest().get("join_version", 0)) == Protocol.VERSION_ONLINE)
 	check("titel-join: verbonden met de online host (stoel 1)", joined)
 	check("codevak: geen focus meer na Join (toetsenbord dicht)", bool(_guest().get("keyboard_focus_before", false)) and not bool(_guest().get("code_focus_after_submit", true)))
