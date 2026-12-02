@@ -9,6 +9,7 @@ const HALL := "res://scenes/arena/arena_hall.tscn"
 const ReleaseFlags := preload("res://scripts/data/release_flags.gd")
 const Host := preload("res://scripts/arena/arena_host.gd")
 const RunScript := preload("res://scripts/arena/arena_run.gd")
+const ShopScreen := preload("res://scripts/arena/arena_shop_screen.gd")
 const TC := preload("res://scripts/touch_controls.gd")
 
 var failures := 0
@@ -52,6 +53,16 @@ func wait_until(cond: Callable, timeout := 8.0) -> bool:
 
 func _touch() -> Control:
 	return scene().get_node_or_null("TouchControls/Control") as Control if scene() else null
+
+
+func _hud() -> CanvasLayer:
+	return scene().get("arena_hud") as CanvasLayer if scene() else null
+
+
+func _hud_panel(hud: CanvasLayer) -> CanvasItem:
+	if hud == null:
+		return null
+	return hud.get("panel") as CanvasItem
 
 
 func _wait_path(path: String, timeout: float) -> bool:
@@ -112,9 +123,9 @@ func _lobby_with_hud() -> void:
 	var loaded := await _wait_path(LOBBY, 12.0)
 	await pframes(20)
 	check("lobby: geladen", loaded and scene() != null and str(scene().scene_file_path) == LOBBY)
-	var hud := scene().get_node_or_null("ArenaHud") as CanvasLayer
+	var hud := _hud()
 	check("lobby: ArenaHud aanwezig (laag >= 21, de eerdere verberg-trigger)", hud != null and hud.layer >= 21)
-	var panel := hud.find_child("ArenaPanel", true, false) as CanvasItem if hud else null
+	var panel := _hud_panel(hud)
 	check("lobby: keuze-/resultaatpaneel verborgen", panel != null and not panel.visible)
 	check("lobby: screen_open is niet waar (joystick mag blijven)", scene().has_method("screen_open") and not scene().screen_open())
 	var t := _touch()
@@ -133,6 +144,7 @@ func _lobby_with_hud() -> void:
 	player.spawn_hold = false
 	await _assert_joystick_moves(t, player, "lobby", Vector2.UP)
 	await _screenshot("arena_lobby_joystick")
+	await _negative_screens()
 
 
 ## Hal tijdens wave 1, mét ArenaHud (Colosseum-gevecht: analoge joy_raw).
@@ -147,9 +159,9 @@ func _hall_during_wave() -> void:
 	check("hal: geladen", loaded and scene() != null and str(scene().scene_file_path) == HALL)
 	var run: Node = GameState.get_node_or_null("ArenaRun")
 	check("hal: run in wave", run != null and str(run.phase) == RunScript.PHASE_WAVE)
-	var hud := scene().get_node_or_null("ArenaHud") as CanvasLayer
+	var hud := _hud()
 	check("hal: ArenaHud aanwezig (laag >= 21)", hud != null and hud.layer >= 21)
-	var panel := hud.find_child("ArenaPanel", true, false) as CanvasItem if hud else null
+	var panel := _hud_panel(hud)
 	check("hal: keuze-/resultaatpaneel verborgen tijdens de wave", panel != null and not panel.visible)
 	check("hal: screen_open is niet waar", scene().has_method("screen_open") and not scene().screen_open())
 	var t := _touch()
@@ -170,6 +182,78 @@ func _hall_during_wave() -> void:
 	await wait_until(func(): return not GameState.scene_busy() and not GameState.changing_map, 4.0)
 	await _assert_joystick_moves(t, player, "hal", Vector2.UP)
 	await _screenshot("arena_hall_joystick")
+
+
+## Negatieve gevallen: een écht blokkerend scherm houdt de joystick weg.
+func _negative_screens() -> void:
+	var t := _touch()
+	check("negatief: joystick nog aanwezig voor de schermen", t != null)
+	if t == null:
+		return
+	await _assert_hud_phase_hides(t, RunScript.PHASE_CHOICE, "keuze")
+	await _assert_hud_phase_hides(t, RunScript.PHASE_RESULTS, "results")
+	await _assert_shop_hides(t)
+	await _assert_field_menu_hides(t)
+
+
+func _set_run_phase(phase: String) -> bool:
+	var run: Node = GameState.get_node_or_null("ArenaRun")
+	var hud := _hud()
+	if run == null or hud == null:
+		return false
+	run.phase = phase
+	if hud.has_method("_refresh"):
+		hud._refresh(phase)
+	return true
+
+
+func _assert_hud_phase_hides(t: Control, phase: String, tag: String) -> void:
+	check("%s: fase gezet" % tag, _set_run_phase(phase))
+	var panel := _hud_panel(_hud())
+	check("%s: paneel zichtbaar" % tag, panel != null and panel.visible)
+	await pframes(6)
+	check("%s: screen_open is waar" % tag, scene().screen_open())
+	check("%s: joystick verborgen" % tag, t != null and not t.visible)
+	check("%s: terug naar lobby-fase" % tag, _set_run_phase(RunScript.PHASE_LOBBY))
+	await pframes(6)
+	check("%s: paneel weer dicht, joystick terug" % tag,
+			(_hud_panel(_hud()) == null or not _hud_panel(_hud()).visible) and t.visible and not scene().screen_open())
+
+
+func _assert_shop_hides(t: Control) -> void:
+	var shop: CanvasLayer = ShopScreen.new()
+	scene().add_child(shop)
+	await pframes(6)
+	check("winkel: ArenaShopScreen open (laag >= 21)", shop.is_inside_tree() and shop.layer >= 21 and shop.visible)
+	check("winkel: screen_open is waar", scene().screen_open())
+	check("winkel: joystick verborgen", t != null and not t.visible)
+	if shop.has_method("_close"):
+		shop.call("_close")
+	else:
+		shop.queue_free()
+	await pframes(6)
+	check("winkel dicht: screen_open is niet waar, joystick terug",
+			not scene().screen_open() and t.visible)
+
+
+func _assert_field_menu_hides(t: Control) -> void:
+	# FieldMenu staat op laag 20, onder de screen_open-drempel (>= 21) in map.gd.
+	# De joystick verdwijnt via open_field_menu() + de menu_open()-wacht in _process,
+	# niet via screen_open(). We testen dat gedrag; map.gd / field_menu.gd blijven onaangeraakt.
+	if not scene().has_method("open_field_menu"):
+		check("veldmenu: open_field_menu bestaat", false)
+		return
+	scene().open_field_menu()
+	await pframes(6)
+	check("veldmenu: open", scene().has_method("menu_open") and scene().menu_open())
+	check("veldmenu: joystick verborgen", t != null and not t.visible)
+	# Eerlijk: screen_open blijft false omdat FieldMenu.LAYER == 20.
+	check("veldmenu: screen_open blijft false (FieldMenu-laag 20 < 21)", not scene().screen_open())
+	var menu := scene().get_node_or_null("FieldMenu")
+	if menu != null and menu.has_method("close"):
+		menu.close()
+	await pframes(6)
+	check("veldmenu dicht: joystick terug", t.visible and not scene().menu_open())
 
 
 func _assert_joystick_moves(t: Control, player: CharacterBody2D, tag: String, dir: Vector2) -> void:
