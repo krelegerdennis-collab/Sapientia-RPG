@@ -46,6 +46,9 @@ func _init() -> void:
 		del.pressed.connect(_on_delete_pressed.bind(i))
 		row.add_child(del)
 		_delete_buttons.append(del)
+		# 36×25 tekstknop: hoogte 25 is het tikminimum. Het 25×25-frame van
+		# knop_mp_snel.png is voor de gevechts-snelknoppen; zonder tekst is het
+		# op het titelkaartje onduidelijk (BESLUIT RPG FORGE, nit 3).
 		var quick := UiMenu.button("Quick")
 		quick.custom_minimum_size = Vector2(36, TOUCH_H)
 		quick.pressed.connect(_on_quick_pressed.bind(i))
