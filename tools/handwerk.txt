@@ -2897,3 +2897,10 @@ assets/fx/skills/pijlsalvo.png
 assets/fx/skills/pinpijl.png
 assets/fx/skills/ontwijkschot.png
 assets/fx/skills/pijlenregen.png
+# 2026-12-02: P5b-2 MP-skill-iconen (RPG ART, Dennis 10:02 ja, zoals doorgegeven door RPG FORGE)
+assets/ui/icons/mp_skills/warrior.png
+assets/ui/icons/mp_skills/mage.png
+assets/ui/icons/mp_skills/priest.png
+assets/ui/icons/mp_skills/psytech.png
+assets/ui/icons/mp_skills/archer.png
+assets/ui/knop_mp_snel.png
