@@ -42,7 +42,6 @@ const MpQuickSwapPanel := preload("res://scripts/ui/mp_quick_swap_panel.gd")
 const MpQuickLoadoutC := preload("res://scripts/mp/mp_quick_loadout.gd")
 const CoopLobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
 const OnlineHalScript := preload("res://scripts/coop/online_hal.gd")
-const ONLINE_HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 const MpSession := preload("res://scripts/mp/mp_session.gd")
 const BACKDROP := "res://assets/battle/bibliotheek.png"
 const TITLE_MAIN := "res://assets/ui/title_main.png"   # hoofdpagina 384x216 (titel zit in de plaat)
@@ -700,7 +699,7 @@ func _on_mp_play(index: int) -> void:
 	if not GameState.enter_mp(MpSession.new(), true):
 		return
 	set_process(false)
-	get_tree().change_scene_to_file(ONLINE_HALL_SCENE)
+	get_tree().change_scene_to_file(GameState.mp_hub_scene())
 
 
 func _on_mp_create(index: int) -> void:

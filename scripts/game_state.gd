@@ -43,6 +43,8 @@ const WorldStateC := preload("res://scripts/mp/world_state.gd")   # MP-split fas
 const MpSessionC := preload("res://scripts/mp/mp_session.gd")   # MP-split fase 3: sessie + switch
 const MpStoreC := preload("res://scripts/mp/mp_store.gd")   # MP-split fase 4: MP-personages
 const ONLINE_HALL_SCENE := "res://scenes/coop/online_hal.tscn"
+## Fase 7-hub (PLAN §7, D10). Scene bestaat nog niet in deze branch; zie mp_hub_scene().
+const ARCHIVE_GATE_SCENE := "res://scenes/mp/archive_gate.tscn"
 const ScenesData := preload("res://scripts/data/scenes_data.gd")   # v0.22 veldmenu > Scenes
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
@@ -81,19 +83,58 @@ func in_mp() -> bool:
 	return mp != null
 
 
-## Alleen op online hal; titel alleen met expliciet allow_title (vóór scene_load).
+## Geldige MP-scenegrenzen voor enter_mp/exit_mp (R1). Titel alleen met expliciet allow_title.
+## Archive Gate is toegestaan naast de huidige online hal (COMBAT #619, gat in _mp_switch_scene_ok).
 func _mp_switch_scene_ok(allow_title := false) -> bool:
 	if not is_inside_tree():
 		return false
 	var sc: Node = get_tree().current_scene
 	if sc == null:
 		return false
-	var path := String(sc.scene_file_path)
-	if path == ONLINE_HALL_SCENE:
+	return mp_is_allowed_mp_scene(String(sc.scene_file_path), allow_title)
+
+
+func mp_is_allowed_mp_scene(path: String, allow_title := false) -> bool:
+	if path == ONLINE_HALL_SCENE or path == ARCHIVE_GATE_SCENE:
 		return true
 	if allow_title and path == TITLE_SCENE:
 		return true
 	return false
+
+
+func mp_hub_exists() -> bool:
+	return ResourceLoader.exists(ARCHIVE_GATE_SCENE)
+
+
+## Host-authoritatieve hub-bestemming. Gast gebruikt dezelfde resolver (geen protocolwijziging).
+## TEMPORARY ASSUMPTION: zolang archive_gate.tscn ontbreekt, valt dit terug op online_hal.tscn.
+func mp_hub_scene() -> String:
+	if mp_hub_exists():
+		return ARCHIVE_GATE_SCENE
+	return ONLINE_HALL_SCENE
+
+
+## Bestemming voor een host-scene-wissel. Gast volgt hetzelfde pad.
+## Productie: OnlineRunScene-run → hub (`_hub_return_path`). Titel/lobby blijven op `mp_hub_scene()`
+## (zelfde pad zolang archive_gate.tscn ontbreekt, en ook daarna: beide kiezen Archive Gate).
+## Onbekende/onveilige paden worden geweigerd (ok=false). Ontbrekende Archive Gate → fallback naar de hal.
+func mp_resolve_destination(requested: String, allow_title := false) -> Dictionary:
+	var raw := requested.strip_edges()
+	if raw == "" or raw == "hub" or raw == "archive_gate" or raw == ARCHIVE_GATE_SCENE:
+		var path := mp_hub_scene()
+		var missing := not mp_hub_exists()
+		return {
+			"ok": true,
+			"path": path,
+			"fallback": missing,
+			"reason": "missing_archive_gate" if missing else "",
+		}
+	if raw == ONLINE_HALL_SCENE:
+		return {"ok": true, "path": ONLINE_HALL_SCENE, "fallback": false, "reason": ""}
+	if allow_title and raw == TITLE_SCENE:
+		return {"ok": true, "path": TITLE_SCENE, "fallback": false, "reason": ""}
+	return {"ok": false, "path": "", "fallback": false, "reason": "not_allowed"}
+
 
 
 func _facade_player() -> PlayerState:
@@ -969,6 +1010,7 @@ func _ready() -> void:
 	# MP-split ring-hide (Ring verborgen in MP, solo houdt Ring; runner-only): of  godot -- --mpringhidetest  (scripts/tests/mp_ring_hide_tests.gd).
 	# MP-split skill-iconen (RPG ART, Dennis 10:02 ja; runner-only): of  godot -- --mpskilliconstest  (scripts/tests/mp_skill_icons_tests.gd).
 	# MP-split snelknop-wisselmenu (Dennis 08:37; runner-only): of  godot -- --mpquickswaptest  (scripts/tests/mp_quick_swap_tests.gd).
+	# MP-split fase 7-voorbereiding (Archive Gate allow-list; runner-only): of  godot -- --mpp7preptest  (scripts/tests/mp_p7_prep_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -1180,7 +1222,8 @@ func _ready() -> void:
 			["--mpcasttest", "res://scripts/tests/mp_cast_tests.gd", "MpCastTest", "mpcasttest"],
 			["--mpringhidetest", "res://scripts/tests/mp_ring_hide_tests.gd", "MpRingHideTest", "mpringhidetest"],
 			["--mpskilliconstest", "res://scripts/tests/mp_skill_icons_tests.gd", "MpSkillIconsTest", "mpskilliconstest"],
-			["--mpquickswaptest", "res://scripts/tests/mp_quick_swap_tests.gd", "MpQuickSwapTest", "mpquickswaptest"]]:
+			["--mpquickswaptest", "res://scripts/tests/mp_quick_swap_tests.gd", "MpQuickSwapTest", "mpquickswaptest"],
+			["--mpp7preptest", "res://scripts/tests/mp_p7_prep_tests.gd", "MpP7PrepTest", "mpp7preptest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
