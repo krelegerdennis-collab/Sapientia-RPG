@@ -18,7 +18,7 @@ Fase 7 bouwt de MP-hub **Archive Gate**:
 - Eigen kaart en muziekcue.
 - **Eerste borden, alleen: Dungeon gate en Merchant (D10).** Het personage-scherm gaat via de menuknop, niet via een bord (fase 8). Het Colosseum-bord komt pas in fase 12 (D14/P5).
 - Wissels: titel → hub, en run → hub. `GameState.enter_mp` / `exit_mp` alleen op die scenegrenzen (PLAN §2.2, risico R1).
-- Nieuwe runner-suite: `--mparchivegatetest`. Geen regel in `tests.yml`, geen wijziging aan bestaande tests.
+- Nieuwe runner-suite: `--mpp7gatetest`. Geen regel in `tests.yml`, geen wijziging aan bestaande tests.
 - Afhankelijk van fase 3 en 4. Na fase 0–7 is het speelbare moment: eigen personage, dungeon, persistente voortgang. Colosseum en merchant-UI zijn later (fase 11/12).
 - Art (P6): hal, twee borden, koopman-NPC. RPG ART leverde dit in PR #608 (gemerged, paden in `tools/handwerk.txt`). PLAN noemt nog een placeholder (`online_hal`-tegels) tot de art er is; die aanname is **achterhaald**. TileSet `.tres` en hd2d-koppeling horen bij de bouwfase, niet bij dit document.
 
@@ -137,7 +137,7 @@ PLAN §6 regelt disconnect en host-weg, niet expliciet party-wipe in de dungeon.
 |---|---|---|
 | Autoriteit | In een run is de host autoritair (spawn, schade, skills, revive, ledger, bundel). De hub zelf is geen gevechtssim: roster, ready en start zijn het bestaande lobby-protocol (`VERSION_ONLINE = 2`, additieve velden). | FEIT |
 | Scenegrenzen | `enter_mp` / `exit_mp` alleen titel ↔ Archive Gate. Geen switch midden in een run (R1). | FEIT, PLAN §2.2 |
-| Allow-list | `_mp_switch_scene_ok` moet de nieuwe hub-scene kennen (zie §3.1 punt 5). Tests in `--mparchivegatetest`. | FEIT gat in huidige code |
+| Allow-list | `_mp_switch_scene_ok` moet de nieuwe hub-scene kennen (zie §3.1 punt 5). Tests in `--mpp7gatetest`. | FEIT gat in huidige code |
 | Redirect | `online_hal.tscn` blijft bestaan als alias en wijst in MP naar Archive Gate, zodat oude paden en suites niet breken. Solo/LAN-paden buiten MP ongewijzigd. | FEIT intentie PLAN §9 rij 7 |
 | Disconnect in de run | Gast: ACKte vloeren blijven, stoel wordt AI, run gaat door, gast komt in de hub met “Connection lost.” Host weg: run stopt, iedereen met ACKte beloning naar de hub, “The host stopped the run.” | FEIT, PLAN §6 |
 | Disconnect in de hub | PLAN zegt dit niet apart. **VOORSTEL:** geen run, dus geen ledger. De gast is gewoon weg uit de lobby; de host blijft in de hub met de overgebleven stoelen (AI vult pas weer bij de volgende START_GAME). | TEMPORARY ASSUMPTION |
@@ -145,7 +145,7 @@ PLAN §6 regelt disconnect en host-weg, niet expliciet party-wipe in de dungeon.
 | Determinisme | De hub hoeft niet deterministisch te simuleren. Wel: dezelfde roster + seed moet op host en gast dezelfde stoelhelden bouwen (`MpPartyBuilder`, al getest in `--mppartytest`). De run zelf blijft host-sim + snapshot (T1: host tikt de wereld 1× per frame). | FEIT |
 | Background (Android) | Host-pauze beëindigt de sessie; MP-staat gaat nooit naar een verhaal-save (PLAN §6). Terugkeer is de hub of de titel, niet een half bewaarde run. | FEIT |
 
-## 7. Testplan — nieuwe suite `--mparchivegatetest`
+## 7. Testplan — nieuwe suite `--mpp7gatetest`
 
 Alleen registreren in de runner-lijst van `scripts/game_state.gd`. **Geen** regel in `.github/workflows` of `tests.yml`. Geen bestaande test wijzigen. Lokaal naast `--mpsolobaselinetest`.
 
