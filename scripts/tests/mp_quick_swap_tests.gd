@@ -136,7 +136,31 @@ func _data_tests() -> void:
 			MpQuickLoadoutC.load_for(UID, h20) == [4, 2, 3]
 			and int((JSON.parse_string(FileAccess.get_file_as_string(MpQuickLoadoutC.PATH)) as Dictionary)
 					.get("version", 0)) == 1)
+	var first_bak: PackedByteArray = FileAccess.get_file_as_bytes(MpQuickLoadoutC.CORRUPT_PATH)
+	var cf2 := FileAccess.open(MpQuickLoadoutC.PATH, FileAccess.WRITE)
+	check("tweede corrupte quick_slots.json geschreven", cf2 != null)
+	if cf2 != null:
+		cf2.store_string("{\"version\":99,\"chars\":{}}")
+		cf2.close()
+	check("tweede herstel slaagt ook", MpQuickLoadoutC.save_for(UID, h20, [3, 2, 1]))
+	check("bestaande corrupt-backup blijft byte-identiek na tweede herstel",
+			FileAccess.get_file_as_bytes(MpQuickLoadoutC.CORRUPT_PATH) == first_bak
+			and first_bak == PackedByteArray(corrupt_body.to_utf8_buffer()))
+	check("na tweede herstel: vers v1 met de nieuwe slots",
+			MpQuickLoadoutC.load_for(UID, h20) == [3, 2, 1])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MpQuickLoadoutC.CORRUPT_PATH))
+	# Geldig v1-bestand: andere uids blijven, geen quarantaine.
+	var uid2 := "eeee9999"
+	var h20b := _hero("mage", 20, uid2)
+	check("save_for op geldig bestand houdt andere uids",
+			MpQuickLoadoutC.save_for(UID, h20, [4, 2, 3])
+			and MpQuickLoadoutC.save_for(uid2, h20b, [3, 1, 2])
+			and MpQuickLoadoutC.save_for(UID, h20, [2, 3, 4])
+			and MpQuickLoadoutC.load_for(uid2, h20b) == [3, 1, 2]
+			and MpQuickLoadoutC.load_for(UID, h20) == [2, 3, 4])
+	check("geldig bestand maakt geen corrupt-backup",
+			not FileAccess.file_exists(MpQuickLoadoutC.CORRUPT_PATH))
+	MpQuickLoadoutC.erase_for(uid2)
 	MpQuickLoadoutC.erase_for(UID)
 
 

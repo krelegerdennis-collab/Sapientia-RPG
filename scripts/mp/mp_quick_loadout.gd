@@ -128,9 +128,10 @@ static func save_for(uid: String, hero: Dictionary, slots: Array) -> bool:
 		return false
 	var clean := sanitize(hero, slots)
 	var all := load_all()
+	# Alleen bij reason=="corrupt": een geldig v1-bestand wordt nooit in quarantaine gezet of gewist.
 	if not bool(all.get("ok", true)) and str(all.get("reason", "")) == "corrupt":
-		# Backup naar quick_slots.corrupt.json, daarna vers v1-bestand, zodat
-		# de speler niet permanent op "Could not save." vastzit.
+		# Backup naar quick_slots.corrupt.json (bestaande backup niet overschrijven),
+		# daarna vers v1-bestand, zodat de speler niet permanent op "Could not save." vastzit.
 		if not _quarantine_corrupt():
 			return false
 		all = {"ok": true, "chars": {}}
@@ -195,8 +196,13 @@ static func load_all() -> Dictionary:
 	return {"ok": true, "chars": out}
 
 
+## Zet een corrupte quick_slots.json opzij. Bestaande backup niet overschrijven
+## (de eerste is genoeg; een nieuwere corrupte file heeft weinig waarde).
+## Daarna schrijft save_for alsnog een vers v1-bestand.
 static func _quarantine_corrupt() -> bool:
 	if not FileAccess.file_exists(PATH):
+		return true
+	if FileAccess.file_exists(CORRUPT_PATH):
 		return true
 	var ruw := FileAccess.get_file_as_bytes(PATH)
 	MpStoreC._ensure_mp_dir()
