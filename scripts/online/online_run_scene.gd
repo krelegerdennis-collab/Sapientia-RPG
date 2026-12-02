@@ -23,6 +23,7 @@ const UiStyleC := preload("res://scripts/ui/ui_style.gd")
 const THEME := preload("res://assets/theme.tres")
 
 const HALL_SCENE := "res://scenes/coop/online_hal.tscn"
+## Run → hub: GameState.mp_hub_scene() (Archive Gate als die scene bestaat, anders HALL_SCENE).
 const END_HOST_LEFT := "host_left"
 const END_RUN_DONE := Protocol.SESSION_END_RUN_DONE
 const END_RETURN := Protocol.SESSION_END_RETURN_TO_LOBBY
@@ -318,7 +319,7 @@ func _return_to_room(message: String) -> void:
 	Run.stop()
 	OnlineHal.resume_notice = message
 	if is_inside_tree() and get_tree().current_scene == self:
-		get_tree().change_scene_to_file.call_deferred(HALL_SCENE)
+		get_tree().change_scene_to_file.call_deferred(GameState.mp_hub_scene())
 
 
 ## Run-deel van het vertrek: knop weg, gevechtssessie dicht. De lobby blijft (nog) staan.
@@ -361,7 +362,7 @@ func _back_to_hall(message: String, send_leave: bool) -> void:
 	Run.stop()
 	LobbyScreen.hall_message = message
 	if is_inside_tree() and get_tree().current_scene == self:
-		get_tree().change_scene_to_file.call_deferred(HALL_SCENE)
+		get_tree().change_scene_to_file.call_deferred(GameState.mp_hub_scene())
 
 
 # --- MP-split fase 6: beloningen (PLAN §5/§6, D8/D9) ---------------------------
