@@ -5,6 +5,7 @@ extends PanelContainer
 signal play_slot(index: int)
 signal create_slot(index: int)
 signal delete_slot(index: int)
+signal edit_quick(index: int)
 
 const UiMenu := preload("res://scripts/ui/ui_menu.gd")
 const UiStyleC := preload("res://scripts/ui/ui_style.gd")
@@ -18,6 +19,7 @@ var _store: MpStore
 var _rows: VBoxContainer
 var _slot_buttons: Array[Button] = []
 var _delete_buttons: Array[Button] = []
+var _quick_buttons: Array[Button] = []
 
 
 func _init() -> void:
@@ -44,6 +46,11 @@ func _init() -> void:
 		del.pressed.connect(_on_delete_pressed.bind(i))
 		row.add_child(del)
 		_delete_buttons.append(del)
+		var quick := UiMenu.button("Quick")
+		quick.custom_minimum_size = Vector2(36, TOUCH_H)
+		quick.pressed.connect(_on_quick_pressed.bind(i))
+		row.add_child(quick)
+		_quick_buttons.append(quick)
 
 
 func bind_store(store: MpStore) -> void:
@@ -64,11 +71,16 @@ func refresh() -> void:
 			main.text = "%s  (%s)" % [str(row.get("name", "?")), role]
 			del.visible = true
 			del.disabled = false
+			_quick_buttons[i].visible = true
+			_quick_buttons[i].disabled = false
 		else:
 			main.text = "New character"
 			del.visible = false
 			del.disabled = true
 			del.focus_mode = Control.FOCUS_NONE
+			_quick_buttons[i].visible = false
+			_quick_buttons[i].disabled = true
+			_quick_buttons[i].focus_mode = Control.FOCUS_NONE
 	wire_focus_neighbors()
 
 
@@ -83,6 +95,12 @@ func wire_focus_neighbors() -> void:
 			chain.append(del)
 		else:
 			del.focus_mode = Control.FOCUS_NONE
+		var quick := _quick_buttons[i]
+		if quick.visible and not quick.disabled:
+			quick.focus_mode = Control.FOCUS_ALL
+			chain.append(quick)
+		else:
+			quick.focus_mode = Control.FOCUS_NONE
 	if chain.is_empty():
 		return
 	for j in chain.size():
@@ -97,7 +115,13 @@ func wire_focus_neighbors() -> void:
 		if del.visible and not del.disabled:
 			main.focus_neighbor_right = del.get_path()
 			del.focus_neighbor_left = main.get_path()
-			del.focus_neighbor_right = del.get_path()
+			var quick := _quick_buttons[i]
+			if quick.visible and not quick.disabled:
+				del.focus_neighbor_right = quick.get_path()
+				quick.focus_neighbor_left = del.get_path()
+				quick.focus_neighbor_right = quick.get_path()
+			else:
+				del.focus_neighbor_right = del.get_path()
 		else:
 			main.focus_neighbor_right = main.get_path()
 
@@ -117,3 +141,8 @@ func _on_main_pressed(index: int) -> void:
 func _on_delete_pressed(index: int) -> void:
 	if _store != null and _store.has_slot(index):
 		delete_slot.emit(index)
+
+
+func _on_quick_pressed(index: int) -> void:
+	if _store != null and _store.has_slot(index):
+		edit_quick.emit(index)
