@@ -1,0 +1,85 @@
+# T1 – dubbele wereld-tick op de online host
+
+Status: **DRAFT-PR, NIET MERGEN.** Of de host-tempo-verandering erin mag, is aan **Dennis** (zie "Tempo-risico").
+Basis: `feature/mp-split` @ 414682ef. Bevinding en meting: RPG COMBAT, review #613 (T1). Runner-only suite: `--mphosttest`
+(`scripts/tests/mp_host_tick_tests.gd`, geen tests.yml-rij).
+
+## Oorzaak
+
+Op de online host draaien per echt frame twee tickpaden die dezelfde wereld-systemen tikken:
+
+| pad | route | wat het tikt |
+|---|---|---|
+| A | `SomArena._process` → `advance` → `sim_step` (som_arena.gd:870-927) | wereld + eigen invoer |
+| B | `ActionCoopSession._process` → `_host_frame` → `arena.coop_host_step(inputs, TICK_DT)` (som_arena.gd:4416-4445; alleen als `arena_drive`) | wereld + alle stoelen |
+
+`_process` keert alleen voor een **gast** vroeg terug (`coop_mode and not coop_sim_host`), dus de host draait A én B. Beide tikken (op 414682ef):
+
+| systeem | sim_step | coop_host_step |
+|---|---|---|
+| `target_lock.tick` | :874 | :4423 |
+| `swing_lock` | :876 | :4427 |
+| `_tick_chain` (keten) | :880 | :4432 |
+| `_tick_stamina_and_dodge` | :914 | :4441 |
+| `_tick_perfect_dodge_pre` | :917 | :4433 |
+| `_enemy_ai` (loop) | :919-923 | :4434-4438 |
+| `_tick_zones` / `_tick_roots` | :924 / :925 | :4439 / :4440 |
+| `_sim_world(dt)` | :926 | :4442 |
+| `_tick_perfect_flash_vis` | :927 | :4443 |
+
+Gemeten door COMBAT: **1,972 wereld-ticks per frame** op de host tegen 0,970 solo. Gevolgen vóór de fix: vijanden denken en lopen 2× zo snel,
+zones en roots duren half zo lang in echte tijd, de dodge-rol (13 ticks) en zijn i-frames duren ~7 frames, stamina regenereert 2× zo snel
+(vanaf 0: solo 6 → 21 → 51 na 30/60/120 frames, host 21 → 51 → 100), `swing_lock` loopt 2× zo snel af.
+
+## Fix
+
+`SomArena.sim_step` slaat de wereld-systemen over als `coop_mode and coop_sim_host and coop_host_driven`:
+
+* overgeslagen (tikken alleen nog in `coop_host_step`): `target_lock`, `swing_lock`, keten (`_tick_chain`), `_tick_perfect_dodge_pre`,
+  vijand-AI, `_tick_zones`, `_tick_roots`, `_tick_stamina_and_dodge`, `_sim_world`, `_tick_perfect_flash_vis`.
+* **blijft in sim_step**: de klok (`clock.tick` → `sim_tick`, `sim_ticked`), `charge` en `_full_ticks`, i-frames (`CombatSim.tick_down(iframes)`),
+  de invoer van de host zelf (`_pending`: wissel/dodge/aanval/zwaar/cast, ring-wachtrij, allies), `_tick_stagger`, `_tick_signatures`,
+  `_tick_hitreact`. Die bestaan alleen in sim_step; zonder sim_step werkt de eigen invoer van de host niet (`_pending` wordt alleen daar
+  verwerkt) en loopt `sim_tick` niet.
+* volgorde in sim_step is verder ongewijzigd (ook voor solo: stamina → stagger → signatures → pre-dodge → hitreact → AI …).
+
+**`coop_host_driven`** (nieuw lid, `false` standaard): `coop_host_step` zet hem op `true`; `setup_coop` wist hem. Redenen: (1) solo/Classic
+hebben `coop_mode == false` en raken de nieuwe takken nooit, dus **byte-identiek** (mpsolobaselinetest-goldens ongewijzigd); (2) een co-op-host
+die niet door de sessie gedreven wordt (bestaande tests die alleen `sim_step`/`step_ticks` op een co-op-host draaien, `arena_drive == false`)
+tikt de wereld nog gewoon in `sim_step`, anders zou de wereld daar stilstaan. Een gast tikt nooit (`_process` keert vroeg terug, `coop_host_step` doet niets).
+
+## Taunt-klok (`page_threat.taunt` vs `_mp_tick`)
+
+Vóór de fix: `enemies[m]["mp_taunt"].until` rekende in `_mp_tick` (+1 per `coop_host_step`), `page_threat.taunt(slot, sim_tick)` en
+`page_threat.choose(..., sim_tick)` in `sim_tick` (+1 per `sim_step`). Met de dubbele tick liep `sim_tick` 1× per frame en `_mp_tick` 1× per frame
+maar de rest van de wereld 2×; na de fix lopen beide klokken exact +1 per host-frame, maar het blijven twee tellers die uit elkaar kunnen
+raken (`sim_tick` loopt ook in `_busy_anim_step` als de arena niet actief is, `_mp_tick` niet).
+
+Keuze: **`_mp_tick` is de ene taunt-klok in MP.** Nieuw: `SomArena._threat_tick()` = `_mp_tick` als `mp_seats_live()`, anders `sim_tick`;
+`page_threat.taunt` (som_arena.gd, MP-cast) en `page_threat.choose` (`_page_choose_target`) gebruiken die. Zo delen `mp_taunt` (vijand) en de
+ThreatTable-taunt één klok en één eenheid (ticks van `coop_host_step`).
+Waarom `_mp_tick` en niet `sim_tick`: de bestaande T7-test laat `mp_taunt` verlopen door alleen `_tick_mp_skills()` aan te roepen
+(`_mp_tick`); die test is niet aangepast en `mp_taunt` moet dus op `_mp_tick` blijven. Waarom niet `sim_tick` voor beide: `sim_tick` is
+gekoppeld aan `sim_step` en loopt ook door tijdens inactieve arena (`_busy_anim_step`). Buiten MP (solo/Classic/LAN-co-op zonder MP-stoelen) is `_threat_tick() == sim_tick`: ongewijzigd.
+Grens: de ThreatTable zelf is niet aangeraakt (haar `tick`-parameter blijft een getal van de aanroeper); de page-boss in MP krijgt
+nu dezelfde `_mp_tick` bij `taunt` en `choose`, dus nooit twee klokken in één tabel.
+Getest: sim_tick-delta == _mp_tick-delta over 60 frames, en een taunt van 240 ticks verloopt na 240 echte frames (239 nog actief, 241 verlopen) voor zowel `mp_taunt` als de ThreatTable-taunt.
+
+## Wat de suite (`--mphosttest`, 39 checks) per frame meet (online host vs solo)
+
+stamina vanaf 0 na 30/60/120 frames (15/30/60 = model, host == solo); dodge-rol 13 frames, 28 px, i-frames; vijand-verplaatsing per frame (30 frames → 19,98 px) en
+vijand-AI-ticks (30 per 30 frames); zone 100 → 70 en root 60 → 30 na 30 frames, zone weg na 100 frames; host ≈ 1,00 tick/frame (was 2,00 in
+dezelfde meting met de fix uitgezet: 9 checks rood); `coop_host_driven` (uit na setup_coop, aan na eerste host-stap, gast niet, solo onaangetast, niet-gedreven
+host tikt nog via sim_step); `sim_tick`/i-frames blijven 1 per frame; taunt-klok.
+
+## Tempo-risico (beslissing: Dennis)
+
+De host voelt na deze fix **trager** dan de opgeleverde online-ervaring van nu: alles wat de wereld doet (vijanden, zones, roots, stamina, dodge-rol, `swing_lock`)
+gaat van ~2× naar 1× (= solo). Dat is de bedoeling (solo-tempo is de referentie), maar:
+
+* Alles wat in co-op getuned is op 2× host-tempo wordt trager/moeilijker dan nu: kill-tijden, stamina-druk, zone-/root-duur in echte tijd. Het PR-body noemt
+  welke bestaande suites (coope2etest, easycoopbalanstest, telegraphcooptest, …) hierdoor rood gaan; die zijn **niet** aangepast.
+* Gasten: het tempo komt van de host; een gast ziet dus ook langzamere vijanden (de snapshots volgen de host).
+* Terugdraaien is triviaal (`host_driven := false` in `sim_step`), maar dan is de 2×-bug terug.
+
+Dennis beslist: (a) fix zo mergen en de balans/tests opnieuw tunen op solo-tempo, (b) eerst de balans-getallen aanpassen, of (c) niet mergen.

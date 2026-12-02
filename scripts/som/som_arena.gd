@@ -869,15 +869,20 @@ func _busy_anim_step() -> void:
 ## Eén stap van 1/60 s. Zelfde volgorde als het oude _process.
 func sim_step() -> void:
 	var dt := TICK_DT
+	# T1: een host die door de sessie gedreven wordt (coop_host_step per tick) tikt de wereld daar al; sim_step
+	# slaat die systemen dan over (anders 2 ticks per frame). Solo/Classic: coop_mode == false → ongewijzigd.
+	var host_driven := coop_mode and coop_sim_host and coop_host_driven
 	clock.tick += 1
 	sim_ticked.emit(clock.tick)
-	if target_lock:
+	if target_lock and not host_driven:
 		target_lock.tick(dt)
-	swing_lock = maxf(0.0, swing_lock - dt)
+	if not host_driven:
+		swing_lock = maxf(0.0, swing_lock - dt)
 	charge = CombatSim.charge_after(charge, swing_lock, SomData.CHARGE_AFTER_ANIM, SomData.CHARGE_TIME, dt)
 	_full_ticks = _full_ticks + 1 if charge >= 1.0 else 0
 	CombatSim.tick_down(iframes, dt)
-	_tick_chain()
+	if not host_driven:
+		_tick_chain()
 	if _pending["switch"]:
 		_pending["switch"] = false
 		switch_hero()
@@ -911,11 +916,15 @@ func sim_step() -> void:
 			a.tick(dt)
 			_tick_ally_dodge_ai(a)
 		_tick_ally_heavy()
-	_tick_stamina_and_dodge()
+	if not host_driven:
+		_tick_stamina_and_dodge()
 	_tick_stagger()
 	_tick_signatures()
-	_tick_perfect_dodge_pre()
+	if not host_driven:
+		_tick_perfect_dodge_pre()
 	_tick_hitreact(dt)
+	if host_driven:
+		return        # wereld (vijand-AI, zones, roots, _sim_world, flash) tikt in coop_host_step
 	for m in enemies.keys():
 		if is_instance_valid(m):
 			_enemy_ai(m, dt)
@@ -2224,7 +2233,7 @@ func _page_choose_target(m: Node, e: Dictionary, ranged: bool) -> void:
 		ids.append(slot)
 		if float(row["dist"]) <= 32.0:
 			near.append(slot)
-	var slot := page_threat.choose(ids, near, ranged, sim_tick)
+	var slot := page_threat.choose(ids, near, ranged, _threat_tick())
 	e["page_slot"] = slot
 	e["target"] = str(_coop_slots.get(slot, "")) if slot >= 0 else ""
 
@@ -3649,6 +3658,7 @@ const CoopSeat := preload("res://scripts/coop/coop_seat.gd")
 
 func setup_coop(session: Node, roster: Array, local_slot: int) -> void:
 	coop_mode = true
+	coop_host_driven = false
 	coop_local_slot = local_slot
 	if session != null and "is_host" in session:
 		coop_sim_host = bool(session.is_host)
@@ -4413,9 +4423,15 @@ func coop_poll_local_input() -> Dictionary:
 	return {"stick": stick, "buttons": buttons, "lock_idx": lock_idx}
 
 
+## T1: waar zodra coop_host_step minstens één keer liep (de sessie drijft de host); dan slaat sim_step de
+## wereldsystemen over. Wordt gewist door setup_coop.
+var coop_host_driven := false
+
+
 func coop_host_step(inputs: Array, dt: float) -> void:
 	if not coop_sim_host:
 		return
+	coop_host_driven = true
 	if seat_controller != null:
 		seat_controller.begin_tick(dt)
 		if seat_controller.runs_ai():
@@ -4651,12 +4667,18 @@ static func _coop_face_bits(f: Vector2i) -> int:
 # --- Fase 5b-1: klasse-skills in MP (P5b_SPEC). Alleen actief als mp_seats_live(); solo/Classic raken dit nooit. ---
 # State per stoel (O-1, zoals doorgegeven door RPG FORGE). Integer ticks. Getikt op één pad: coop_host_step.
 var _mp_state: Dictionary = {}
-## Eigen MP-tickteller (coop_host_step); taunt-duur rekent hierin, onafhankelijk van sim_tick.
+## Eigen MP-tickteller (coop_host_step): de ene klok voor taunts in MP (mp_taunt én ThreatTable, zie _threat_tick).
 var _mp_tick := 0
 ## Teller van ALLE mp_cast-aanroepen die slaagden, per stoel (T11: AI en mens door dezelfde ingang).
 var mp_cast_count: Dictionary = {}
 ## Tests/diagnose: hoe vaak _tick_mp_skills liep.
 var mp_skill_ticks := 0
+
+
+## T1: één klok voor taunt-duur. In MP de host-stap-teller (_mp_tick, +1 per coop_host_step), zodat mp_taunt en
+## page_threat.taunt/choose dezelfde maat delen; buiten MP (solo/Classic/LAN-co-op) sim_tick zoals voorheen.
+func _threat_tick() -> int:
+	return _mp_tick if mp_seats_live() else sim_tick
 
 
 func _mp_st(slot: int) -> Dictionary:
@@ -4976,7 +4998,7 @@ func _mp_cast_technique(slot: int, hero: Dictionary, sk: Dictionary) -> String:
 				enemies[m]["mp_taunt"] = {"slot": slot, "until": _mp_tick + int(eff.get("duur_ticks", MpSkillRulesC.TAUNT_TICKS))}
 				var page_fight: Variant = enemies[m].get("page_warden", null)
 				if page_fight != null and page_threat != null:
-					page_threat.taunt(slot, sim_tick)
+					page_threat.taunt(slot, _threat_tick())
 			return _mp_ok(hero, sk)
 		"rondom", "rondom_doel", "vijanden_rond_doel":
 			var center := from
