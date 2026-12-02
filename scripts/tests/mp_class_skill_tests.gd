@@ -786,6 +786,20 @@ func _o10_tests() -> void:
 	GameState.mp.seat_hero(2)["hp"] = 50
 	_st(arena, 1)["bulwark"] = 100
 	check("O-10: actieve Bulwark trekt de vijand (ook als verder weg)", arena._target_for(m) == str(arena._coop_slots[1]))
+	# 5b-1b: Bulwark-aggro-cirkel 112 px (TEMPORARY ASSUMPTION tot fase 10). Bestaande check op 100 px blijft.
+	check("O-10: BULWARK_RANGE_PX == CHASE_RANGE × 16 == 112", RulesC.BULWARK_RANGE_PX == 112
+			and RulesC.BULWARK_RANGE_PX == SomData.CHASE_RANGE * 16)
+	_pos(arena, 0, Vector2(320, 300))      # 20 px, geen Bulwark
+	_pos(arena, 1, Vector2(411, 300))      # 111 px
+	check("O-10: Bulwark op 111 px trekt (range 112)", arena._target_for(m) == str(arena._coop_slots[1]))
+	_pos(arena, 1, Vector2(413, 300))      # 113 px
+	check("O-10: Bulwark op 113 px trekt niet (valt terug op dichtstbijzijnde stoel 0)",
+			arena._target_for(m) == str(arena._coop_slots[0]))
+	check("O-10: ×0,7-buff geldt ook buiten de aggro-range",
+			is_equal_approx(arena._mp_bulwark_mult(str(arena._coop_slots[1])), 0.7))
+	# Bestaande taunt-checks hieronder verwachten stoel 0 ver weg en stoel 2/3 op 60 px.
+	_pos(arena, 0, Vector2(600, 600))
+	_pos(arena, 1, Vector2(400, 300))
 	_st(arena, 1)["bulwark"] = 0
 	arena.enemies[m]["mp_taunt"] = {"slot": 1, "until": arena._mp_tick + 10}
 	check("O-10: taunt wint", arena._target_for(m) == str(arena._coop_slots[1]))

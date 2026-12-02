@@ -12,7 +12,7 @@ Niet in 5b-1 (dat is 5b-2): input-draad `BTN_CAST`/`cast_idx`, FX-puls naar gast
 | `_mp_state[slot]` = `{meter_ticks, spell_cd, bulwark, ai_spell_cd, last_cast_tick}` (per stoel, O-1) | idem |
 | `_tick_mp_skills()`: alleen vanuit `coop_host_step` | idem |
 | `mp_party_slots()`: levende stoelen, oplopend (O-9) | idem |
-| O-10 `_mp_target_for`: taunt → (sig_aggro) → Bulwark → dichtstbijzijnde levende stoel (gelijk → laagste stoel), alleen in MP | idem, haak in `_target_for` |
+| O-10 `_mp_target_for`: taunt → (sig_aggro) → Bulwark binnen 112 px → dichtstbijzijnde levende stoel (gelijk → laagste stoel), alleen in MP | idem, haak in `_target_for` |
 | AI: `_mp_ai_cast(slot)` vanuit `_ai_virtual_inputs` (alleen MP), via dezelfde `mp_cast` | idem |
 | Bulwark ×0,7 in `hit_member` en `hit_member_zone_dot` (alleen MP) | idem |
 | `try_active_dodge(id, dir, free := false)`: `free` slaat alleen de stamina over (Evasive Shot) | idem |
@@ -30,7 +30,7 @@ Niet in 5b-1 (dat is 5b-2): input-draad `BTN_CAST`/`cast_idx`, FX-puls naar gast
 - Doelregels zoals spec §6.1. O-5: vonkstoot/staafstoot/scherpschot cleaven via het bestaande slagpad (`_land`), schildstoot/overbelasting/pinpijl/ontwijkschot raken strikt één doel (dichtstbij in de slagzone).
 - Shield Bash: `KIND_FINISHER` fill 22, knockback 2. Overload: fill ×1,5 = 33 (TEMPORARY ASSUMPTION). Geen Dax-mult op skills.
 - Challenge: alle vijanden binnen 64 px, 240 ticks; bij een baas met `page_threat` ook `ThreatTable.taunt`.
-- Bulwark: ×0,7 inkomend, 180 ticks, opnieuw = verversen, KO wist hem.
+- Bulwark: ×0,7 inkomend (geen afstand), 180 ticks, opnieuw = verversen, KO wist hem. O-10-aggro: cirkel van `BULWARK_RANGE_PX` = `SomData.CHASE_RANGE * 16` = 112 px (TEMPORARY ASSUMPTION tot fase 10; gebouwd in 5b-1b).
 - Slow (Frost Snare, Pinning Arrow): `sig_slow` 90 (bestaand Orion-pad).
 - Evasive Shot: na de treffer gratis dodge weg van het doel (13 ticks, 28 px, 15 i-frames, 0 stamina), dodge-cd 9.
 - Group Heal: elke levende stoel binnen 96 px van de caster (TEMPORARY ASSUMPTION middelpunt).
@@ -78,9 +78,12 @@ Sheets in `assets/fx/skills/` (24 stuks; `uitdaging.png` ontbreekt bewust → `f
 - S-2: T9 (dodge ↔ techniek/spreuk; effecten vallen direct, dus "dodge annuleert de animatie" is N.v.t.; bewezen: treffer valt al, meter/MP komen niet terug, dodge-cd 9), T8 (28 px over 13 ticks), T13 (solo-digest van `use_skill`/`cast_spell`/`quick_cast`, gemeten op @9237a229 en in de suite vastgezet), T14 (9 kapotte skill-rijen → hele bestand geweigerd, niet half laden, na reset weer geladen). Het palet-73-script van ART is extern en niet in de suite.
 - Nits: `lock_idx` wordt pas na de CD/MP/meter-poort gezet; de Evasive-Shot-dodge-cd 9 alleen bij een geslaagde dodge (beide alleen in het MP-pad).
 
+## 5b-1b (Bulwark-range + S-4 persistentie)
+
+- **Bulwark-aggro-range is gebouwd** (voorstel RPG COMBAT, TEMPORARY ASSUMPTION tot fase 10). `MpSkillRules.BULWARK_RANGE_PX` = `SomData.CHASE_RANGE * 16` = 112 (som_data.gd onaangeroerd). Alleen de O-10-pass "dichtstbijzijnde levende stoel met Bulwark" in `_mp_target_for` gebruikt die cirkel, met integer-afstand-kwadraat (`dx*dx+dy*dy <= 112*112`), host-authoritatief. De ×0,7-buff blijft zonder afstand. Vijanden buiten de cirkel houden hun doel / vallen terug op de dichtstbijzijnde levende stoel. Checks in `--mpclassskilltest`: 111 px trekt, 113 px niet, bestaande O-10-check op 100 px blijft groen.
+- **S-4 is persistent.** `mp_local_pending` overleeft een scènewissel in procesgeheugen én een app-kill via `user://mp/pending_rewards.json` (atomisch: tmp + rename via MpStore). Geladen bij scènestart (`_ready`) en opnieuw geprobeerd met dezelfde grant_key (idempotent, geen dubbele uitbetaling). Na een geslaagde apply is de rij en het bestand weg. Corrupt bestand: warning, negeren, geen crash. Checks in `--mprewardtest`.
+
 ## Open punten
-- **Voorstel van RPG COMBAT, NIET gebouwd in #613 (code ongewijzigd; bron `review_613/BULWARK_RANGE.md`).** Bulwark trekt nu vijanden zonder afstandsgrens (volgt O-10 letterlijk).
-  - Bulwark-aggro-range (open, voorstel COMBAT, TEMPORARY ASSUMPTION tot fase 10): de ×0,7-buff blijft op de caster zonder afstand; alleen O-10-pass "dichtstbijzijnde levende stoel met Bulwark" krijgt een cirkel van `BULWARK_RANGE_PX := 112` (`SomData.CHASE_RANGE * 16`). Vijanden daarbuiten houden hun doel / vallen terug op de dichtstbijzijnde levende stoel. Check in `_mp_target_for` met integer-afstand-kwadraat (`dx*dx+dy*dy <= 112*112`), host-authoritatief. Niet ruimer dan 112 kiezen zonder ook de chase-limiet mee te trekken, anders staart de vijand. Alternatieven: 96 (strakker, breekt de O-10-test op 100 px) of 160 (breder, dode zone 113-160). Test: 111 px wel trekken, 113 px niet; bestaande O-10-check op 100 px blijft groen.
 - Single-target-technieken knockbacken in kijkrichting (`body.facing`), niet weg van de caster: de spec bepaalt dit niet; **richtingsvoorstel from RPG COMBAT pending**; code ongewijzigd.
 
 - Forge: dubbel tickpad op de online host (T1-bevinding).
@@ -93,4 +96,4 @@ Sheets in `assets/fx/skills/` (24 stuks; `uitdaging.png` ontbreekt bewust → `f
 
 `online_run_scene.gd`: de host negeerde de status van `MpProgress.apply` voor de eigen stoel. Nu `mp_apply_local`: `save_failed` → `push_warning` en de bundel blijft in een statische wachtrij (`mp_local_pending`), opnieuw geprobeerd bij de volgende uitbetaling en aan het eind van de run, met dezelfde grant_key (idempotent). `rejected` → warning en vervalt. De eigen stoel stuurt geen ACK. Checks in `--mpclassskilltest`.
 
-**Let op (S-4): geen persistentie.** `mp_local_pending` is een statische wachtrij in procesgeheugen: hij overleeft scènewissels binnen één app-run, maar **niet** een app-kill of Android-procesdood; dan is de wachtende bundel weg. Opslaan naar `user://` is een aparte vervolg-PR.
+S-4 (persistentie, gebouwd in 5b-1b): de wachtrij staat ook in `user://mp/pending_rewards.json` en overleeft een app-kill; zie §5b-1b hierboven.

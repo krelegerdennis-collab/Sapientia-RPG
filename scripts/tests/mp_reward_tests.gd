@@ -313,6 +313,70 @@ func _progress() -> void:
 	_restore_progress()
 
 
+# --- S-4: host-wachtrij persistent over een app-kill -----------------------------
+
+func _pending_queue() -> void:
+	_backup_progress()
+	var RunScene: GDScript = load("res://scripts/online/online_run_scene.gd")
+	var path := MpStoreC.PENDING_PATH
+	var had := FileAccess.file_exists(path)
+	var saved := FileAccess.get_file_as_bytes(path) if had else PackedByteArray()
+	MpStoreC._verwijder(path)
+	MpStoreC._verwijder(path + ".tmp")
+	RunScene.mp_local_pending.clear()
+	RunScene._mp_pending_loaded = false
+	var bundle := _mp("easy", 1, 10, 25)
+	var fail := func(_uid: String, _mpv: Dictionary, _key: String) -> Dictionary:
+		return {"status": ProgressC.STATUS_SAVE_FAILED, "record": {}}
+	var st: String = RunScene.mp_apply_local(RunScene.mp_local_pending, UID_HOST, bundle, "pend-k1", fail)
+	check("S-4: save_failed blijft in de statische wachtrij", st == ProgressC.STATUS_SAVE_FAILED
+			and RunScene.mp_local_pending.size() == 1 and str(RunScene.mp_local_pending[0]["key"]) == "pend-k1")
+	check("S-4: wachtrij atomisch naar disk (pending_rewards.json)", FileAccess.file_exists(path)
+			and not FileAccess.file_exists(path + ".tmp"))
+	var disk: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	check("S-4: bestand heeft version 1 en dezelfde grant_key", disk is Dictionary
+			and int((disk as Dictionary).get("version", 0)) == 1
+			and ((disk as Dictionary).get("pending", []) as Array).size() == 1
+			and str(((disk as Dictionary)["pending"] as Array)[0]["key"]) == "pend-k1")
+	# App-kill: geheugen leeg, opnieuw laden.
+	RunScene.mp_local_pending.clear()
+	RunScene._mp_pending_loaded = false
+	RunScene.mp_restore_pending(true)
+	check("S-4: na herladen dezelfde grant_key in de wachtrij", RunScene.mp_local_pending.size() == 1
+			and str(RunScene.mp_local_pending[0]["key"]) == "pend-k1"
+			and str(RunScene.mp_local_pending[0]["uid"]) == UID_HOST)
+	var applied: Array = []
+	var real := func(uid: String, mpv: Dictionary, key: String) -> Dictionary:
+		applied.append(key)
+		return ProgressC.apply(uid, mpv, key)
+	var left: int = RunScene.mp_retry_local(RunScene.mp_local_pending, real)
+	check("S-4: retry past toe met dezelfde grant_key, wachtrij leeg", left == 0
+			and RunScene.mp_local_pending.is_empty() and applied == ["pend-k1"]
+			and int(ProgressC.record(UID_HOST)["gold"]) == 25)
+	var again: Dictionary = ProgressC.apply(UID_HOST, bundle, "pend-k1")
+	check("S-4: dezelfde grant_key is duplicate (geen tweede grant)", str(again["status"]) == "duplicate"
+			and int(ProgressC.record(UID_HOST)["gold"]) == 25)
+	check("S-4: na succes is het bestand weg", not FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".tmp"))
+	# Corrupt bestand: log + negeren, geen crash.
+	MpStoreC._schrijf_tekst(path, "{kapot")
+	var q: Array = [{"uid": "x", "mp": {}, "key": "old"}]
+	RunScene.mp_load_pending(q)
+	check("S-4: corrupt bestand crasht niet, wachtrij leeg", q.is_empty())
+	MpStoreC._verwijder(path)
+	q = [{"uid": "x", "mp": {}, "key": "old"}]
+	RunScene.mp_load_pending(q)
+	check("S-4: ontbrekend bestand = lege wachtrij", q.is_empty())
+	check("S-4: MpStore laat pending_rewards.json toe", MpStoreC.pad_toegestaan(path)
+			and MpStoreC.pad_toegestaan(path + ".tmp") and not MpStoreC.pad_toegestaan("user://pending_rewards.json"))
+	RunScene.mp_local_pending.clear()
+	RunScene._mp_pending_loaded = false
+	MpStoreC._verwijder(path)
+	MpStoreC._verwijder(path + ".tmp")
+	if had:
+		MpStoreC._schrijf_bytes(path, saved)
+	_restore_progress()
+
+
 # --- bundel + ACK via de lobby (D9), disconnect (§6) ---------------------------
 
 func _on_handled(status: String, key: String) -> void:
@@ -430,6 +494,7 @@ func _run() -> void:
 	_level()
 	_ledger()
 	_progress()
+	_pending_queue()
 	_wire()
 	_start_levels()
 	print("RESULT %s (%d goed, %d fouten)" % ["OK" if failures == 0 else "FAIL", passes, failures])
