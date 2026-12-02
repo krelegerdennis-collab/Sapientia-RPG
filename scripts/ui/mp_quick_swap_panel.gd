@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Wisselmenu voor de 3 MP-snelknoppen. Alleen buiten gevecht, op het titel-personagescherm
 ## (BESLUIT Dennis 02-12 08:37, zoals doorgegeven door RPG FORGE).
 ## Engels, zoals de omliggende MP-UI (New character / Del / Back). Skillnamen: MpClassData.skill_name.
-## Iconen: magenta PH-placeholder (art zit in #620, niet in deze branch).
+## Iconen: RPG ART-sheets (zelfde als de snelknoppen, #620); magenta PH alleen als fallback.
 
 signal closed()
 signal loadout_changed()
@@ -14,10 +14,12 @@ const MpStoreC := preload("res://scripts/mp/mp_store.gd")
 const MpQuickLoadoutC := preload("res://scripts/mp/mp_quick_loadout.gd")
 const MpClassDataC := preload("res://scripts/mp/mp_class_data.gd")
 const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
+const QuickSkillsC := preload("res://scripts/mp/mp_quick_skills.gd")
 
 const LAYER := 21
 const TOUCH := UiTouchC.TOUCH_MIN
 const PH := Color(1.0, 0.0, 1.0)
+const ICON_PX := 16
 
 var slot_index := 0
 var _store: MpStore = null
@@ -59,6 +61,9 @@ func _ready() -> void:
 		b.name = "Slot%d" % (i + 1)
 		b.custom_minimum_size = Vector2(TOUCH * 2.0, TOUCH)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.texture_filter = Control.TEXTURE_FILTER_NEAREST
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", ICON_PX)
 		b.pressed.connect(_on_slot_pressed.bind(i))
 		row.add_child(b)
 		_slot_buttons.append(b)
@@ -80,9 +85,11 @@ func _ready() -> void:
 		b.name = "Skill%d" % (i + 1)
 		b.custom_minimum_size = Vector2(TOUCH * 4.0, TOUCH)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.texture_filter = Control.TEXTURE_FILTER_NEAREST
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", ICON_PX)
 		b.pressed.connect(_on_skill_pressed.bind(i + 1))
-		# PH-placeholder naast de Engelse naam (geen art in deze PR).
-		UiMenu.set_label(b, "PH  %s" % MpClassDataC.skill_name(id))
+		UiMenu.set_label(b, MpClassDataC.skill_name(id))
 		skill_row.add_child(b)
 		_skill_buttons.append(b)
 	var back := UiMenu.button("Back")
@@ -115,7 +122,12 @@ func _refresh() -> void:
 		var idx := int(_slots[i]) if i < _slots.size() else 0
 		var id := MpQuickLoadoutC.skill_id_at(_hero, idx)
 		var nm := MpClassDataC.skill_name(id) if id != "" else "—"
-		UiMenu.set_label(b, "PH %d %s" % [i + 1, nm])
+		var slot_icon := _icon_tex(idx)
+		b.icon = slot_icon
+		var slot_label := "%d %s" % [i + 1, nm]
+		if slot_icon == null and idx > 0:
+			slot_label = "PH %s" % slot_label
+		UiMenu.set_label(b, slot_label)
 		b.disabled = false
 		b.modulate = Color(1.2, 1.15, 0.6) if i == _picked else Color.WHITE
 	for i in _skill_buttons.size():
@@ -126,8 +138,32 @@ func _refresh() -> void:
 		b.disabled = not unlocked
 		var used := _slots.has(idx)
 		var mark := "  [slot]" if used else ""
-		UiMenu.set_label(b, "%s  %s%s" % ["PH", MpClassDataC.skill_name(id), mark])
+		var skill_icon := _icon_tex(idx)
+		b.icon = skill_icon
+		var skill_label := "%s%s" % [MpClassDataC.skill_name(id), mark]
+		if skill_icon == null:
+			skill_label = "PH  %s" % skill_label
+		UiMenu.set_label(b, skill_label)
 		b.modulate = Color(0.7, 0.7, 0.7) if not unlocked else Color.WHITE
+
+
+
+func _icon_tex(cast_idx: int) -> Texture2D:
+	var region: Rect2 = QuickSkillsC.icon_region(cast_idx)
+	if region.size == Vector2.ZERO:
+		return null
+	var cls := MpQuickLoadoutC.class_of(_hero)
+	var sheet: Variant = QuickSkillsC.SHEETS.get(cls, null)
+	if not (sheet is Texture2D):
+		return null
+	var tex: Texture2D = sheet
+	if tex.get_width() < int(region.end.x) or tex.get_height() < int(region.end.y):
+		return null
+	var at := AtlasTexture.new()
+	at.atlas = tex
+	at.region = region
+	at.filter_clip = true
+	return at
 
 
 func _on_slot_pressed(i: int) -> void:
