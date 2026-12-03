@@ -229,6 +229,10 @@ func coop_shutdown_session() -> void:
 
 func coop_end_session(reason: String = "") -> void:
 	var was_guest := coop_is_guest()
+	# Online DLS/Colo-run hoort bij de sessie: host-pauze en andere sessie-einden
+	# mogen geen actieve run achterlaten (go_to_title vangt hetzelfde als vangnet).
+	if OnlineDlsRun.active:
+		OnlineDlsRun.stop()
 	coop_shutdown_session()
 	if coop_is_host() and _coop_lobby != null and _coop_lobby.has_method("broadcast_session_end"):
 		if reason != "":
@@ -1014,6 +1018,7 @@ func _ready() -> void:
 	# MP-split fase 7-voorbereiding (Archive Gate allow-list; runner-only): of  godot -- --mpp7preptest  (scripts/tests/mp_p7_prep_tests.gd).
 	# MP-split #624-nits (gast-wipe MSG_WIPE, guest discard, Q2-ephemera op het echte pad, SESSION_END; runner-only): of  godot -- --mpp7nitstest  (scripts/tests/mp_p7_nits_tests.gd).
 	# MP-split fase 12 PR C Colosseum-bord in de Archive Gate (host-record, caps, gast volgt colo_open; runner-only): of  godot -- --mpcoloboardtest  (scripts/tests/mp_colo_board_tests.gd).
+	# Online-run opruimen na sessie-einde (host-pauze / titel; runner-only): of  godot -- --onlineruncleanuptest  (scripts/tests/online_run_cleanup_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
@@ -1235,7 +1240,8 @@ func _ready() -> void:
 			["--mpcolosseumtest", "res://scripts/tests/mp_colosseum_tests.gd", "MpColosseumTest", "mpcolosseumtest"],
 			["--mpcoloboardtest", "res://scripts/tests/mp_colo_board_tests.gd", "MpColoBoardTest", "mpcoloboardtest"],
 			["--mpcoloruntest", "res://scripts/tests/mp_colo_run_tests.gd", "MpColoRunTest", "mpcoloruntest"],
-			["--mpdungeonmodetest", "res://scripts/tests/mp_dungeon_mode_tests.gd", "MpDungeonModeTest", "mpdungeonmodetest"]]:
+			["--mpdungeonmodetest", "res://scripts/tests/mp_dungeon_mode_tests.gd", "MpDungeonModeTest", "mpdungeonmodetest"],
+			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
@@ -3290,6 +3296,10 @@ func go_to_title(force := false) -> void:
 	som_mode = false
 	if dungeon100_run_active():
 		dungeon100_end_run(true)
+	# Vangnet: een online run moet ook weg als de sessie al eerder is beëindigd
+	# (host-pauze zet de rol leeg vóór RESUMED -> go_to_title).
+	if OnlineDlsRun.active:
+		OnlineDlsRun.stop()
 	changing_map = true
 	dungeon100_floor = 0
 	await Transition.fade_out()
