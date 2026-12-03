@@ -58,6 +58,7 @@ func _tune() -> void:
 					regel += " %s %d%%/%d%%" % [str(r["id"]).trim_prefix("archief_"), roundi(o["win"] * 100.0), roundi(o["loss"] * 100.0)]
 					ws.append(o["win"])
 				print(regel + " | gem %d%%" % roundi(_mean(ws) * 100.0))
+	print("RESULT OK (archief1balans)")
 	get_tree().quit(0)
 
 
@@ -177,6 +178,7 @@ func _meet() -> void:
 		f.close()
 	print(md)
 	print("ARCHIEF1BALANS report: ", out_path)
+	print("RESULT OK (archief1balans)")
 	get_tree().quit(0)
 
 
