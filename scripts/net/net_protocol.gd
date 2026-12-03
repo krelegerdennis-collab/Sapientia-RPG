@@ -45,6 +45,9 @@ const CTRL_AI := "ai"
 ## P5 Colosseum PR B: capability in HELLO (optioneel veld "caps"; VERSION_ONLINE blijft 2). Alleen een peer
 ## die "colo" aankondigt krijgt COLO_STATE of een START_GAME met "colo". Oude builds sturen geen caps.
 const CAP_COLO := "colo"
+## MP fase 10: deze build start Normal/Hard echt (oude builds vallen voor die modi terug op Easy = desync).
+## De host start Normal/Hard alleen als elke menselijke gast "modes" aankondigt.
+const CAP_MODES := "modes"
 
 const JOIN_TIMEOUT_SEC := 5.0
 const JOIN_TICK_CAP_SEC := 0.1

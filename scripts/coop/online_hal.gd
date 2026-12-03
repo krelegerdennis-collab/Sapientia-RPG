@@ -25,6 +25,7 @@ const THEME := preload("res://assets/theme.tres")
 const Run := preload("res://scripts/online/online_dls_run.gd")
 const MpColoRulesC := preload("res://scripts/mp/mp_colo_rules.gd")
 const MpProgressC := preload("res://scripts/mp/mp_progress.gd")
+const MpModeRulesC := preload("res://scripts/mp/mp_mode_rules.gd")
 const RUN_SCENE := "res://scenes/online/online_run.tscn"
 ## Reden in SESSION_END als de host de kamer of de run verlaat.
 const END_HOST_LEFT := "host_left"
@@ -40,7 +41,11 @@ const NOTICE_SEC := 5.0
 
 const TRIAL_SIM := "dls"
 const TRIAL_MODE := "easy"
+## Buiten MP (en zonder voortgang) blijven deze modi dicht. In MP beslist mode_locked() (fase 10).
 const LOCKED_MODES: PackedStringArray = ["normal", "hard"]
+const MSG_MODE_OLD_GUEST := "A player needs to update the game for this mode."
+const REFUSE_MODE_LOCKED := "locked"
+const REFUSE_MODE_OLD_GUEST := "old_guest"
 const WALK_SPEED := 64.0
 const BOARD_REACH := 40.0
 const BALLOON_SEC := 1.2
@@ -71,6 +76,8 @@ var _row: HBoxContainer
 var _picker: HBoxContainer
 var _code_label: Label
 var _mode_label: Label
+## Fase 10: waarom de laatste press_start() weigerde ("" = niet geweigerd). Voor HUD en tests.
+var start_refused := ""
 var _ready_btn: Button
 var _start_btn: Button
 var _leave_btn: Button
@@ -256,9 +263,30 @@ func mode_button_enabled(mode: String) -> bool:
 func try_select_mode(mode: String) -> bool:
 	if lobby == null or not lobby.is_host:
 		return false
-	if mode != TRIAL_MODE:
+	if OnlineDlsModes.floors(mode) <= 0 or mode_locked(mode):
 		return false
-	return lobby.select_sim(TRIAL_SIM, TRIAL_MODE)
+	return lobby.select_sim(TRIAL_SIM, mode)
+
+
+## Fase 10 (D13): Normal na Easy verdieping 10, Hard na Normal verdieping 10. Alleen in MP; daarbuiten
+## blijft LOCKED_MODES gelden (solo/oude online-hal byte-gelijk).
+## TEMPORARY ASSUMPTION: het progress-record van de HOST beslist (MpModeRules.PARTY_RULE); zie
+## docs/mp_split/PHASE10.md "Wacht op Dennis".
+func mode_locked(mode: String) -> bool:
+	if not LOCKED_MODES.has(mode):
+		return false
+	if not GameState.in_mp() or lobby == null:
+		return true
+	return not MpModeRulesC.party_unlocked(mode, lobby.slots, MpProgressC.record(_local_uid()))
+
+
+func _local_uid() -> String:
+	if lobby == null:
+		return ""
+	for row in lobby.slots:
+		if int(row.get("slot", -1)) == lobby.local_slot:
+			return str(row.get("uid", ""))
+	return ""
 
 
 func toggle_ready() -> void:
@@ -279,10 +307,21 @@ func press_start() -> bool:
 		return false
 	if lobby.sim_mode == "":
 		lobby.select_sim(TRIAL_SIM, TRIAL_MODE)
+	var mode := lobby.sim_mode if lobby.sim_mode != "" else TRIAL_MODE
+	# Fase 10: Normal/Hard alleen als het open is en elke gast de modus echt kan starten ("modes").
+	start_refused = ""
+	if mode != TRIAL_MODE:
+		if mode_locked(mode):
+			start_refused = REFUSE_MODE_LOCKED
+			return false
+		if not lobby.modes_capable():
+			start_refused = REFUSE_MODE_OLD_GUEST
+			show_notice(MSG_MODE_OLD_GUEST)
+			return false
 	var body := {
 		"seed": randi() & 0x7FFFFFFF,
-		"mode": lobby.sim_mode if lobby.sim_mode != "" else TRIAL_MODE,
-		"floor": 1,
+		"mode": mode,
+		"floor": MpModeRulesC.start_floor(mode, MpModeRulesC.min_human_level(lobby.slots)) if mode != TRIAL_MODE else 1,
 	}
 	lobby.host_start_game(body)
 	started = true
@@ -609,6 +648,16 @@ func colo_unlocked(mode: String) -> bool:
 	return MpColoRulesC.unlocked_for_record(mode, MpProgressC.record(uid))
 
 
+## Fase 10: mag deze START_GAME-modus echt starten? Easy altijd. Normal/Hard alleen in MP: de host als het
+## open is (mode_locked), de gast volgt de host (die controleerde unlock en "modes"). Buiten MP: dicht.
+func _start_mode_ok(mode: String) -> bool:
+	if not LOCKED_MODES.has(mode):
+		return true
+	if not GameState.in_mp() or lobby == null:
+		return false
+	return not lobby.is_host or not mode_locked(mode)
+
+
 ## Naar de online run (scenes/online/online_run.tscn). De lobby gaat mee via GameState.
 func _launch_run(body: Dictionary) -> void:
 	if lobby == null or not is_inside_tree() or get_tree().current_scene != self:
@@ -619,8 +668,10 @@ func _launch_run(body: Dictionary) -> void:
 		_launch_colo(str(colo.get("mode", "")), int(colo.get("seed", 0)))
 		return
 	var mode := str(body.get("mode", TRIAL_MODE))
-	if OnlineDlsModes.floors(mode) <= 0 or LOCKED_MODES.has(mode):
+	var start_floor := int(body.get("floor", 1))
+	if OnlineDlsModes.floors(mode) <= 0 or not _start_mode_ok(mode):
 		mode = TRIAL_MODE
+		start_floor = 1
 	var seed := int(body.get("seed", 0))
 	if _session != null and is_instance_valid(_session):
 		_session.shutdown(true)
@@ -635,7 +686,7 @@ func _launch_run(body: Dictionary) -> void:
 	GameState.coop_register_lobby(lobby, null)
 	GameState.coop_role = "host" if lobby.is_host else "guest"
 	Run.start(mode, seed)
-	Run.floor_no = clampi(int(body.get("floor", 1)), 1, Run.floors_total())
+	Run.floor_no = clampi(start_floor, 1, Run.floors_total())
 	get_tree().change_scene_to_file(RUN_SCENE)
 
 
@@ -1043,6 +1094,6 @@ func _refresh_hud() -> void:
 		if btn == null:
 			continue
 		var host := lobby != null and lobby.is_host
-		btn.disabled = not host or str(mode_name) != TRIAL_MODE
+		btn.disabled = not host or OnlineDlsModes.floors(str(mode_name)) <= 0 or mode_locked(str(mode_name))
 		var chosen := lobby != null and lobby.sim_mode == str(mode_name)
 		btn.modulate = Color(1.0, 0.95, 0.7) if chosen else Color.WHITE

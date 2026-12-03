@@ -1,0 +1,40 @@
+# MP-split fase 10 — dungeon-modi (Normal/Hard per personage, Hard-start)
+
+Branch `mp-split/p10-dungeon-modes` (basis `feature/mp-split` @ 05a1b767). Besluiten: D13 (Normal na Easy verdieping 10,
+Hard na Normal verdieping 10, per personage) en P8/D15 (Hard start op de rustvloer die bij je level past). Geen
+balanswaarden: de beloningsladder en modusplafonds staan al in `MpRewardRules` (fase 6). Solo byte-identiek.
+
+## Wat het doet
+| Bestand | Inhoud |
+|---|---|
+| `scripts/mp/mp_mode_rules.gd` (nieuw) | `unlocked` / `unlocked_for_record` (D13), `party_unlocked` (party-regel), `min_human_level`, `start_floor` (P8 §3), hook `between_floor_heal_pct` (= 0) |
+| `scripts/coop/online_hal.gd` | `mode_locked(mode)`: alleen in MP leest hij de voortgang; daarbuiten blijft `LOCKED_MODES` gelden. `try_select_mode`, de modusknoppen, `press_start` (unlock + capability + startverdieping) en `_launch_run` (`_start_mode_ok`) gebruiken hem. `start_refused` = reden van de laatste weigering |
+| `scripts/mp/archive_gate.gd` | platen Normal/Hard via `mode_locked` (geen nieuwe art; lock-frame bestond al) |
+| `scripts/net/net_protocol.gd`, `net_codec.gd` | capability `"modes"` in de optionele HELLO-`caps` (VERSION_ONLINE blijft 2) |
+| `scripts/net/lan_lobby.gd` | `modes_capable()` / `all_humans_have_cap(cap)` |
+| `scripts/game_state.gd` | één dispatch-rij `--mpdungeonmodetest` |
+| `scripts/tests/mp_dungeon_mode_tests.gd` (nieuw) | runner-only suite, start zelf de Node-relay |
+
+## Regels
+- **Unlock:** Easy altijd; Normal als `best_floor.easy >= 10`; Hard als `best_floor.normal >= 10` (`MpProgress`, per uid).
+- **Party — TEMPORARY ASSUMPTION (Forge 2026-12-03):** het record van de **host** beslist (`MpModeRules.PARTY_RULE = RULE_HOST`),
+  zoals bij de Colosseum-unlock (PHASE12). Optie (b) staat klaar: `RULE_ALL` eist per menselijke gast `stat.bf`; die sleutel
+  gaat nog niet over de lijn, dus (b) aanzetten = `bf` in de stat-sleutel/roster meesturen + `PARTY_RULE` omzetten.
+- **Hard-start:** hoogste rustvloer r (< 100) met `L*(eff r) <= laagste level van de menselijke stoelen` (stat.lv uit de roster).
+  Allemaal lv 20 → vloer 60. Easy/Normal starten op 1. START_GAME draagt `floor`; de gast leest dat al.
+- **Oude builds:** een build zonder fase 10 zet Normal/Hard in `_launch_run` terug naar Easy (desync). De host start Normal/Hard
+  daarom alleen als elke menselijke gast `"modes"` aankondigt; anders weigert Start met een melding en gaat er niets over de lijn.
+- **Gast:** volgt de host (in MP wordt een START_GAME met Normal/Hard niet meer naar Easy teruggezet). Buiten MP: zoals v1.
+- **Tussen-vloer-herstel op Normal/Hard:** alleen een hook (`between_floor_heal_pct` = 0), COMBAT vraag 3; niemand roept hem aan.
+
+## Wacht op Dennis
+- Party-regel voor de unlock (host-record of elke mens), samen met de Colosseum-unlock (PHASE12 "Wacht op COMBAT / Dennis").
+
+## Wacht op COMBAT
+- Tussen-vloer-herstel op Normal/Hard (hook). Balans van Normal/Hard op MP-levels (P8 §5, sim).
+
+## Suite
+```bash
+.github/scripts/run_suite.sh mpdungeonmodetest
+```
+De suite schrijft een eigen `user://mp/progress.json` en zet het oude bestand daarna terug.

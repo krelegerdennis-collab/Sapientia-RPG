@@ -884,8 +884,8 @@ static func _whole(v: Variant) -> bool:
 # --- P5 Colosseum PR B: capability en spawn-staart ---------------------------------------
 
 ## Wat deze build kan. Alleen bekende waarden gaan over de draad.
-const LOCAL_CAPS: Array[String] = ["colo"]
-const KNOWN_CAPS: Array[String] = ["colo"]
+const LOCAL_CAPS: Array[String] = ["colo", "modes"]
+const KNOWN_CAPS: Array[String] = ["colo", "modes"]
 const CAPS_MAX := 8
 
 

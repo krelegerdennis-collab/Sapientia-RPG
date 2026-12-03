@@ -1240,6 +1240,26 @@ func row_has_cap(row: Dictionary, cap: String) -> bool:
 	return Codec.has_cap(row, cap)
 
 
+## Host, fase 10: mag een Normal/Hard-run starten? Alleen online (v2) en elke menselijke gast heeft "modes".
+func modes_capable() -> bool:
+	return all_humans_have_cap(Protocol.CAP_MODES)
+
+
+## Host: online (v2) en elke menselijke gast (geen AI, niet de host zelf) heeft deze capability.
+func all_humans_have_cap(cap: String) -> bool:
+	if not is_host or protocol_version != Protocol.VERSION_ONLINE:
+		return false
+	for row in slots:
+		var peer_id := int(row.get("peer_id", 0))
+		if peer_id == Protocol.HOST_PEER_ID or peer_id <= 0:
+			continue
+		if str(row.get("wire_controller", row.get("controller", ""))) == Protocol.CTRL_AI:
+			continue
+		if not row_has_cap(row, cap):
+			return false
+	return true
+
+
 ## Host: mag een Colosseum-run starten? Alleen online (v2) en elke menselijke gast heeft "colo".
 func colo_capable() -> bool:
 	if not is_host or protocol_version != Protocol.VERSION_ONLINE:
