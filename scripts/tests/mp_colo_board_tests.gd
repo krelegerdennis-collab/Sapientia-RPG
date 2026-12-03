@@ -3,6 +3,7 @@ extends Node
 ##   godot --path . -- --mpcoloboardtest
 ## Dekt: bord zichtbaar + dicht zonder host-record, zichtbaar + open met host-record (RULE_HOST, Dennis 2026-12-03 10:56),
 ## gast-record telt niet (gast volgt colo_open op de host-rij), geen "colo"-caps = dicht, solo onaangetast.
+## Review #639: press_start_colo in de Archive Gate weigert een dicht circuit; gast zonder host-record krijgt een NL-melding.
 ## Start zelf de Node-relay voor het echte pad (host publiceert, gast ziet het, Easy-circuit start via START_GAME.colo).
 ## Schrijft een eigen user://mp/progress.json en zet het oude bestand daarna terug. Zie docs/mp_split/PHASE12.md.
 
@@ -177,6 +178,16 @@ func _gate_guest() -> void:
 	gate._refresh_hud()
 	check("gast bij een oude host (geen colo_open): bord zichtbaar, alles dicht", not gate.colo_plate_open("easy") and _board_locked(gate)
 			and pe != null and bool(pe.get("visible")) and _frame_x(pe) == LOCK_X)
+	gate.close_picker()
+	gate.open_colo_panel()
+	check("review #639: gast opent het paneel zonder host-record: Nederlandse melding (host heeft niets vrijgespeeld)",
+			gate._last_notice_kind == "colo_host_locked" and gate.last_notice == "De host heeft deze modus nog niet vrijgespeeld.")
+	(lob.slots[0] as Dictionary)[Protocol.COLO_OPEN_FIELD] = ["easy"]
+	gate.close_picker()
+	gate.last_notice = ""
+	gate._last_notice_kind = ""
+	gate.open_colo_panel()
+	check("review #639: gast met een open circuit krijgt die melding niet", gate._last_notice_kind == "" and gate.last_notice == "")
 	_free_gate(gate, lob)
 
 
@@ -217,6 +228,11 @@ func _relay_flow() -> void:
 	check("alle mensen ready", await _wait(func() -> bool: return host.human_seats_ready()))
 	var got := [false]
 	g1.start_game_received.connect(func() -> void: got[0] = true)
+	check("review #639: press_start_colo weigert een dicht circuit (Normal/Hard), ook als iedereen klaar is",
+			not gate.colo_plate_open("normal") and not gate.press_start_colo("normal") and not gate.press_start_colo("hard")
+			and not gate.press_start_colo("x") and not gate.started)
+	await get_tree().create_timer(0.3).timeout
+	check("review #639: geweigerde start stuurt geen START_GAME", not got[0])
 	gate.open_colo_panel()
 	gate._on_colo_pressed("easy")
 	var st := await _wait(func() -> bool: return got[0])
