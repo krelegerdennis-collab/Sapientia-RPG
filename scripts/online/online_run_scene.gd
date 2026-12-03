@@ -92,6 +92,7 @@ var colo_payouts: Array = []
 var _colo_mons: Dictionary = {}
 var _colo_tiles: Dictionary = {}
 var _colo_order: Array = []
+var _colo_wave_humans := 1
 var _colo_order_wave := 0
 var _colo_last_body: Dictionary = {}
 var _colo_beat := 0.0
@@ -291,6 +292,7 @@ func _on_start_game() -> void:
 func _on_roster_changed() -> void:
 	if session != null and lobby != null:
 		session.sync_roster(lobby.slots)
+	_colo_recount()
 
 
 func _on_member_left(peer_id: int) -> void:
@@ -298,6 +300,7 @@ func _on_member_left(peer_id: int) -> void:
 		session.simulate_peer_drop(peer_id)
 	# P5 Colosseum: alleen die gast is weg (stoel naar AI); de run loopt door, ook als de host alleen is.
 	if Run.is_colo():
+		_colo_recount()
 		return
 	# Host alleen over (de laatste gast is weg): niet alleen in de run blijven, terug naar de kamer.
 	# player_count() en niet remote_link_count(): na een LEAVE staat de relay-link nog even in de lijst.
@@ -674,6 +677,12 @@ func _colo_boot() -> void:
 
 
 ## Host, elk frame: doden/downs bijwerken, batches spawnen, golf afrekenen, pauze, klaar.
+## Host: mensental live houden (gast weg -> stoel AI). Spawn-schaling volgt vanaf de volgende golf.
+func _colo_recount() -> void:
+	if colo != null and lobby != null and is_instance_valid(lobby):
+		colo.set_humans(ColoDirector.count_humans(lobby.slots))
+
+
 func _colo_tick(delta: float) -> void:
 	if colo == null or som == null or not is_instance_valid(som) or room == null:
 		return
@@ -713,7 +722,7 @@ func _colo_host_spawn(batch: Array) -> void:
 		var b: Dictionary = batch[i]
 		var tile: Vector2i = tiles[i] if i < tiles.size() else ColoFloor.SPAWN + Vector2i(0, -3)
 		_colo_tiles[int(b["idx"])] = tile
-		_colo_spawn_one(colo.wave, int(b["idx"]), b["entry"], tile, colo.eff(), colo.humans)
+		_colo_spawn_one(colo.wave, int(b["idx"]), b["entry"], tile, colo.eff(), colo.spawn_humans)
 
 
 func _colo_key(wave: int, idx: int) -> int:
@@ -763,6 +772,8 @@ func _colo_pause_now() -> void:
 func _colo_pay(res: Dictionary) -> void:
 	if not GameState.in_mp() or GameState.mp == null or not GameState.mp.has_seats():
 		return
+	# Mensen die er aan het EINDE van de golf nog zijn (zelfde bron als de gast: count_humans op de rijen).
+	_colo_recount()
 	var rows := ColoDirector.pay_wave(GameState.mp, lobby.slots, Run.mode, int(res["wave"]), colo.humans,
 			int(res["seal_bits"]), bool(res["no_ko_circuit"]))
 	var session_id := absi(Run.run_seed) % 2147483647
@@ -774,7 +785,7 @@ func _colo_pay(res: Dictionary) -> void:
 			mp_apply_local(mp_local_pending, str(r["uid"]), MpRewardRulesC.read_mp(r["mp"]), key)
 		else:
 			lobby.send_mp_reward(int(r["peer_id"]), session_id, _mp_pay_seq, r["mp"])
-	colo_payouts.append({"wave": int(res["wave"]), "rows": rows})
+	colo_payouts.append({"wave": int(res["wave"]), "rows": rows, "humans": colo.humans, "bits": int(res["seal_bits"])})
 
 
 ## Host: COLO_STATE bij elke wijziging (en als hartslag) naar de peers met de capability; banner lokaal.
@@ -829,8 +840,10 @@ func _on_colo_state(state: Dictionary) -> void:
 	if _colo_order_wave != w:
 		_colo_order = MpColoRulesC.spawn_order(_colo_data(), Run.mode, w, Run.run_seed)
 		_colo_order_wave = w
+		# Zelfde regel als de host: mensental per golf vastgezet bij het begin van de golf.
+		_colo_wave_humans = ColoDirector.count_humans(lobby.slots)
 	var eff := MpColoRulesC.wave_eff(MpColoDataC.circuit(_colo_data(), Run.mode).get("eff", []), w)
-	var humans := ColoDirector.count_humans(lobby.slots)
+	var humans := _colo_wave_humans
 	var tiles: Array = sp["tiles"]
 	for i in alive.size():
 		var idx := int(alive[i])

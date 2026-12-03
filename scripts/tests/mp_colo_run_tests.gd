@@ -71,6 +71,7 @@ func _run() -> void:
 	_banner()
 	await _room_and_spawn()
 	await _scene_host_circuit()
+	await _scene_guest_drop()
 	_guards()
 	if await _start_relay():
 		await _relay_flow()
@@ -495,6 +496,104 @@ func _scene_host_circuit() -> void:
 		GameState.exit_mp()
 
 
+# --- gast valt weg midden in een golf (Forge-review #635) ----------------------------------
+
+func _scene_guest_drop() -> void:
+	if GameState.in_mp():
+		GameState.exit_mp()
+	var s := _session(3)
+	GameState.enter_mp(s, true)
+	RunC.start_colo("easy", SEED)
+	var node := (load(RunC.SCENE) as PackedScene).instantiate() as OnlineDlsRoom
+	add_child(node)
+	await get_tree().process_frame
+	var som: SomArena = node.som
+	som.coop_sim_host = true
+	var lob: LanLobby = Lobby.new()
+	lob.is_host = true
+	lob.local_slot = 0
+	lob.slots.assign(_rows())
+	add_child(lob)
+	var rs: OnlineRunScene = RunSceneC.new()
+	rs.room = node
+	rs.som = som
+	rs.lobby = lob
+	rs.colo = DirectorC.create(_data, "easy", SEED, DirectorC.count_humans(lob.slots))
+	rs.colo.start()
+	var guard := 0
+	var dropped := false
+	var drop_ok := false
+	var spawn_kept := false
+	while rs.colo != null and rs.colo.phase != DirectorC.PHASE_DONE and guard < 4000:
+		guard += 1
+		rs._colo_tick(0.5)
+		if not dropped and rs.colo.wave == 2 and rs.colo.phase == DirectorC.PHASE_WAVE and not rs.colo.alive.is_empty():
+			check("voor de drop: 2 mensen, golf 2 spawnt met 2", rs.colo.humans == 2 and rs.colo.spawn_humans == 2)
+			# Zelfde volgorde als LanLobby bij een disconnect: rij weg (roster_changed), dan member_left.
+			lob._remove_peer(2)
+			rs._on_roster_changed()
+			rs._on_member_left(2)
+			dropped = true
+			drop_ok = rs.colo.humans == 1 and not rs.leaving and rs.colo.phase == DirectorC.PHASE_WAVE and RunC.is_colo()
+			spawn_kept = rs.colo.spawn_humans == 2
+			continue
+		for m in som.enemies.keys():
+			if is_instance_valid(m):
+				som._defeat_enemy(m)
+				break
+	check("gast weg midden in golf 2: run loopt door, humans 2 -> 1 (count_humans op de rijen)", dropped and drop_ok)
+	check("gast weg: lopende golf houdt spawn-schaling 2, nieuwe schaling pas vanaf de volgende golf", spawn_kept)
+	check("gast weg: circuit loopt tot done met de host + AI-stoel", rs.colo.phase == DirectorC.PHASE_DONE and guard < 4000)
+	var w: Dictionary = {}
+	for p in rs.colo_payouts:
+		w[int(p["wave"])] = p
+	var w1: Dictionary = w.get(1, {})
+	var w2: Dictionary = w.get(2, {})
+	var w3: Dictionary = w.get(3, {})
+	check("golf 1 (2 mensen): 2 bundels; golf 2 en later: 1 bundel (de weggevallen gast krijgt niets meer)",
+			(w1.get("rows", []) as Array).size() == 2 and (w2.get("rows", []) as Array).size() == 1
+			and rs.colo_payouts.all(func(p: Dictionary) -> bool: return int(p["wave"]) == 1 or (p["rows"] as Array).size() == 1))
+	check("pay_wave rekent met de mensen aan het EINDE van de golf (golf 1: 2, golf 2: 1)",
+			int(w1.get("humans", 0)) == 2 and int(w2.get("humans", 0)) == 1)
+	var g2 := 0
+	for r in w2.get("rows", []):
+		if int(r["seat"]) == 0:
+			g2 = int(r["gold"])
+	var want1 := int(RulesC.seat_payout("easy", 2, 1, int(w2.get("bits", 0)), false, 1, 0)["gold"])
+	var want2 := int(RulesC.seat_payout("easy", 2, 2, int(w2.get("bits", 0)), false, 1, 0)["gold"])
+	check("bonus% zakt: goud golf 2 = seat_payout met 1 mens (< met 2)", g2 == want1 and want1 < want2)
+	var firsts := 0
+	var waves0: Array = []
+	for p in rs.colo_payouts:
+		for r in p["rows"]:
+			if int(r["seat"]) == 0:
+				waves0.append(int(p["wave"]))
+				if bool(r["first"]):
+					firsts += 1
+	check("geen dubbele eerste-clear: host 10 golven, elk 1x first; weggevallen gast alleen golf 1",
+			waves0 == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] and firsts == 10 and RulesC.seen_best(s, 0, "easy") == 10
+			and RulesC.seen_best(s, 1, "easy") == 1)
+	var d := DirectorC.create(_data, "easy", SEED, 2)
+	d.start()
+	d.set_humans(1)
+	var entry: Dictionary = d.order[0] if not d.order.is_empty() else {}
+	var hp_mid := d.hp_for(entry, 1000)
+	d.begin_wave(2)
+	check("spawn-HP: zelfde golf nog met 2 mensen, volgende golf met 1",
+			hp_mid == DirectorC.hp_for_entry(_data, entry, 1000, 2) and d.hp_for(entry, 1000) == DirectorC.hp_for_entry(_data, entry, 1000, 1)
+			and d.spawn_humans == 1)
+	if is_instance_valid(rs):
+		rs.free()
+	if is_instance_valid(node):
+		node.queue_free()
+	if is_instance_valid(lob):
+		lob.queue_free()
+	await get_tree().process_frame
+	RunC.stop()
+	if GameState.in_mp():
+		GameState.exit_mp()
+
+
 # --- guards -------------------------------------------------------------------------------
 
 func _guards() -> void:
@@ -609,6 +708,19 @@ func _relay_flow() -> void:
 	check("(1) host_start_colo verstuurt START_GAME met colo", host.host_start_colo(Codec.colo_start_body(SEED, "easy")))
 	var st := await _wait(func() -> bool: return started_g1[0])
 	check("(1) gast krijgt START_GAME met colo=1 (read_colo_start)", st and bool(Codec.read_colo_start(g1.start_body)["colo"]))
+	# Host verlaat het circuit: de run is voorbij voor iedereen (SESSION_END naar de gast).
+	var ended: Array = []
+	g1.session_ended.connect(func(why: String) -> void: ended.append(why))
+	RunC.start_colo("easy", SEED)
+	var hrs: OnlineRunScene = RunSceneC.new()
+	hrs.lobby = host
+	hrs.colo = DirectorC.create(_data, "easy", SEED, DirectorC.count_humans(host.slots))
+	hrs.colo.start()
+	hrs.leave()
+	var got_end := await _wait(func() -> bool: return not ended.is_empty())
+	check("host-leave: run voorbij (host verlaat de run, colo-kind gestopt)", hrs.leaving and not RunC.is_colo())
+	check("host-leave: gast krijgt SESSION_END (run eindigt voor iedereen)", got_end and Protocol.session_end_is_soft(str(ended[0])))
+	hrs.free()
 
 
 # --- hulp ---------------------------------------------------------------------------------

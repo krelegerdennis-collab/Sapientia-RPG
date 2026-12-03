@@ -74,6 +74,7 @@ Review-eisen (Forge 2026-12-03): (1) `COLO_STATE` en `START_GAME.colo` pas na de
 | `scripts/som/som_arena.gd` | guard (zie onder) |
 
 - Spawn-staart `sp` = `{alive: [spawn-index…], t: [[x,y]…]}`: zelfstandig (een gast die laat laadt of een pakket mist spawnt wat ontbreekt en ruimt op wat weg is). Strikt gelezen; ongeldig maakt het hele pakket ongeldig.
+- Mensental live (review #635): `MpColoDirector.humans` volgt `count_humans(lobby.slots)` na `roster_changed` / `member_left` en vlak voor `pay_wave` (bonus% = mensen aan het einde van de golf). `spawn_humans` wordt bij `begin_wave` vastgezet: een gast die midden in een golf wegvalt verandert de HP-schaling pas vanaf de volgende golf (de gast zet zijn telling ook per golf vast).
 - Gast-leave in een circuit = **alleen die gast** (`LEAVE`; host geeft de stoel via `simulate_peer_drop` aan AI). De run loopt door, ook als de host alleen overblijft (anders dan de DLS). Host-leave = run voorbij voor iedereen (bestaand).
 - Golven, aantallen, caps, reinforcement, pauze, `h_factor`, `hp_mult`, doelregels en schade komen uit de stub (COMBAT). `dmg` wordt alleen **gelezen** (`MpColoDirector.dmg_mult`), nog niet toegepast. Baas-placeholders spawnen als gewone vijand (`boss=false`) met `hp_mult`, tot COMBAT baas-scripts levert.
 
@@ -81,6 +82,9 @@ Review-eisen (Forge 2026-12-03): (1) `COLO_STATE` en `START_GAME.colo` pas na de
 - `SomArena._mp_credit_kill`: in colo `return out` (geen kill-EXP/-goud in het ledger; de host betaalt per golf). DLS ongewijzigd.
 - `OnlineRunScene.room_exit`: in colo `return` (geen verdiepingen of uitgang-beloning).
 - Gast-opruimen (`_colo_guest_drop`): `SomArena._defeat_enemy` alleen met MP-stoelen en zonder sim-host (geen beloning), anders stil weghalen.
+
+## Later (PR C)
+- Colo-logica uit `online_run_scene.gd` naar een eigen node/script halen (review #635, optioneel punt 3).
 
 ## Wacht op COMBAT / Dennis
 - COMBAT: Control/Tank-events → `MpColoDirector.note_seal`; baas-HP/fasen/aanvallen (stub `hp: null`); schade-factoren toepassen; doelregels interpreteren; `h_factor`-kalibratie; stub `status` → `ready`.

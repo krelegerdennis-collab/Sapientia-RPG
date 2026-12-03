@@ -38,7 +38,11 @@ var wave_down := false
 var circuit_down := false
 ## COMBAT-haak: extra zegel-bits (Control/Tank) voor de huidige golf. Tot COMBAT events levert blijft dit 0.
 var seal_extra := 0
+## Mensen nu in de kamer (live, `set_humans`). pay_wave rekent hiermee aan het einde van de golf.
 var humans := 1
+## Mensen waarmee de HUIDIGE golf spawnt (snapshot bij begin_wave): een gast die midden in een golf
+## wegvalt verandert de HP-schaling pas vanaf de volgende golf.
+var spawn_humans := 1
 
 
 static func create(p_data: Dictionary, p_mode: String, p_seed: int, p_humans: int = 1) -> MpColoDirector:
@@ -47,7 +51,13 @@ static func create(p_data: Dictionary, p_mode: String, p_seed: int, p_humans: in
 	d.mode = p_mode
 	d.run_seed = p_seed
 	d.humans = clampi(p_humans, 1, 4)
+	d.spawn_humans = d.humans
 	return d
+
+
+## Host: live mensental (ColoDirector.count_humans op de lobby-rijen) na roster_changed / member_left.
+func set_humans(n: int) -> void:
+	humans = clampi(n, 1, 4)
 
 
 func valid() -> bool:
@@ -69,6 +79,7 @@ func begin_wave(k: int) -> void:
 	wave_down = false
 	seal_extra = 0
 	pause_left = 0.0
+	spawn_humans = humans
 
 
 func eff() -> int:
@@ -214,7 +225,7 @@ func state_body(spawn: Dictionary = {}) -> Dictionary:
 
 ## Troep/baas-HP: base x hp_mult (stub) x h_factor(mensen). COMBAT kalibreert hp_mult/h_factor in de stub.
 func hp_for(entry: Dictionary, base_max_hp: int) -> int:
-	return hp_for_entry(data, entry, base_max_hp, humans)
+	return hp_for_entry(data, entry, base_max_hp, spawn_humans)
 
 
 ## Zelfde berekening voor host en gast (gast toont alleen; de host-snapshot overschrijft de HP).
