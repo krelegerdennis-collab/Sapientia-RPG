@@ -982,6 +982,8 @@ func _apply_roster_v2(body: Dictionary) -> void:
 		# Review #636: unlock-staat van de host; read_roster_v2 laat hem alleen op de host-rij (wire "local") staan.
 		if seat_row.has(Protocol.MODES_OPEN_FIELD):
 			next[next.size() - 1][Protocol.MODES_OPEN_FIELD] = Codec.sanitize_modes_open(seat_row[Protocol.MODES_OPEN_FIELD])
+		if seat_row.has(Protocol.COLO_OPEN_FIELD):
+			next[next.size() - 1][Protocol.COLO_OPEN_FIELD] = Codec.sanitize_colo_open(seat_row[Protocol.COLO_OPEN_FIELD])
 	slots = next
 	_prune_ready()
 	roster_changed.emit()
@@ -1282,6 +1284,28 @@ func set_host_modes_open(modes: Array) -> bool:
 				_emit_roster()
 			return true
 	return false
+
+
+## Fase 12 PR C: host zet welke Colosseum-circuits deze party kan starten; ROSTER alleen bij een wijziging.
+func set_host_colo_open(modes: Array) -> bool:
+	if not is_host:
+		return false
+	var clean := Codec.sanitize_colo_open(modes)
+	for row in slots:
+		if int(row.get("peer_id", 0)) == Protocol.HOST_PEER_ID and str(row.get("wire_controller", "")) == Protocol.CTRL_LOCAL:
+			var had: Variant = row.get(Protocol.COLO_OPEN_FIELD, null)
+			if had is Array and Codec.sanitize_colo_open(had) == clean:
+				return false
+			row[Protocol.COLO_OPEN_FIELD] = clean
+			if protocol_version == Protocol.VERSION_ONLINE and _peer != null:
+				_emit_roster()
+			return true
+	return false
+
+
+## Fase 12 PR C: Colosseum-circuits die de host open heeft (host-rij). Ontbreekt het veld (oude host): leeg = alles dicht.
+func host_colo_open() -> Array[String]:
+	return Codec.sanitize_colo_open(host_party_row().get(Protocol.COLO_OPEN_FIELD, []))
 
 
 ## Wat de host open heeft (uit de host-rij). Ontbreekt het veld (oude host): leeg = alleen Easy.
