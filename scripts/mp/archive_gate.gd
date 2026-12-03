@@ -37,8 +37,8 @@ const COLO_MODES: Array[String] = ["easy", "normal", "hard"]
 const MSG_COLO_LOCKED := "The Colosseum is locked."
 const MSG_COLO_GUEST := "The host picks the circuit."
 const MSG_COLO_WAIT := "Everyone must be ready first."
-## Review #639: gast opent het paneel terwijl de host nog geen circuit heeft vrijgespeeld (of een oude host is).
-const MSG_COLO_HOST_LOCKED := "De host heeft deze modus nog niet vrijgespeeld."
+## Review #639: shown to a guest opening the panel while the host has no circuit unlocked yet (or is an old host).
+const MSG_COLO_HOST_LOCKED := "The host hasn't unlocked this mode yet."
 const FRAME_NORMAL := 0
 const FRAME_PRESSED := 1
 const FRAME_LOCKED := 2

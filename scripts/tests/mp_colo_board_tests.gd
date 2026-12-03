@@ -3,7 +3,7 @@ extends Node
 ##   godot --path . -- --mpcoloboardtest
 ## Dekt: bord zichtbaar + dicht zonder host-record, zichtbaar + open met host-record (RULE_HOST, Dennis 2026-12-03 10:56),
 ## gast-record telt niet (gast volgt colo_open op de host-rij), geen "colo"-caps = dicht, solo onaangetast.
-## Review #639: press_start_colo in de Archive Gate weigert een dicht circuit; gast zonder host-record krijgt een NL-melding.
+## Review #639: press_start_colo in de Archive Gate weigert een dicht circuit; gast zonder host-record krijgt een eigen melding (Engels, zoals de andere meldingen).
 ## Start zelf de Node-relay voor het echte pad (host publiceert, gast ziet het, Easy-circuit start via START_GAME.colo).
 ## Schrijft een eigen user://mp/progress.json en zet het oude bestand daarna terug. Zie docs/mp_split/PHASE12.md.
 
@@ -180,8 +180,8 @@ func _gate_guest() -> void:
 			and pe != null and bool(pe.get("visible")) and _frame_x(pe) == LOCK_X)
 	gate.close_picker()
 	gate.open_colo_panel()
-	check("review #639: gast opent het paneel zonder host-record: Nederlandse melding (host heeft niets vrijgespeeld)",
-			gate._last_notice_kind == "colo_host_locked" and gate.last_notice == "De host heeft deze modus nog niet vrijgespeeld.")
+	check("review #639: gast opent het paneel zonder host-record: Engelse melding (host heeft niets vrijgespeeld)",
+			gate._last_notice_kind == "colo_host_locked" and gate.last_notice == "The host hasn't unlocked this mode yet.")
 	(lob.slots[0] as Dictionary)[Protocol.COLO_OPEN_FIELD] = ["easy"]
 	gate.close_picker()
 	gate.last_notice = ""
