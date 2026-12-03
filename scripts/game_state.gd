@@ -1216,6 +1216,7 @@ func _ready() -> void:
 			["--coopplaytesttest", "res://scripts/tests/coop_playtest_tests.gd", "CoopPlaytestTest", "coopplaytesttest"],
 			["--coopguesthudsynctest", "res://scripts/tests/coop_guest_hud_sync_tests.gd", "CoopGuestHudSyncTest", "coopguesthudsynctest"],
 			["--coopplaytestgast", "res://scripts/tests/coop_playtest_guest.gd", "CoopPlaytestGast", "coopplaytestgast"],
+			["--coophooktest", "res://scripts/tests/coop_hook_tests.gd", "CoopHookTest", "coophooktest"],
 			["--liveseatloottest", "res://scripts/tests/live_seat_loot_tests.gd", "LiveSeatLootTest", "liveseatloottest"],
 			["--mpsolobaselinetest", "res://scripts/tests/mp_solo_baseline_tests.gd", "MpSoloBaselineTest", "mpsolobaselinetest"],
 			["--playerstatefacadetest", "res://scripts/tests/player_state_facade_tests.gd", "PlayerStateFacadeTest", "playerstatefacadetest"],
