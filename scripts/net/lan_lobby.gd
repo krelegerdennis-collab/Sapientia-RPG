@@ -977,6 +977,8 @@ func _apply_roster_v2(body: Dictionary) -> void:
 			next[next.size() - 1]["stat"] = (seat_row["stat"] as Dictionary).duplicate(true)
 		if seat_row.get("caps", null) is Array:
 			next[next.size() - 1]["caps"] = (seat_row["caps"] as Array).duplicate()
+		if Codec.sanitize_modes_v(seat_row.get(Protocol.MODES_FIELD, null)) > 0:
+			next[next.size() - 1][Protocol.MODES_FIELD] = Codec.sanitize_modes_v(seat_row[Protocol.MODES_FIELD])
 	slots = next
 	_prune_ready()
 	roster_changed.emit()
@@ -1047,6 +1049,12 @@ func _add_online_slot(peer_id: int, seat: int, norm: Dictionary, controller: Str
 		caps = Codec.LOCAL_CAPS.duplicate()
 	if not caps.is_empty():
 		slots[slots.size() - 1]["caps"] = caps
+	# Fase 10: apart veld modes_v (host uit HELLO, gast uit de roster; host-eigen rij = deze build).
+	var mv := Codec.sanitize_modes_v(norm.get(Protocol.MODES_FIELD, null))
+	if peer_id == Protocol.HOST_PEER_ID and controller == Protocol.CTRL_LOCAL:
+		mv = Protocol.MODES_V
+	if mv > 0:
+		slots[slots.size() - 1][Protocol.MODES_FIELD] = mv
 	roster_changed.emit()
 
 
@@ -1240,13 +1248,8 @@ func row_has_cap(row: Dictionary, cap: String) -> bool:
 	return Codec.has_cap(row, cap)
 
 
-## Host, fase 10: mag een Normal/Hard-run starten? Alleen online (v2) en elke menselijke gast heeft "modes".
+## Host, fase 10: mag een Normal/Hard-run starten? Alleen online (v2) en elke menselijke gast heeft modes_v (apart veld).
 func modes_capable() -> bool:
-	return all_humans_have_cap(Protocol.CAP_MODES)
-
-
-## Host: online (v2) en elke menselijke gast (geen AI, niet de host zelf) heeft deze capability.
-func all_humans_have_cap(cap: String) -> bool:
 	if not is_host or protocol_version != Protocol.VERSION_ONLINE:
 		return false
 	for row in slots:
@@ -1255,7 +1258,7 @@ func all_humans_have_cap(cap: String) -> bool:
 			continue
 		if str(row.get("wire_controller", row.get("controller", ""))) == Protocol.CTRL_AI:
 			continue
-		if not row_has_cap(row, cap):
+		if not Codec.has_modes(row):
 			return false
 	return true
 

@@ -46,8 +46,10 @@ const CTRL_AI := "ai"
 ## die "colo" aankondigt krijgt COLO_STATE of een START_GAME met "colo". Oude builds sturen geen caps.
 const CAP_COLO := "colo"
 ## MP fase 10: deze build start Normal/Hard echt (oude builds vallen voor die modi terug op Easy = desync).
-## De host start Normal/Hard alleen als elke menselijke gast "modes" aankondigt.
-const CAP_MODES := "modes"
+## De host start Normal/Hard alleen als elke menselijke gast dit aankondigt. Apart optioneel HELLO/ROSTER-veld
+## `modes_v` (niet in `caps`, die blijft ["colo"]; zie docs/mp_split/PHASE10.md). VERSION_ONLINE blijft 2.
+const MODES_FIELD := "modes_v"
+const MODES_V := 1
 
 const JOIN_TIMEOUT_SEC := 5.0
 const JOIN_TICK_CAP_SEC := 0.1

@@ -10,8 +10,8 @@ balanswaarden: de beloningsladder en modusplafonds staan al in `MpRewardRules` (
 | `scripts/mp/mp_mode_rules.gd` (nieuw) | `unlocked` / `unlocked_for_record` (D13), `party_unlocked` (party-regel), `min_human_level`, `start_floor` (P8 §3), hook `between_floor_heal_pct` (= 0) |
 | `scripts/coop/online_hal.gd` | `mode_locked(mode)`: alleen in MP leest hij de voortgang; daarbuiten blijft `LOCKED_MODES` gelden. `try_select_mode`, de modusknoppen, `press_start` (unlock + capability + startverdieping) en `_launch_run` (`_start_mode_ok`) gebruiken hem. `start_refused` = reden van de laatste weigering |
 | `scripts/mp/archive_gate.gd` | platen Normal/Hard via `mode_locked` (geen nieuwe art; lock-frame bestond al) |
-| `scripts/net/net_protocol.gd`, `net_codec.gd` | capability `"modes"` in de optionele HELLO-`caps` (VERSION_ONLINE blijft 2) |
-| `scripts/net/lan_lobby.gd` | `modes_capable()` / `all_humans_have_cap(cap)` |
+| `scripts/net/net_protocol.gd`, `net_codec.gd` | apart optioneel HELLO/ROSTER-veld `modes_v: 1` (`sanitize_modes_v`, `has_modes`); `caps` blijft exact `["colo"]`; VERSION_ONLINE blijft 2 |
+| `scripts/net/lan_lobby.gd` | rij-vlag `modes_v` (host uit HELLO, gast uit de roster, host-eigen rij = deze build); `modes_capable()` |
 | `scripts/game_state.gd` | één dispatch-rij `--mpdungeonmodetest` |
 | `scripts/tests/mp_dungeon_mode_tests.gd` (nieuw) | runner-only suite, start zelf de Node-relay |
 
@@ -23,7 +23,14 @@ balanswaarden: de beloningsladder en modusplafonds staan al in `MpRewardRules` (
 - **Hard-start:** hoogste rustvloer r (< 100) met `L*(eff r) <= laagste level van de menselijke stoelen` (stat.lv uit de roster).
   Allemaal lv 20 → vloer 60. Easy/Normal starten op 1. START_GAME draagt `floor`; de gast leest dat al.
 - **Oude builds:** een build zonder fase 10 zet Normal/Hard in `_launch_run` terug naar Easy (desync). De host start Normal/Hard
-  daarom alleen als elke menselijke gast `"modes"` aankondigt; anders weigert Start met een melding en gaat er niets over de lijn.
+  daarom alleen als elke menselijke gast `modes_v >= 1` aankondigt; anders weigert Start met een melding en gaat er niets over de lijn.
+
+## Keuze: apart veld `modes_v` i.p.v. `caps` (Forge 2026-12-03, optie B)
+- `modes` in `caps` zou de bestaande check in `--mpcoloruntest` breken (`scripts/tests/mp_colo_run_tests.gd` r. 97:
+  "HELLO van deze build draagt caps [colo]", eist `caps == ["colo"]`). Bestaande tests blijven onaangeraakt, dus een apart
+  optioneel veld `modes_v: 1` in HELLO en op de lobby/roster-rij. Oude builds negeren het (zoals `caps` en `stat`).
+- **Later samenvoegen in `caps` kan**, maar vraagt een aanpassing van die check in r. 97 (bv. `has("colo")`) en daarvoor
+  Dennis' ja. Tot dan: `caps` = Colosseum-capability, `modes_v` = fase-10-modi.
 - **Gast:** volgt de host (in MP wordt een START_GAME met Normal/Hard niet meer naar Easy teruggezet). Buiten MP: zoals v1.
 - **Tussen-vloer-herstel op Normal/Hard:** alleen een hook (`between_floor_heal_pct` = 0), COMBAT vraag 3; niemand roept hem aan.
 

@@ -132,21 +132,37 @@ func _start_floor() -> void:
 
 
 func _caps_and_lobby() -> void:
-	check("deze build kondigt modes aan (CAP_MODES in LOCAL_CAPS, HELLO)", Codec.LOCAL_CAPS.has(Protocol.CAP_MODES)
-			and (Codec.hello_body(Codec.normalize_profile(HOST_PROFILE)).get("caps", []) as Array).has("modes"))
-	check("sanitize_caps houdt modes, gooit onbekend weg", Codec.sanitize_caps(["modes", "MODES", "x", "colo"]) == ["modes", "colo"])
+	var hello := Codec.hello_body(Codec.normalize_profile(HOST_PROFILE))
+	check("HELLO: apart veld modes_v = 1, caps blijft exact [colo]", int(hello.get(Protocol.MODES_FIELD, 0)) == 1
+			and hello.get("caps", []) == ["colo"] and Codec.LOCAL_CAPS == ["colo"])
+	var back := Codec.read_hello_v2(Codec.decode_v2(Codec.encode_v2(Protocol.Kind.HELLO, hello)).get("body", {}))
+	check("HELLO round-trip: modes_v blijft na encode/decode/read_hello_v2", int(back.get(Protocol.MODES_FIELD, 0)) == 1)
+	var old := Codec.normalize_profile(HOST_PROFILE)
+	check("oude HELLO zonder modes_v: geldig, geen modes", not old.has(Protocol.MODES_FIELD) and not Codec.has_modes(old))
+	check("modes_v: alleen geheel getal 1..255", Codec.sanitize_modes_v(1) == 1 and Codec.sanitize_modes_v(1.0) == 1
+			and Codec.sanitize_modes_v(0) == 0 and Codec.sanitize_modes_v(-1) == 0 and Codec.sanitize_modes_v("1") == 0
+			and Codec.sanitize_modes_v(true) == 0 and Codec.sanitize_modes_v(1.5) == 0 and Codec.sanitize_modes_v(999) == 0)
+	check("caps kent geen modes (sanitize_caps gooit het weg)", Codec.sanitize_caps(["modes", "colo"]) == ["colo"])
+	var roster := Codec.roster_body_from_slots([
+		{"slot": 0, "seat": 0, "uid": HOST_UID, "name": "Host", "class": "warrior", "wire_controller": "local",
+			"look": Codec.normalize_profile(HOST_PROFILE)["look"], "caps": ["colo"], Protocol.MODES_FIELD: 1},
+		{"slot": 1, "seat": 1, "uid": "bbbb1111", "name": "Old", "class": "warrior", "wire_controller": "remote",
+			"look": Codec.normalize_profile(HOST_PROFILE)["look"]}])
+	var rows: Array = roster.get("roster", [])
+	check("ROSTER: modes_v mee op de rij die het heeft, niet op de oude", rows.size() == 2 and int((rows[0] as Dictionary).get(Protocol.MODES_FIELD, 0)) == 1
+			and not (rows[1] as Dictionary).has(Protocol.MODES_FIELD))
 	check("VERSION_ONLINE blijft 2", Protocol.VERSION_ONLINE == 2)
 	var lob: LanLobby = Lobby.new()
 	lob.is_host = true
 	lob.protocol_version = Protocol.VERSION_ONLINE
 	lob.slots.assign([
-		{"slot": 0, "peer_id": Protocol.HOST_PEER_ID, "uid": HOST_UID, "wire_controller": "local", "caps": ["colo", "modes"]},
-		{"slot": 1, "peer_id": 7, "uid": "bbbb1111", "wire_controller": "remote", "caps": ["colo", "modes"]},
+		{"slot": 0, "peer_id": Protocol.HOST_PEER_ID, "uid": HOST_UID, "wire_controller": "local", "caps": ["colo"], "modes_v": 1},
+		{"slot": 1, "peer_id": 7, "uid": "bbbb1111", "wire_controller": "remote", "caps": ["colo"], "modes_v": 1},
 		{"slot": 2, "peer_id": 0, "uid": "", "wire_controller": "ai"},
 	])
 	check("modes_capable: alle mensen hebben modes (AI telt niet)", lob.modes_capable())
-	lob.slots[1]["caps"] = ["colo"]
-	check("modes_capable: gast van #635 (alleen colo) = false", not lob.modes_capable() and lob.colo_capable())
+	lob.slots[1].erase("modes_v")
+	check("modes_capable: gast van #635 (alleen caps colo) = false", not lob.modes_capable() and lob.colo_capable())
 	lob.slots[1].erase("caps")
 	check("modes_capable: oude gast zonder caps = false", not lob.modes_capable())
 	lob.is_host = false
@@ -236,10 +252,22 @@ func _relay_flow() -> void:
 	if not full:
 		return
 	var u2 := str(store.get_slot(1).get("uid", ""))
-	# Nagebootste build van #635: alleen "colo", geen "modes".
+	var u1 := str(store.get_slot(0).get("uid", ""))
+	var new_ok := false
+	for row in host.slots:
+		if str(row.get("uid", "")) == u1:
+			new_ok = Codec.has_modes(row) and row.get("caps", []) == ["colo"]
+	check("host-rij van de nieuwe gast: modes_v uit HELLO, caps [colo]", new_ok)
+	var g1_sees := await _wait(func() -> bool:
+		for row in g1.slots:
+			if int(row.get("slot", -1)) == 0 and Codec.has_modes(row):
+				return true
+		return false)
+	check("gast ziet modes_v van de host in de ROSTER", g1_sees)
+	# Nagebootste build van #635: HELLO zonder modes_v.
 	for row in host.slots:
 		if str(row.get("uid", "")) == u2:
-			row["caps"] = ["colo"]
+			row.erase(Protocol.MODES_FIELD)
 	var gate = (load(GATE) as PackedScene).instantiate()
 	gate.auto_lobby = false
 	add_child(gate)
