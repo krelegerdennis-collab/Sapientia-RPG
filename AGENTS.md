@@ -110,7 +110,7 @@ De tabel volgt de matrix in `.github/workflows/tests.yml`; `--relaytest` draait 
 | `--androidbacktest` | `scripts/tests/android_back_tests.gd` | – |
 | `--archief2test` | `scripts/tests/archief2_tests.gd` | – |
 | `--arenaabandontest` | `scripts/tests/arena_abandon_tests.gd` | CI — hal verlaten midden in wave; lobby en poort reset |
-| `--arenaflowtest` | `scripts/tests/arena_flow_tests.gd` | runner-only — Colosseum scene-flow (lobby, hal, deco, handelaar) |
+| `--arenaflowtest` | `scripts/tests/arena_flow_tests.gd` | CI — Colosseum scene-flow (lobby, hal, deco, handelaar) |
 | `--arenajoysticktest` | `scripts/tests/arena_joystick_tests.gd` | CI — touch-joystick zichtbaar en actief in lobby en hal |
 | `--arenatest` | `scripts/tests/arena_tests.gd` | – |
 | `--arenawavesfollowuptest` | `scripts/tests/arena_waves_followup_tests.gd` | – |
