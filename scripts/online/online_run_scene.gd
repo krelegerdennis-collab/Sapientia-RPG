@@ -22,6 +22,17 @@ const LobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
 const UiMenu := preload("res://scripts/ui/ui_menu.gd")
 const UiStyleC := preload("res://scripts/ui/ui_style.gd")
 const THEME := preload("res://assets/theme.tres")
+## P5 Colosseum PR B (alleen als OnlineDlsRun.is_colo(); een DLS-run komt hier niet langs).
+const Codec := preload("res://scripts/net/net_codec.gd")
+const ColoDirector := preload("res://scripts/online/mp_colo_director.gd")
+const ColoFloor := preload("res://scripts/online/online_colo_floor.gd")
+const MpColoRulesC := preload("res://scripts/mp/mp_colo_rules.gd")
+const MpColoDataC := preload("res://scripts/mp/mp_colo_data.gd")
+const MapMonsterScript := preload("res://scripts/dungeon/map_monster.gd")
+const MSG_COLO_DONE := "Circuit cleared. Back at Archive Gate."
+const MSG_COLO_BROKEN := "The Colosseum could not start."
+## Host: COLO_STATE ook zonder wijziging zo vaak opnieuw (seconden), voor wie net klaar is met laden.
+const COLO_HEARTBEAT_SEC := 1.0
 
 const HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 ## Run → hub: GameState.mp_resolve_destination("archive_gate") (host-routing; gast volgt
@@ -71,6 +82,21 @@ const MP_PENDING_VERSION := 1
 static var mp_local_pending: Array = []
 static var _mp_pending_loaded := false
 
+## P5 Colosseum. Host: de director (enige bron van golf/pauze/paid). Gast: alleen colo_state (gelezen).
+var colo: MpColoDirector
+var colo_state: Dictionary = {}
+## Host: aantal verstuurde COLO_STATE-pakketten en de gebouwde bundels per golf (tests/diagnose).
+var colo_sent := 0
+var colo_payouts: Array = []
+## Spawn-sleutel (golf * 100 + index) -> MapMonster; tegels per index (host).
+var _colo_mons: Dictionary = {}
+var _colo_tiles: Dictionary = {}
+var _colo_order: Array = []
+var _colo_order_wave := 0
+var _colo_last_body: Dictionary = {}
+var _colo_beat := 0.0
+var _colo_banner: Label
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -92,6 +118,9 @@ func _process(_delta: float) -> void:
 	if som != null and is_instance_valid(som) and "forced_joy" in som:
 		som.forced_joy = forced_stick
 	if leaving or _loading or lobby == null or not lobby.is_host:
+		return
+	if Run.is_colo():
+		_colo_tick(_delta)
 		return
 	if Run.exit_reached or Run.returned_to_hall:
 		_mp_pay_floor(Run.exit_reached)
@@ -130,6 +159,10 @@ func leave() -> void:
 	if lobby != null and lobby.is_host:
 		_end_run(END_RETURN, "")
 		return
+	# P5 Colosseum: een gast die weggaat, gaat ALLEEN zelf (LEAVE; de host geeft de stoel aan AI).
+	if Run.is_colo():
+		_back_to_hall("", true)
+		return
 	if lobby != null and lobby.request_return_to_lobby():
 		_return_asked = true
 		if _leave_btn != null:
@@ -142,6 +175,9 @@ func leave() -> void:
 ## Host: de kamer vraagt een andere verdieping (zie OnlineDlsRoom._use_exit).
 func room_exit(spawn: String, target_map: String) -> void:
 	if lobby == null or not lobby.is_host or leaving or _loading:
+		return
+	# P5 Colosseum: de zaal heeft geen verdiepingen of uitgang-beloning; weg = de knop (leave).
+	if Run.is_colo():
 		return
 	if spawn == "uitgang" or spawn == "hal":
 		_mp_pay_floor(spawn == "uitgang")
@@ -192,6 +228,8 @@ func _boot() -> void:
 	# START_GAME-pad: §5.2 ook op de verse arena (hub had nog geen SomArena).
 	if GameState.in_mp():
 		MpHubResetC.apply_game_state(som)
+	if Run.is_colo():
+		_colo_boot()
 
 
 func _roster() -> Array:
@@ -258,6 +296,9 @@ func _on_roster_changed() -> void:
 func _on_member_left(peer_id: int) -> void:
 	if session != null:
 		session.simulate_peer_drop(peer_id)
+	# P5 Colosseum: alleen die gast is weg (stoel naar AI); de run loopt door, ook als de host alleen is.
+	if Run.is_colo():
+		return
 	# Host alleen over (de laatste gast is weg): niet alleen in de run blijven, terug naar de kamer.
 	# player_count() en niet remote_link_count(): na een LEAVE staat de relay-link nog even in de lijst.
 	if leaving or lobby == null or not lobby.is_host or lobby.player_count() > 1:
@@ -371,7 +412,8 @@ func _stop_run() -> void:
 func _unhook(lob: LanLobby) -> void:
 	for pair in [[lob.session_ended, _on_session_ended], [lob.link_lost, _on_link_lost],
 			[lob.roster_changed, _on_roster_changed], [lob.member_left, _on_member_left],
-			[lob.start_game_received, _on_start_game], [lob.return_requested, _on_return_requested]]:
+			[lob.start_game_received, _on_start_game], [lob.return_requested, _on_return_requested],
+			[lob.colo_state_received, _on_colo_state]]:
 		var sig: Signal = pair[0]
 		if sig.is_connected(pair[1]):
 			sig.disconnect(pair[1])
@@ -581,3 +623,236 @@ func _build_hud() -> void:
 	_leave_btn.offset_bottom = -2.0
 	_leave_btn.pressed.connect(leave)
 	root.add_child(_leave_btn)
+	# P5 Colosseum: banner boven in het midden (golf / over / pauze). Alleen zichtbaar in een circuit.
+	_colo_banner = Label.new()
+	_colo_banner.name = "ColoBanner"
+	_colo_banner.visible = false
+	_colo_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_colo_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_colo_banner.add_theme_font_size_override("font_size", 10)
+	_colo_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_colo_banner.offset_left = -110.0
+	_colo_banner.offset_right = 110.0
+	_colo_banner.offset_top = 2.0
+	_colo_banner.offset_bottom = 16.0
+	root.add_child(_colo_banner)
+
+
+func colo_banner() -> Label:
+	return _colo_banner
+
+
+# --- P5 Colosseum PR B ---------------------------------------------------------------
+
+func _colo_data() -> Dictionary:
+	if room != null and is_instance_valid(room) and "colo_data" in room and not (room.colo_data as Dictionary).is_empty():
+		return room.colo_data
+	return MpColoDataC.load_default().get("data", {})
+
+
+func _colo_built() -> Dictionary:
+	if room != null and is_instance_valid(room) and "floor_data" in room:
+		return room.floor_data
+	return {}
+
+
+func _colo_boot() -> void:
+	if lobby == null or leaving:
+		return
+	if lobby.is_host:
+		colo = ColoDirector.create(_colo_data(), Run.mode, Run.run_seed, ColoDirector.count_humans(lobby.slots))
+		if not colo.valid():
+			_end_run(END_RETURN, MSG_COLO_BROKEN)
+			return
+		colo.start()
+		_colo_tick(0.0)
+		return
+	if not lobby.colo_state_received.is_connected(_on_colo_state):
+		lobby.colo_state_received.connect(_on_colo_state)
+	if not lobby.colo_state.is_empty():
+		_on_colo_state(lobby.colo_state)
+
+
+## Host, elk frame: doden/downs bijwerken, batches spawnen, golf afrekenen, pauze, klaar.
+func _colo_tick(delta: float) -> void:
+	if colo == null or som == null or not is_instance_valid(som) or room == null:
+		return
+	for idx in colo.alive.duplicate():
+		var m: Variant = _colo_mons.get(_colo_key(colo.wave, idx), null)
+		if m == null or not is_instance_valid(m) or not som.enemies.has(m):
+			colo.note_killed(idx)
+			_colo_mons.erase(_colo_key(colo.wave, idx))
+	if colo.phase == ColoDirector.PHASE_WAVE:
+		for row in som.coop_down_rows():
+			if int(row.get("slot", 99)) < Protocol.MAX_PLAYERS and bool(row.get("down", false)):
+				colo.note_down()
+		var n := colo.plan_batch()
+		if n > 0:
+			_colo_host_spawn(colo.take_batch(n))
+		if colo.wave_cleared():
+			var res := colo.finish_wave()
+			_colo_pay(res)
+			if colo.phase == ColoDirector.PHASE_PAUSE:
+				_colo_pause_now()
+	elif colo.phase == ColoDirector.PHASE_PAUSE:
+		colo.tick_pause(delta)
+	_colo_publish(delta)
+	if colo.phase == ColoDirector.PHASE_DONE:
+		_end_run(END_RUN_DONE, MSG_COLO_DONE)
+
+
+func _colo_host_spawn(batch: Array) -> void:
+	var heroes: Array = []
+	for row in som.coop_down_rows():
+		if row.has("x") and row.has("y"):
+			heroes.append(Vector2i(int((float(row["x"]) - 8.0) / 16.0), int((float(row["y"]) - 8.0) / 16.0)))
+	var from := int((batch[0] as Dictionary)["idx"]) if not batch.is_empty() else 0
+	var tiles := ColoFloor.pick_tiles(_colo_built(), batch.size(),
+			MpColoRulesC.wave_seed(Run.run_seed, Run.mode, colo.wave) + from, heroes, colo.min_tiles_from_hero())
+	for i in batch.size():
+		var b: Dictionary = batch[i]
+		var tile: Vector2i = tiles[i] if i < tiles.size() else ColoFloor.SPAWN + Vector2i(0, -3)
+		_colo_tiles[int(b["idx"])] = tile
+		_colo_spawn_one(colo.wave, int(b["idx"]), b["entry"], tile, colo.eff(), colo.humans)
+
+
+func _colo_key(wave: int, idx: int) -> int:
+	return wave * 100 + idx
+
+
+## Zelfde spawn op host en gast: zelfde id, seed, tegel, HP-schaling. boss blijft false (placeholder).
+func _colo_spawn_one(wave: int, idx: int, entry: Dictionary, tile: Vector2i, eff: int, humans: int) -> Node:
+	if room == null or not is_instance_valid(room) or som == null:
+		return null
+	var objects := room.get_node_or_null("Objects")
+	if objects == null:
+		return null
+	var m: MapMonster = MapMonsterScript.new()
+	m.setup(room, ColoFloor.monster_dict(wave, idx, entry, eff, tile), MpColoRulesC.wave_seed(Run.run_seed, Run.mode, wave) + idx * 7919)
+	objects.add_child(m)
+	if "monsters" in room:
+		room.monsters.append(m)
+	som.register(m)
+	if som.enemies.has(m):
+		var e: Dictionary = som.enemies[m]
+		var hp := ColoDirector.hp_for_entry(_colo_data(), entry, int(e.get("max_hp", 1)), humans)
+		e["max_hp"] = hp
+		e["hp"] = hp
+	_colo_mons[_colo_key(wave, idx)] = m
+	return m
+
+
+## Host: pauze op EEN representatie (de CoopRevive-rijen van de arena, die zijn in co-op leidend voor down);
+## daarna alleen de HP spiegelen naar held en AI-stoel. Niet nog eens op de helden toepassen.
+func _colo_pause_now() -> void:
+	var rows: Array = som.coop_down_rows()
+	MpColoRulesC.pause_apply(rows, colo.pause_heal_pct(), colo.pause_ko_pct())
+	for row in rows:
+		var hid := str(row.get("hero_id", ""))
+		var h: Dictionary = som.member(hid)
+		if h.is_empty():
+			continue
+		h["hp"] = int(row.get("hp", h.get("hp", 0)))
+		var slot := int(row.get("slot", -1))
+		var sc = som.get("seat_controller")
+		if sc != null and slot >= 0 and slot < Protocol.MAX_PLAYERS and sc.tracks(slot):
+			sc.sync_vitals(slot, int(h["hp"]), int(sc.mp_of(slot)), maxi(1, int(h.get("max_hp", 1))), int(h.get("max_mp", 0)))
+
+
+## Host: bundel per menselijke stoel voor de gehaalde golf (eigen stoel direct, gasten via REWARD_BUNDLE + ACK).
+func _colo_pay(res: Dictionary) -> void:
+	if not GameState.in_mp() or GameState.mp == null or not GameState.mp.has_seats():
+		return
+	var rows := ColoDirector.pay_wave(GameState.mp, lobby.slots, Run.mode, int(res["wave"]), colo.humans,
+			int(res["seal_bits"]), bool(res["no_ko_circuit"]))
+	var session_id := absi(Run.run_seed) % 2147483647
+	for r_v in rows:
+		var r: Dictionary = r_v
+		_mp_pay_seq += 1
+		if int(r["seat"]) == lobby.local_slot:
+			var key := OnlineRewardC.grant_key(str(session_id), _mp_pay_seq, str(r["uid"]))
+			mp_apply_local(mp_local_pending, str(r["uid"]), MpRewardRulesC.read_mp(r["mp"]), key)
+		else:
+			lobby.send_mp_reward(int(r["peer_id"]), session_id, _mp_pay_seq, r["mp"])
+	colo_payouts.append({"wave": int(res["wave"]), "rows": rows})
+
+
+## Host: COLO_STATE bij elke wijziging (en als hartslag) naar de peers met de capability; banner lokaal.
+func _colo_publish(delta: float) -> void:
+	var alive: Array = colo.alive.duplicate() if colo.phase == ColoDirector.PHASE_WAVE else []
+	var tiles: Array = []
+	for idx in alive:
+		tiles.append(_colo_tiles.get(idx, ColoFloor.SPAWN))
+	var body := colo.state_body(Codec.colo_spawn_body(alive, tiles) if colo.phase == ColoDirector.PHASE_WAVE else {})
+	_colo_beat += delta
+	if body == _colo_last_body and _colo_beat < COLO_HEARTBEAT_SEC:
+		return
+	_colo_beat = 0.0
+	_colo_last_body = body
+	colo_state = Codec.read_colo_state(body)
+	_colo_show(colo_state)
+	if lobby != null and is_instance_valid(lobby):
+		colo_sent += lobby.send_colo_state(body)
+
+
+func _colo_show(state: Dictionary) -> void:
+	if _colo_banner == null:
+		return
+	var t := ColoDirector.banner_text(state)
+	_colo_banner.text = t
+	_colo_banner.visible = t != ""
+
+
+## Gast: alleen een COLO_STATE die LanLobby al door Codec.read_colo_state haalde (ok = true) komt hier.
+## Nog eens controleren: niets in deze functie vertrouwt een ongelezen body. paid is alleen weergave.
+func _on_colo_state(state: Dictionary) -> void:
+	if leaving or lobby == null or lobby.is_host or not Run.is_colo():
+		return
+	if not bool(state.get("ok", false)):
+		return
+	colo_state = state
+	_colo_show(state)
+	var w := int(state["w"])
+	if som == null or not is_instance_valid(som) or room == null:
+		return
+	# Nieuwe golf: wat er nog van de vorige golf staat (gast-kopie) opruimen.
+	for key in _colo_mons.keys():
+		if int(key) / 100 != w:
+			_colo_guest_drop(int(key))
+	if not state.has("sp"):
+		return
+	var sp: Dictionary = state["sp"]
+	var alive: Array = sp["alive"]
+	for key in _colo_mons.keys():
+		if not alive.has(int(key) % 100):
+			_colo_guest_drop(int(key))
+	if _colo_order_wave != w:
+		_colo_order = MpColoRulesC.spawn_order(_colo_data(), Run.mode, w, Run.run_seed)
+		_colo_order_wave = w
+	var eff := MpColoRulesC.wave_eff(MpColoDataC.circuit(_colo_data(), Run.mode).get("eff", []), w)
+	var humans := ColoDirector.count_humans(lobby.slots)
+	var tiles: Array = sp["tiles"]
+	for i in alive.size():
+		var idx := int(alive[i])
+		if _colo_mons.has(_colo_key(w, idx)) or idx >= _colo_order.size():
+			continue
+		_colo_spawn_one(w, idx, _colo_order[idx], tiles[i], eff, humans)
+
+
+## Gast: de host heeft deze vijand niet meer. Zelfde opruim-pad als een kill (geen beloning op een gast).
+func _colo_guest_drop(key: int) -> void:
+	var m: Variant = _colo_mons.get(key, null)
+	_colo_mons.erase(key)
+	if m == null or not is_instance_valid(m):
+		return
+	# Alleen met MP-stoelen (gast: mp_kill zonder sim-host = geen beloning) het gewone opruimpad;
+	# anders stil weghalen, zodat een gast nooit solo-EXP/goud krijgt voor een kill van de host.
+	if som != null and is_instance_valid(som) and som.enemies.has(m) and som.has_method("mp_seats_live") \
+			and som.mp_seats_live() and not bool(som.get("coop_sim_host")):
+		som._defeat_enemy(m)
+		return
+	if som != null and is_instance_valid(som):
+		som.enemies.erase(m)
+	if room != null and is_instance_valid(room) and "monsters" in room:
+		room.monsters.erase(m)
+	(m as Node).queue_free()

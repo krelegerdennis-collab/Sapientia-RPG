@@ -42,6 +42,9 @@ const EMOTE_COOLDOWN_SEC := 1.5
 const CTRL_LOCAL := "local"
 const CTRL_REMOTE := "remote"
 const CTRL_AI := "ai"
+## P5 Colosseum PR B: capability in HELLO (optioneel veld "caps"; VERSION_ONLINE blijft 2). Alleen een peer
+## die "colo" aankondigt krijgt COLO_STATE of een START_GAME met "colo". Oude builds sturen geen caps.
+const CAP_COLO := "colo"
 
 const JOIN_TIMEOUT_SEC := 5.0
 const JOIN_TICK_CAP_SEC := 0.1

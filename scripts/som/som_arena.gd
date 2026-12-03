@@ -581,6 +581,9 @@ func _mp_credit_kill(m: Node, e: Dictionary) -> Dictionary:
 	var out := {"exp": 0, "gold": 0, "got": []}
 	if not OnlineDlsRun.active or GameState.mp == null:
 		return out
+	# P5 Colosseum: geen kill-beloning; de host betaalt per gehaalde golf (MpColoDirector.pay_wave, D16).
+	if OnlineDlsRun.is_colo():
+		return out
 	var boss_kill: bool = m.get("boss") == true
 	if _mp_floor_troops < 0:
 		var left := 0

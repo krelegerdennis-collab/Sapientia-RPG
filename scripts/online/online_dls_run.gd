@@ -7,6 +7,10 @@ const SCENE := "res://scenes/online/online_dls_room.tscn"
 const Baker := preload("res://scripts/online/paper_doll_baker.gd")
 
 static var active := false
+## P5 Colosseum PR B: soort run. "dls" (standaard, zoals voorheen) of "colo" (golven in één arena).
+const KIND_DLS := "dls"
+const KIND_COLO := "colo"
+static var kind := KIND_DLS
 static var mode := "easy"
 static var run_seed := 0
 static var floor_no := 1
@@ -18,6 +22,7 @@ static var revive_used: Array = [0, 0, 0, 0]
 
 
 static func start(p_mode: String, seed: int) -> void:
+	kind = KIND_DLS
 	active = true
 	mode = p_mode
 	run_seed = seed
@@ -27,8 +32,19 @@ static func start(p_mode: String, seed: int) -> void:
 	clear_revives()
 
 
+## P5 Colosseum: zelfde run-staat, maar één arena (floor_no blijft 1) en golven via MpColoDirector.
+static func start_colo(p_mode: String, seed: int) -> void:
+	start(p_mode, seed)
+	kind = KIND_COLO
+
+
+static func is_colo() -> bool:
+	return active and kind == KIND_COLO
+
+
 static func stop() -> void:
 	active = false
+	kind = KIND_DLS
 	exit_reached = false
 	returned_to_hall = false
 	clear_revives()
@@ -52,4 +68,6 @@ static func revive_of(slot: int) -> int:
 
 
 static func floors_total() -> int:
+	if kind == KIND_COLO:
+		return 1
 	return OnlineDlsModes.floors(mode)
