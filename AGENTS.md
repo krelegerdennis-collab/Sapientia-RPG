@@ -160,6 +160,14 @@ De tabel volgt de matrix in `.github/workflows/tests.yml`; `--relaytest` draait 
 | `--magentabangtest` | `scripts/tests/magenta_bang_tests.gd` | – |
 | `--musictest` | `scripts/tests/music_tests.gd` | – |
 | `--muziektest` | `scripts/tests/muziek_tests.gd` | – |
+| `--mpcoloboardtest` | `scripts/tests/mp_colo_board_tests.gd` | – |
+| `--mpcolosseumtest` | `scripts/tests/mp_colosseum_tests.gd` | – |
+| `--mpcoloruntest` | `scripts/tests/mp_colo_run_tests.gd` | – |
+| `--mpdungeonmodetest` | `scripts/tests/mp_dungeon_mode_tests.gd` | – |
+| `--mpmerchanttest` | `scripts/tests/mp_merchant_tests.gd` | – |
+| `--mpp7gatetest` | `scripts/tests/mp_p7_gate_tests.gd` | – |
+| `--mpp7nitstest` | `scripts/tests/mp_p7_nits_tests.gd` | – |
+| `--mpp7preptest` | `scripts/tests/mp_p7_prep_tests.gd` | – |
 | `--netsynctest` | `scripts/tests/net_sync_tests.gd` | – |
 | `--nettest` | `scripts/tests/net_tests.gd` | – |
 | `--openingtest` | `scripts/tests/opening_tests.gd` | – |
