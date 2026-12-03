@@ -162,6 +162,17 @@ func _caps_and_lobby() -> void:
 	var seats2: Array = parsed.get("seats", [])
 	check("ROSTER: modes_open van de host-rij round-trip (gesaneerd)", bool(parsed.get("ok", false)) and seats2.size() == 1
 			and (seats2[0] as Dictionary).get(Protocol.MODES_OPEN_FIELD, []) == ["normal"])
+	var roster3 := Codec.roster_body_from_slots([
+		{"slot": 0, "seat": 0, "uid": HOST_UID, "name": "Host", "class": "warrior", "wire_controller": "local",
+			"look": Codec.normalize_profile(HOST_PROFILE)["look"], Protocol.MODES_OPEN_FIELD: ["normal"]},
+		{"slot": 1, "seat": 1, "uid": "bbbb1111", "name": "Gast", "class": "warrior", "wire_controller": "remote",
+			"look": Codec.normalize_profile(HOST_PROFILE)["look"], Protocol.MODES_OPEN_FIELD: ["normal", "hard"]}])
+	var parsed3 := Codec.read_roster_v2(Codec.decode_v2(Codec.encode_v2(Protocol.Kind.ROSTER, roster3)).get("body", {}))
+	var seats3: Array = parsed3.get("seats", [])
+	check("read_roster_v2: modes_open alleen op de host-rij (wire local), op andere rijen al bij het parsen weg",
+			bool(parsed3.get("ok", false)) and seats3.size() == 2
+			and (seats3[0] as Dictionary).get(Protocol.MODES_OPEN_FIELD, []) == ["normal"]
+			and not (seats3[1] as Dictionary).has(Protocol.MODES_OPEN_FIELD))
 	check("VERSION_ONLINE blijft 2", Protocol.VERSION_ONLINE == 2)
 	var lob: LanLobby = Lobby.new()
 	lob.is_host = true

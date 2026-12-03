@@ -288,7 +288,7 @@ func mode_locked(mode: String) -> bool:
 func _host_uid() -> String:
 	if lobby == null:
 		return ""
-	return str(lobby.host_row().get("uid", ""))
+	return str(lobby.host_party_row().get("uid", ""))
 
 
 ## Host: unlock-staat naar de eigen roster-rij (alleen bij wijziging verstuurd).
@@ -654,10 +654,9 @@ func press_start_colo(mode: String) -> bool:
 func colo_unlocked(mode: String) -> bool:
 	if lobby == null or not lobby.is_host:
 		return false
-	var uid := ""
-	for row in lobby.slots:
-		if int(row.get("slot", -1)) == lobby.local_slot:
-			uid = str(row.get("uid", ""))
+	# Review #636 ronde 2: zelfde bron als de dungeon-modi (_host_uid, de host-stoel). Op de host is dat dezelfde
+	# rij als de lokale stoel (invariant: de host heeft altijd wire "local").
+	var uid := _host_uid()
 	if uid == "":
 		return false
 	return MpColoRulesC.unlocked_for_record(mode, MpProgressC.record(uid))

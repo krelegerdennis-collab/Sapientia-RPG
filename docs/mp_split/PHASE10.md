@@ -38,6 +38,12 @@ balanswaarden: de beloningsladder en modusplafonds staan al in `MpRewardRules` (
   en leest ook niet zijn eigen save of een lokaal record van de host-uid: zijn platen volgen `modes_open` van de host-rij.
   Oude host zonder het veld = alleen Easy (die start ook niets anders). Additief, VERSION_ONLINE blijft 2, oude clients negeren het.
   Vertrouwen: het veld is alleen weergave op de gast; het besluit blijft `press_start` op de host.
+- **Invariant host-stoel (review #636 ronde 2):** de host heeft altijd de wire-`local` stoel; elke andere menselijke stoel is
+  wire `remote`, AI is `ai`. `LanLobby.host_party_row()` (alias `host_row()`) zoekt die stoel; op een gast is dat de stoel
+  van de host, niet de eigen rij. `read_roster_v2` laat `modes_open` alleen op die rij staan. `colo_unlocked` en de
+  dungeon-modi lezen nu allebei `_host_uid()` (op de host is dat dezelfde rij als `local_slot`, dus geen gedragswijziging).
+- **Oude host, nieuwe gast:** de host stuurt geen `modes_open`, dus de platen van Normal/Hard blijven op de gast dicht; de gast
+  volgt wel de START_GAME van de host (zo'n host start alleen Easy, dus in de praktijk alleen Easy).
 - **Betekenis van `modes_v`:** een feature-niveau. `has_modes` telt `>= MODES_V` (bewust geen `==`): een latere v2 moet een
   achterwaarts-compatibele superset van v1 zijn, zodat een v2-gast startbaar blijft voor een v1-host. Iets brekends krijgt een
   nieuw veld, geen hoger getal.

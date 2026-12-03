@@ -979,8 +979,8 @@ func _apply_roster_v2(body: Dictionary) -> void:
 			next[next.size() - 1]["caps"] = (seat_row["caps"] as Array).duplicate()
 		if Codec.sanitize_modes_v(seat_row.get(Protocol.MODES_FIELD, null)) > 0:
 			next[next.size() - 1][Protocol.MODES_FIELD] = Codec.sanitize_modes_v(seat_row[Protocol.MODES_FIELD])
-		# Review #636: unlock-staat van de host; alleen op de host-rij (wire "local") bewaard.
-		if wire == Protocol.CTRL_LOCAL and seat_row.has(Protocol.MODES_OPEN_FIELD):
+		# Review #636: unlock-staat van de host; read_roster_v2 laat hem alleen op de host-rij (wire "local") staan.
+		if seat_row.has(Protocol.MODES_OPEN_FIELD):
 			next[next.size() - 1][Protocol.MODES_OPEN_FIELD] = Codec.sanitize_modes_open(seat_row[Protocol.MODES_OPEN_FIELD])
 	slots = next
 	_prune_ready()
@@ -1251,12 +1251,19 @@ func row_has_cap(row: Dictionary, cap: String) -> bool:
 	return Codec.has_cap(row, cap)
 
 
-## Fase 10 (review #636): de host-rij (wire "local": op de host de eigen rij, op een gast de rij van de host).
-func host_row() -> Dictionary:
+## Fase 10 (review #636): de stoel van de HOST in deze party (wire "local"). Let op: op een gast is dit de
+## host-stoel, NIET de eigen rij van de gast (die heeft wire "remote" en view-controller "local").
+## Invariant: alleen de host heeft wire "local" (zie docs/mp_split/PHASE10.md).
+func host_party_row() -> Dictionary:
 	for row in slots:
 		if str(row.get("wire_controller", row.get("controller", ""))) == Protocol.CTRL_LOCAL:
 			return row
 	return {}
+
+
+## Alias van host_party_row() (review #636 ronde 2: oude naam blijft werken).
+func host_row() -> Dictionary:
+	return host_party_row()
 
 
 ## Host: zet de unlock-staat van deze party op de eigen rij en stuurt de roster alleen bij een wijziging.
@@ -1279,7 +1286,7 @@ func set_host_modes_open(modes: Array) -> bool:
 
 ## Wat de host open heeft (uit de host-rij). Ontbreekt het veld (oude host): leeg = alleen Easy.
 func host_modes_open() -> Array[String]:
-	return Codec.sanitize_modes_open(host_row().get(Protocol.MODES_OPEN_FIELD, []))
+	return Codec.sanitize_modes_open(host_party_row().get(Protocol.MODES_OPEN_FIELD, []))
 
 
 ## Host, fase 10: mag een Normal/Hard-run starten? Alleen online (v2) en elke menselijke gast heeft modes_v (apart veld).

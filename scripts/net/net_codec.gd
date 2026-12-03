@@ -583,7 +583,8 @@ static func read_roster_v2(body: Dictionary) -> Dictionary:
 			seats[seats.size() - 1]["caps"] = norm["caps"]
 		if norm.has(Protocol.MODES_FIELD):
 			seats[seats.size() - 1][Protocol.MODES_FIELD] = norm[Protocol.MODES_FIELD]
-		if norm.has(Protocol.MODES_OPEN_FIELD):
+		# Review #636 ronde 2: modes_open hoort alleen op de host-rij (wire "local"); op andere rijen al bij het parsen weg.
+		if ctrl == Protocol.CTRL_LOCAL and norm.has(Protocol.MODES_OPEN_FIELD):
 			seats[seats.size() - 1][Protocol.MODES_OPEN_FIELD] = norm[Protocol.MODES_OPEN_FIELD]
 	return {"ok": true, "seats": seats}
 
