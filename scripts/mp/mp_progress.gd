@@ -33,7 +33,10 @@ static func empty_record() -> Dictionary:
 static func load_all() -> Dictionary:
 	if not FileAccess.file_exists(PATH):
 		return {"ok": true, "chars": {}}
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	# JSON.new().parse i.p.v. JSON.parse_string: een corrupt bestand is een verwachte toestand (ok=false), geen
+	# engine-fout in de log ("Parse JSON failed").
+	var json := JSON.new()
+	var data: Variant = json.data if json.parse(FileAccess.get_file_as_string(PATH)) == OK else null
 	if not (data is Dictionary) or int((data as Dictionary).get("version", 0)) != FORMAT_VERSION:
 		return {"ok": false, "chars": {}, "reason": "corrupt"}
 	var chars_v: Variant = (data as Dictionary).get("chars", {})
@@ -69,7 +72,8 @@ static func with_progress(slot: Dictionary) -> Dictionary:
 
 ## Fase 11 PR A: uitrusting zoals hij over de lijn mag (stat-sleutel). Per vak alleen een id dat de host accepteert
 ## (MpClassData.gear_allowed); anders het startstuk van dat vak. Zo stuurt een gast nooit een sleutel die de host
-## afkeurt (die zou hem op lv 1 zetten). Zolang MpClassData alleen T1 kent, valt T2-T5 hier terug op T1.
+## afkeurt (die zou hem op lv 1 zetten). Fase 11 PR B: MpClassData kent ook T2-T5 (merchant_gear.json), dus gekochte
+## T2-T5 van de juiste klasse en tier gaat nu mee in de stat-sleutel; alleen wat de host weigert valt terug.
 static func wire_equip(class_id: String, level: int, raw: Variant) -> Dictionary:
 	var starter := {}
 	for g in MpClassDataC.starter_gear(class_id):
@@ -101,7 +105,7 @@ static func save_shop(uid: String, c: MpCharacter) -> Dictionary:
 		if MpRewardRulesC._item_id_ok(str(id)):
 			bag.bag_add(str(id), int(c.bag[id]))
 	rec["bag"] = bag.bag
-	rec["equip"] = _clean_equip(c.equip)
+	rec["equip"] = _clean_equip_for(c.class_id, c.level, c.equip)
 	chars[clean] = rec
 	if not _save(chars):
 		return {"status": STATUS_SAVE_FAILED, "record": {}}
@@ -190,13 +194,25 @@ static func _clean(raw: Dictionary) -> Dictionary:
 	return rec
 
 
-## Alleen de vorm: bekende vakken, id = geldige mp_-id. Klasse/tier worden bij gebruik gecontroleerd.
+## Alleen de vorm: bekende vakken, id = geldige mp_-id. Bij het lezen (oude/corrupte saves) controleren
+## MpMerchantRules.load_character en wire_equip klasse/tier bij gebruik.
 static func _clean_equip(raw: Dictionary) -> Dictionary:
 	var out := {}
 	for s in MpCharacterC.EQUIP_SLOTS:
 		var v: Variant = raw.get(s, "")
 		if v is String and (v as String).begins_with("mp_") and MpRewardRulesC._item_id_ok(v):
 			out[s] = v
+	return out
+
+
+## save_shop (fase 11 PR B, review #637): naast de vorm ook vak, klasse en tier ≤ level (MpClassData.gear_allowed).
+## Een vak dat niet past wordt niet opgeslagen; bij gebruik geldt dan het startstuk.
+static func _clean_equip_for(class_id: String, level: int, raw: Dictionary) -> Dictionary:
+	var out := {}
+	for s in _clean_equip(raw).keys():
+		var id := str(raw[s])
+		if MpClassDataC.gear_allowed(class_id, id, level) and str(MpClassDataC.gear(id).get("slot", "")) == s:
+			out[s] = id
 	return out
 
 

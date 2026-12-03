@@ -5,6 +5,7 @@ class_name MpClassData
 ##   data/mp/statgroei.json      { <klasse>: {lv:[1..30], max_hp:[30], …, agi:[30], basis, groei, rol} }, index = lv-1 (P2)
 ##   data/mp/klasse_skills.json  { <klasse>: [ {id, naam, unlock_lv, kosten, effect:{…}} ] } (P1)
 ##   data/mp/startwapens.json    { items: [ {id, naam, slot, tier, wie, atk…} ], start_per_klasse: {<klasse>: {vak: id}} } (P3/D15)
+##   data/mp/merchant_gear.json  { items: [ zelfde schema, tier 2-5 ] } (fase 11 PR B: de host accepteert gekochte T2-T5)
 ## Velden "<x>_status" (OPEN / TEMPORARY ASSUMPTION) worden niet aangevuld; status_points() somt ze op.
 ## UI-namen: de Engelse "naam" uit de data (NL-namen zijn niet besloten).
 
@@ -13,6 +14,10 @@ const AvatarBlobC := preload("res://scripts/net/avatar_blob.gd")
 const STATS_PATH := "res://data/mp/statgroei.json"
 const SKILLS_PATH := "res://data/mp/klasse_skills.json"
 const GEAR_PATH := "res://data/mp/startwapens.json"
+## Fase 11 PR B: T2-T5 (merchant). Zelfde schema als startwapens. Ontbreekt of klopt dit bestand niet, dan blijft
+## alleen T1 geldig (waarschuwing, geen fout): de host valt dan terug op het gedrag van voor fase 11.
+const SHOP_GEAR_PATH := "res://data/mp/merchant_gear.json"
+const SHOP_TIERS: Array[int] = [2, 3, 4, 5]
 const GEAR_SLOTS: Array[String] = ["wapen", "schild", "helm", "harnas"]
 const GEAR_STATS: Array[String] = ["atk", "def", "mag", "mdef", "agi"]
 const FX_DIR := "res://assets/fx/skills/%s.png"
@@ -22,7 +27,7 @@ const LEVEL_CAP := 30
 const ROLES: Array[String] = ["Tank", "Heal", "Control", "Dps"]
 const UI_CLASS := {"warrior": "Warrior", "mage": "Mage", "priest": "Priest", "psytech": "Psytech", "archer": "Archer"}
 
-## Tier-grens op level (P3 §3.4, D15). Alleen T1 bestaat in fase 5.
+## Tier-grens op level (P3 §3.4, D15). T1 uit startwapens, T2-T5 uit merchant_gear (fase 11 PR B).
 const TIER_MIN_LEVEL := {1: 1, 2: 9, 3: 14, 4: 20, 5: 25}
 static var _loaded := false
 static var _ok := false
@@ -31,6 +36,9 @@ static var _stats: Dictionary = {}
 static var _skills: Dictionary = {}
 static var _gear: Dictionary = {}
 static var _starter: Dictionary = {}
+## Ids uit startwapens.json (T1). _gear bevat daarnaast de T2-T5 uit merchant_gear.json.
+static var _start_ids: Dictionary = {}
+static var _shop_error := ""
 static var _open: Array[String] = []
 
 
@@ -47,9 +55,11 @@ static func ensure_loaded() -> bool:
 		_fail("bestand ontbreekt of is geen JSON-object")
 		push_error("MpClassData: %s" % _error)
 		return false
-	if not load_from(stats, skills, gear_doc):
+	if not load_from(stats, skills, gear_doc, _parse(SHOP_GEAR_PATH)):
 		push_error("MpClassData: %s" % _error)
 		return false
+	if _shop_error != "":
+		push_warning("MpClassData: %s (alleen T1 geldig)" % _shop_error)
 	return true
 
 
@@ -62,6 +72,7 @@ static func _fail(err: String) -> void:
 	_skills = {}
 	_gear = {}
 	_starter = {}
+	_start_ids = {}
 
 
 ## Alleen voor tests: opnieuw laden (na reset) of met andere bestanden (load_from).
@@ -73,11 +84,14 @@ static func reset() -> void:
 	_skills = {}
 	_gear = {}
 	_starter = {}
+	_start_ids = {}
+	_shop_error = ""
 	_open.clear()
 
 
 ## Valideert alles; bij één fout wordt niets geladen (geen half laden).
-static func load_from(stats: Dictionary, skills: Dictionary, gear_doc: Dictionary) -> bool:
+## shop_doc (optioneel, fase 11 PR B) = merchant_gear.json. Leeg of ongeldig: alleen T1, geen fout (zie shop_error()).
+static func load_from(stats: Dictionary, skills: Dictionary, gear_doc: Dictionary, shop_doc: Dictionary = {}) -> bool:
 	reset()
 	_loaded = true
 	var err := _check_stats(stats)
@@ -90,12 +104,26 @@ static func load_from(stats: Dictionary, skills: Dictionary, gear_doc: Dictionar
 	if err != "":
 		_fail(err)
 		return false
+	var start_ids := {}
+	for id in gear.keys():
+		start_ids[id] = true
+	if not shop_doc.is_empty():
+		var shop := {}
+		_shop_error = _check_shop_gear(shop_doc, gear, shop)
+		if _shop_error == "":
+			gear.merge(shop)
 	_stats = stats
 	_skills = skills
 	_gear = gear
 	_starter = starter
+	_start_ids = start_ids
 	_ok = true
 	return true
+
+
+## "" = merchant_gear.json is geladen (of niet meegegeven); anders waarom alleen T1 geldt.
+static func shop_error() -> String:
+	return _shop_error
 
 
 static func last_error() -> String:
@@ -180,8 +208,14 @@ static func starter_gear(class_id: String) -> Array:
 	return (_starter.get(class_id, []) as Array).duplicate()
 
 
+## T1 (startwapens) en T2-T5 (merchant_gear).
 static func has_gear(id: String) -> bool:
 	return ensure_loaded() and _gear.has(id)
+
+
+## Alleen T1 uit startwapens.json (gratis start; niet te koop).
+static func has_start_gear(id: String) -> bool:
+	return ensure_loaded() and _start_ids.has(id)
 
 
 ## Item-dict in het formaat van Equipment.item (name/slot/wie/stats).
@@ -191,7 +225,7 @@ static func gear(id: String) -> Dictionary:
 	return (_gear.get(id, {}) as Dictionary).duplicate(true)
 
 
-## Host-check voor de stat-sleutel: bestaat, klasse mag het, tier ≤ level (P3 §3.4).
+## Host-check voor de stat-sleutel: bestaat (T1-T5), klasse mag het, tier ≤ level (P3 §3.4).
 static func gear_allowed(class_id: String, id: String, level: int) -> bool:
 	if not has_gear(id):
 		return false
@@ -297,6 +331,39 @@ static func _check_gear(doc: Dictionary, gear: Dictionary, starter: Dictionary) 
 			if not GEAR_SLOTS.has(str(key)):
 				return "startwapens: startset %s heeft onbekend vak '%s'" % [c, key]
 		starter[c] = lijst
+	return ""
+
+
+## Fase 11 PR B: T2-T5 uit merchant_gear.json, zelfde regels als _check_gear; tier 2-5, stats ≥ 0, geen T1-id.
+## Alles of niets: één fout = geen enkel T2-T5-stuk.
+static func _check_shop_gear(doc: Dictionary, start: Dictionary, out_gear: Dictionary) -> String:
+	var items_v: Variant = doc.get("items", null)
+	if not (items_v is Array) or (items_v as Array).is_empty():
+		return "merchant_gear: items ontbreekt"
+	for it_v in items_v:
+		if not (it_v is Dictionary):
+			return "merchant_gear: item is geen object"
+		var it: Dictionary = it_v
+		var id := str(it.get("id", ""))
+		if not id.begins_with("mp_") or not _id_ok(id) or start.has(id) or out_gear.has(id):
+			return "merchant_gear: ongeldig of dubbel id '%s'" % id
+		var slot := str(it.get("slot", ""))
+		if not GEAR_SLOTS.has(slot):
+			return "merchant_gear: %s.slot '%s' onbekend" % [id, slot]
+		if not _is_int(it.get("tier", null)) or not SHOP_TIERS.has(int(it["tier"])):
+			return "merchant_gear: %s.tier moet 2-5 zijn" % id
+		var wie_v: Variant = it.get("wie", null)
+		if not (wie_v is Array) or (wie_v as Array).is_empty() or not (wie_v as Array).all(func(w): return CLASS_IDS.has(str(w))):
+			return "merchant_gear: %s.wie moet klasse-ids bevatten" % id
+		if str(it.get("naam", "")).strip_edges() == "":
+			return "merchant_gear: %s mist naam" % id
+		var out := {"name": str(it["naam"]), "slot": slot, "tier": int(it["tier"]), "wie": (wie_v as Array).map(func(w): return str(w))}
+		for st in GEAR_STATS:
+			if it.has(st):
+				if not _is_int(it[st]) or int(it[st]) < 0:
+					return "merchant_gear: %s.%s is geen geheel getal ≥ 0" % [id, st]
+				out[st] = int(it[st])
+		out_gear[id] = out
 	return ""
 
 

@@ -6,8 +6,8 @@ class_name MpMerchantRules
 ## T1 (gratis start) komt uit data/mp/startwapens.json via MpClassData en is niet te koop of te verkopen.
 ## Alleen klassewapens en klasse-harnas, geen drankjes (D11, P4 keuze 5b). Eén prijstabel voor alle modi (P4 3a).
 ## Alle mutaties werken op een MpCharacter en laten hem bij een weigering ongewijzigd (geen goudverlies).
-## Opslaan gaat via MpProgress.save_shop. De host accepteert T2-T5 nog NIET in de stat-sleutel
-## (MpClassData ongewijzigd; wacht op Dennis, fixture mp_party_tests.gd:89).
+## Opslaan gaat via MpProgress.save_shop. Fase 11 PR B: MpClassData leest merchant_gear.json ook, dus de host
+## accepteert geldige T2-T5 in de stat-sleutel (juiste klasse, tier ≤ level). T1 = MpClassData.has_start_gear.
 
 const MpClassDataC := preload("res://scripts/mp/mp_class_data.gd")
 const MpCharacterC := preload("res://scripts/mp/mp_character.gd")
@@ -72,7 +72,7 @@ static func shop_ids() -> Array[String]:
 static func item(id: String) -> Dictionary:
 	if has_item(id):
 		return (_items[id] as Dictionary).duplicate(true)
-	if MpClassDataC.has_gear(id):
+	if MpClassDataC.has_start_gear(id):
 		return MpClassDataC.gear(id)
 	return {}
 
@@ -86,7 +86,7 @@ static func price(id: String) -> int:
 	if has_item(id):
 		var it: Dictionary = _items[id]
 		return int((_prices[int(it["tier"])] as Dictionary)[str(it["slot"])])
-	if MpClassDataC.has_gear(id):
+	if MpClassDataC.has_start_gear(id):
 		return 0
 	return -1
 
@@ -167,7 +167,7 @@ static func _trade_in_reason(c: MpCharacter, id: String, trade_in: String) -> St
 
 ## Kopen. {ok, reason, gold}. Zonder inruil gaat het stuk in de tas. Met inruil wordt het oude stuk verkocht;
 ## was het uitgerust, dan komt het nieuwe stuk in hetzelfde vak (zo blijft er altijd een wapen).
-## Weigering = niets gewijzigd. Al in bezit = R_OWNED (dubbele koop is idempotent).
+## Weigering = niets gewijzigd. Al in bezit (tas of uitgerust): weigert met R_OWNED (geen dubbele koop, geen duplicatie).
 static func buy(c: MpCharacter, id: String, trade_in: String = "") -> Dictionary:
 	var r := can_buy(c, id, trade_in)
 	if r != OK:
@@ -238,8 +238,8 @@ static func equip(c: MpCharacter, id: String) -> Dictionary:
 
 
 ## Personage voor de merchant: slot + opgeslagen voortgang (ook de volledige uitrusting, gecontroleerd op klasse en
-## tier; een ongeldig vak valt terug op het startstuk). Dit is NIET wat over de lijn gaat: dat filtert
-## MpProgress.with_progress op wat de host accepteert.
+## tier; een ongeldig vak valt terug op het startstuk). Over de lijn gaat MpProgress.with_progress: sinds fase 11
+## PR B accepteert de host dezelfde T2-T5, dus beide geven nu dezelfde uitrusting.
 static func load_character(slot: Dictionary) -> MpCharacter:
 	var row := MpProgressC.with_progress(slot)
 	var rec := MpProgressC.record(str(slot.get("uid", "")))
@@ -300,7 +300,7 @@ static func _load() -> String:
 			return "merchant_gear: item is geen object"
 		var it: Dictionary = it_v
 		var id := str(it.get("id", ""))
-		if not id.begins_with("mp_") or not MpRewardRulesC._item_id_ok(id) or _items.has(id) or MpClassDataC.has_gear(id):
+		if not id.begins_with("mp_") or not MpRewardRulesC._item_id_ok(id) or _items.has(id) or MpClassDataC.has_start_gear(id):
 			return "merchant_gear: ongeldig of dubbel id '%s'" % id
 		var slot := str(it.get("slot", ""))
 		if not SLOT_ORDER.has(slot):
