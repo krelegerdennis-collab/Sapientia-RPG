@@ -2,7 +2,7 @@
 
 Plan: 3 PR's. **PR A (dit document)** = pure regels, stub-data, protocol-kind, suite. Geen scene, geen board, geen
 UI, **geen runtime-effect**: niets in de game roept deze code aan. PR B = run (kamer, director, uitbetaling),
-PR C = Archive Gate-bord + circuitkeuze (wacht op Dennis). Solo (`scripts/arena/*`) blijft byte-identiek.
+PR C = Archive Gate-bord + circuitkeuze (Dennis ja 2026-12-03 10:56/10:58; zie "PR C" onderaan). Solo (`scripts/arena/*`) blijft byte-identiek.
 
 ## Besluiten (Dennis 1-12-2026 22:18-22:21, farm-kaart 22:42 via RPG FORGE; beloningsregels: PHASE6.md §D16)
 3 circuits x 10 golven, baas op 5 (Chain Hound) en 10 (The Redactor, recolor-placeholder) · poort `best_floor`
@@ -25,7 +25,7 @@ Beloningen staan niet in de stub: `MpRewardRules.COLO_WAVES` blijft de enige bro
 679/851/1219, herhaling 521/653/937). Poortwaarden 3/20/60 zijn besloten constanten in `MpColoRules`.
 
 ## Regels in code
-- Poort: `unlocked(mode, best_floor)`. Party-regel (Dennis 2026-12-03 10:56, eigen ja): het `best_floor`-record van de **host** beslist (best_floor gaat niet over de lijn); gasten eronder mogen meedoen. Normal/Hard blijven vergrendelde platen in PR C (wacht op Dennis).
+- Poort: `unlocked(mode, best_floor)`. Party-regel (Dennis 2026-12-03 10:56, eigen ja): het `best_floor`-record van de **host** beslist (best_floor gaat niet over de lijn); gasten eronder mogen meedoen. In PR C zijn alle drie circuits (Easy/Normal/Hard) platen op het bord: zichtbaar, en dicht (lock-frame) tot het host-record de poort haalt (Dennis 2026-12-03 10:56).
 - Pauze (`pause_apply(units, …)`): levenden +30% van max HP (alleen HP), KO (hp <= 0 of `down`) staat op met 30%, `revives` ongemoeid. Mens en AI gelijk. Sinds PR B: **één representatie per aanroep** (helden óf CoopRevive-rijen); dezelfde Dictionary twee keer telt één keer.
 - HP: `max(1, ceil(basis x factor))`, alleen troep en baas; ATK en aantallen schalen niet.
 - Eerste clear: bonus alleen als golf k > effectieve `colo_best`; effectief = max(roster-`cb`, `MpSession.colo_seen`). De host zet `colo_seen` bij het **bouwen** van de bundel (PR B), zodat een tweede circuit in dezelfde kamer geen tweede bonus geeft en een verloren ACK nooit dubbel betaalt.
@@ -46,7 +46,7 @@ Beloningen staan niet in de stub: `MpRewardRules.COLO_WAVES` blijft de enige bro
 
 ## Open voor PR B / PR C
 Zie de PR-beschrijving: capability-handshake, `OnlineDlsRun.kind`, kamer-bouwer, director, uitbetaling per golf (`colo_seen` zetten), guest-leave = alleen die gast,
-`_mp_credit_kill`-guard, `room_exit`-guard. PR C (bord, circuitpaneel, `mpp7gatetest`-check) wacht op Dennis.
+`_mp_credit_kill`-guard, `room_exit`-guard. PR C (bord, circuitpaneel, `mpp7gatetest`-check): besloten, zie onderaan.
 
 ---
 
@@ -88,10 +88,49 @@ Review-eisen (Forge 2026-12-03): (1) `COLO_STATE` en `START_GAME.colo` pas na de
 
 ## Wacht op COMBAT / Dennis
 - COMBAT: Control/Tank-events → `MpColoDirector.note_seal`; baas-HP/fasen/aanvallen (stub `hp: null`); schade-factoren toepassen; doelregels interpreteren; `h_factor`-kalibratie; stub `status` → `ready`.
-- Dennis: PR C (Archive Gate-bord, circuitpaneel, `mpp7gatetest`-check "Colosseum-bord staat niet in de v1-hub"). Unlock-bron is besloten (Dennis 2026-12-03 10:56): host `best_floor`.
+- Dennis: PR C is besloten (2026-12-03 10:56 RULE_HOST definitief + dichte platen zichtbaar; 10:58 kaart t1313s8220: de `mpp7gatetest`-check mag om). Zie "PR C" onderaan.
 
 ## Suite
 ```bash
 .github/scripts/run_suite.sh mpcoloruntest      # start zelf de Node-relay (capability-pad)
 .github/scripts/run_suite.sh mpcolosseumtest
+```
+
+---
+
+# PR C "bord" (branch `mp-split/12c-colo-board`)
+
+## Besluiten (Dennis, Europe/Amsterdam)
+- **2026-12-03 10:56:** RULE_HOST is definitief: het `best_floor`-record van de **host** opent het Colosseum voor de hele party. Dichte circuits zijn **zichtbaar als dichte plaat** (lock-frame, uitgeschakeld), niet verborgen, net als Normal/Hard bij de dungeon.
+- **2026-12-03 10:58 (kaart t1313s8220):** in `--mpp7gatetest` mag alleen de check "Colosseum-bord staat niet in de v1-hub" om: die verwacht nu het bord, dicht zonder host-record. Niets anders in dat bestand.
+
+## Wat PR C toevoegt
+| Bestand | Inhoud |
+|---|---|
+| `scripts/mp/archive_gate.gd` | Bord `Objects/colosseum_board` op de gereserveerde plek (layout `reserved.colosseum_board` [320,16,352,48], onder-midden (336,48)), bestaande art `assets/sprites/mp_hub/colosseum_board.png` (2 frames 32x32, 400 ms) + `icon_lock_16.png` erboven als alles dicht is. Interactiepunt (340,64), bereik `BOARD_REACH`. Circuitpaneel `HalHud/HudRoot/ColoPanel` met `ColoEasy/ColoNormal/ColoHard` (bestaande `mode_plate_*`-art, frames normaal/ingedrukt/lock). Host klikt een open plaat → `press_start_colo(mode)` (PR B-pad: `START_GAME.colo`, capability-handshake, host-autoritatief). Gast: platen nooit klikbaar. |
+| `scripts/coop/online_hal.gd` | `colo_plate_open(mode)`: host = `colo_unlocked(mode)` (bestaand, `_host_uid()`) **en** `lobby.colo_capable()`; gast = `lobby.host_colo_open()`; buiten MP / zonder lobby = dicht. `_publish_modes_open` publiceert ook `colo_open`. Geen tweede unlock-logica. |
+| `scripts/net/net_protocol.gd`, `net_codec.gd`, `lan_lobby.gd` | Optioneel roster-veld `colo_open` (zelfde patroon als `modes_open`, #636): alleen op de host-rij (wire `local`), `read_roster_v2` haalt het van andere rijen af, `sanitize_colo_open` (easy/normal/hard), `set_host_colo_open` (ROSTER alleen bij wijziging), `host_colo_open`. VERSION_ONLINE blijft 2. |
+| `scripts/tests/mp_p7_gate_tests.gd` | alleen de ene check (zie besluit 10:58). |
+| `scripts/tests/mp_colo_board_tests.gd` + `scripts/game_state.gd` | nieuwe runner-only suite `--mpcoloboardtest` (één dispatch-rij + commentaarregel). |
+
+## Gedrag
+- **Host zonder record:** bord zichtbaar met lock-icoon; alle drie platen zichtbaar met lock-frame, uitgeschakeld; melding "The Colosseum is locked.".
+- **Host met record:** per circuit open zodra `best_floor[mode] >= 3/20/60`; open plaat = normale frame en klikbaar; lock-icoon op het bord weg zodra er één open is.
+- **Gast:** rekent niet zelf; zijn eigen record (en een lokaal record van de host-uid) telt niet. Hij ziet `colo_open` van de host-rij. Oude host zonder het veld: alles dicht.
+- **Oude clients zonder `colo`-caps:** zit er zo'n mens in de party, dan is `colo_capable()` false: alle platen dicht op host en gasten (`colo_open` leeg), en `host_start_colo` weigert toch al. Een oude gast negeert het veld en het bord bestaat in zijn build niet; geen crash.
+- **Niet iedereen klaar:** host-klik op een open plaat start niets; melding "Everyone must be ready first.".
+- **Solo:** ongewijzigd (`scripts/arena/*` niet aangeraakt; buiten MP is elk circuit dicht en wordt niets gepubliceerd).
+
+## Art
+Geen nieuwe art nodig: bord, lock-icoon, platen en venster bestaan al (#624). Optioneel voor RPG ART: eigen Colosseum-platen (64x48 per frame, 4 frames naast elkaar = 256x48: normaal/ingedrukt/lock/gekozen, zoals `mode_plate_*.png`) als de dungeon-platen niet passend zijn.
+
+## Open
+- Layout-json (`archive_gate_A_layout.json`) is niet aangepast: het bord staat op de `reserved`-plek in code. Als ART het bord als prop in de layout zet, moet `_place_props` het niet dubbel plaatsen (de skip op `colosseum*` blijft daarvoor staan).
+- Colo-logica uit `online_run_scene.gd` naar een eigen node (review #635, optioneel) is niet in PR C gedaan.
+- COMBAT-punten van PR B blijven open (zegels Control/Tank, baas-HP, schade, doelregels, stub-status).
+
+## Suite
+```bash
+.github/scripts/run_suite.sh mpcoloboardtest   # start zelf de Node-relay
+.github/scripts/run_suite.sh mpp7gatetest
 ```

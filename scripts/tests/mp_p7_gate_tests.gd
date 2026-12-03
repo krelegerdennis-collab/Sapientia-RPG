@@ -198,7 +198,7 @@ func _hub_scene() -> void:
 	check("spawnpunt 3 volgt de layout", gate.spawn_position(3) == Vector2(208, 176))
 	var board := gate.get_node_or_null("Objects/BordWarp") as Node2D
 	check("dungeon-gate-interact op (192, 88)", board != null and board.position == Vector2(192, 88))
-	check("Colosseum-bord staat niet in de v1-hub", gate.get_node_or_null("Objects/colosseum_board") == null and gate.find_child("colosseum_board", true, false) == null)
+	check("Colosseum-bord staat in de v1-hub, dicht zonder host-record", gate.get_node_or_null("Objects/colosseum_board") != null and not gate.colo_plate_open("easy"))
 	check("koopman-sprite staat er", gate.get_node_or_null("Objects/mp_merchant") != null)
 	check("archivaris-sprite staat er", gate.get_node_or_null("Objects/mp_archivist") != null)
 	check("poort-prop staat er", gate.get_node_or_null("Objects/archive_gate") != null)

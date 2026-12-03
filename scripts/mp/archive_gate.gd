@@ -1,8 +1,10 @@
 class_name ArchiveGate
 extends OnlineHal
 ## MP-split fase 7: Archive Gate-hub. Zelfde lobby/ready/start als OnlineHal,
-## op de goedgekeurde P6-layout. Geen gevecht, geen Colosseum-bord (fase 12),
-## geen merchant-winkel (fase 11). Easy is de werkende dungeon-modus.
+## op de goedgekeurde P6-layout. Geen gevecht, geen merchant-winkel (fase 11). Easy is de werkende dungeon-modus.
+## Fase 12 PR C: Colosseum-bord op de gereserveerde plek (layout "reserved", 32x32 aan de muur rechtsboven) met een
+## circuitpaneel (Easy/Normal/Hard). Altijd zichtbaar; dichte circuits tonen het lock-frame (zoals Normal/Hard).
+## Open = OnlineHal.colo_plate_open (host-record, RULE_HOST; elke mens heeft "colo"). Start via press_start_colo.
 
 const MpHubResetC := preload("res://scripts/mp/mp_hub_reset.gd")
 const LAYOUT_PATH := "res://data/mp/archive_gate_A_layout.json"
@@ -23,6 +25,18 @@ const ARCHIVIST_POINT := Vector2(296, 116)
 const CAMERA_CENTER := Vector2(192, 112)
 const MSG_MERCHANT := "The merchant isn't open yet."
 const MSG_ARCHIVIST := "The archivist has nothing for you yet."
+const COLO_BOARD_PATH := "res://assets/sprites/mp_hub/colosseum_board.png"
+const COLO_BOARD_FRAME := Vector2i(32, 32)
+const COLO_BOARD_FRAMES := 2
+const COLO_BOARD_MS := 400
+## Onder-midden van layout reserved.colosseum_board [320, 16, 352, 48].
+const COLO_BOARD_POS := Vector2(336, 48)
+## Waar de speler staat om het bord te gebruiken (onder het bord, rechts van het archivarisbureau).
+const COLO_POINT := Vector2(340, 64)
+const COLO_MODES: Array[String] = ["easy", "normal", "hard"]
+const MSG_COLO_LOCKED := "The Colosseum is locked."
+const MSG_COLO_GUEST := "The host picks the circuit."
+const MSG_COLO_WAIT := "Everyone must be ready first."
 const FRAME_NORMAL := 0
 const FRAME_PRESSED := 1
 const FRAME_LOCKED := 2
@@ -38,6 +52,10 @@ var _anim_sprites: Array[Sprite2D] = []
 var _mode_panel: Control
 var _plate_views: Dictionary = {}
 var _last_notice_kind := ""
+var _colo_panel: Control
+var _colo_views: Dictionary = {}
+var _colo_board: Sprite2D
+var _colo_lock: Sprite2D
 
 
 func _ready() -> void:
@@ -47,6 +65,7 @@ func _ready() -> void:
 	if _camera != null:
 		_camera.position = CAMERA_CENTER
 	_style_mode_panel()
+	_style_colo_panel()
 	MpHubResetC.apply_game_state()
 
 
@@ -90,6 +109,9 @@ func interact() -> void:
 	if at.distance_to(GATE_POINT) <= BOARD_REACH:
 		open_picker()
 		return
+	if at.distance_to(COLO_POINT) <= BOARD_REACH:
+		open_colo_panel()
+		return
 	if at.distance_to(MERCHANT_POINT) <= BOARD_REACH:
 		_last_notice_kind = "merchant"
 		show_notice(MSG_MERCHANT)
@@ -101,6 +123,8 @@ func interact() -> void:
 
 
 func open_picker() -> void:
+	if _colo_panel != null:
+		_colo_panel.visible = false
 	if _mode_panel != null:
 		_mode_panel.visible = true
 	super.open_picker()
@@ -112,17 +136,38 @@ func open_picker() -> void:
 func close_picker() -> void:
 	if _mode_panel != null:
 		_mode_panel.visible = false
+	if _colo_panel != null:
+		_colo_panel.visible = false
 	super.close_picker()
 
 
 func picker_open() -> bool:
-	return (_mode_panel != null and _mode_panel.visible) or super.picker_open()
+	return (_mode_panel != null and _mode_panel.visible) or colo_panel_open() or super.picker_open()
+
+
+## Fase 12 PR C: circuitpaneel van het Colosseum-bord (host en gast; alleen de host kan een open circuit kiezen).
+func open_colo_panel() -> void:
+	if _colo_panel == null:
+		return
+	if _mode_panel != null:
+		_mode_panel.visible = false
+	_colo_panel.visible = true
+	_refresh_colo()
+	if not COLO_MODES.any(func(m): return colo_plate_open(m)):
+		_last_notice_kind = "colo_locked"
+		show_notice(MSG_COLO_LOCKED)
+
+
+func colo_panel_open() -> bool:
+	return _colo_panel != null and _colo_panel.visible
 
 
 func claims_touch(viewport_pos: Vector2) -> bool:
 	if super.claims_touch(viewport_pos):
 		return true
 	if _mode_panel != null and _mode_panel.visible and _mode_panel.get_global_rect().has_point(viewport_pos):
+		return true
+	if colo_panel_open() and _colo_panel.get_global_rect().has_point(viewport_pos):
 		return true
 	return false
 
@@ -140,6 +185,7 @@ func _resume_lobby(lob: LanLobby) -> void:
 func _refresh_hud() -> void:
 	super._refresh_hud()
 	_refresh_plates()
+	_refresh_colo()
 
 
 # --- kamer -------------------------------------------------------------------
@@ -165,6 +211,7 @@ func _load_layout() -> void:
 func _build_room() -> void:
 	_paint_tiles()
 	_place_props()
+	_place_colo_board()
 	_place_npcs()
 	var board := get_node_or_null("Objects/BordWarp") as Node2D
 	if board != null:
@@ -236,7 +283,7 @@ func _place_props() -> void:
 		if not (raw is Dictionary):
 			continue
 		var p: Dictionary = raw
-		# Fase 12: Colosseum-bord niet plaatsen, ook als de layout hem later krijgt.
+		# Fase 12 PR C: het Colosseum-bord plaatst _place_colo_board (gereserveerde plek), niet de props-lijst.
 		if str(p.get("id", "")).begins_with("colosseum"):
 			continue
 		var path := str(p.get("file", ""))
@@ -446,3 +493,153 @@ func _refresh_plates() -> void:
 		# Easy zonder host: visueel ontgrendeld (niet de lock-frame), wel niet klikbaar.
 		btn.texture_normal = _plate_frame(tex, frame)
 		btn.texture_disabled = _plate_frame(tex, FRAME_LOCKED if is_locked else frame)
+
+
+# --- Colosseum-bord (fase 12 PR C) -------------------------------------------
+
+## Bestaande art (#624): colosseum_board.png 64x32 = 2 frames van 32x32. Lock-icoon erboven als alles dicht is.
+func _place_colo_board() -> void:
+	var objects := get_node_or_null("Objects") as Node2D
+	if objects == null or objects.get_node_or_null("colosseum_board") != null:
+		return
+	var tex := _load_tex(COLO_BOARD_PATH)
+	if tex == null:
+		return
+	var s := Sprite2D.new()
+	s.name = "colosseum_board"
+	s.texture = tex
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.centered = true
+	s.hframes = COLO_BOARD_FRAMES
+	s.vframes = 1
+	s.frame = 0
+	s.offset = Vector2(0, -float(COLO_BOARD_FRAME.y) * 0.5)
+	s.position = COLO_BOARD_POS
+	objects.add_child(s)
+	s.set_meta("anim_ms", COLO_BOARD_MS)
+	s.set_meta("anim_acc", 0.0)
+	_anim_sprites.append(s)
+	_colo_board = s
+	var lock_tex := _load_tex(LOCK_PATH)
+	if lock_tex != null:
+		var lk := Sprite2D.new()
+		lk.name = "Lock"
+		lk.texture = lock_tex
+		lk.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		lk.centered = true
+		lk.position = Vector2(0, -float(COLO_BOARD_FRAME.y) * 0.5)
+		s.add_child(lk)
+		_colo_lock = lk
+
+
+func _style_colo_panel() -> void:
+	if _hud == null:
+		return
+	var root := _hud.get_node_or_null("HudRoot") as Control
+	if root == null:
+		return
+	_colo_panel = Control.new()
+	_colo_panel.name = "ColoPanel"
+	_colo_panel.visible = false
+	_colo_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(_colo_panel)
+	_colo_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_colo_panel.anchor_right = 0.0
+	_colo_panel.anchor_bottom = 0.0
+	_colo_panel.position = Vector2(85, 56)
+	_colo_panel.size = PANEL_SIZE
+	_colo_panel.custom_minimum_size = PANEL_SIZE
+	var window := NinePatchRect.new()
+	window.name = "Window"
+	window.texture = WINDOW_TEX
+	window.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_colo_panel.add_child(window)
+	window.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	window.anchor_right = 0.0
+	window.anchor_bottom = 0.0
+	window.position = Vector2.ZERO
+	window.size = PANEL_SIZE
+	window.patch_margin_left = 5
+	window.patch_margin_top = 5
+	window.patch_margin_right = 5
+	window.patch_margin_bottom = 5
+	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title := Label.new()
+	title.name = "Title"
+	title.position = Vector2(7, 4)
+	title.size = Vector2(PANEL_SIZE.x - 14, 12)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 7)
+	title.text = "Colosseum"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_colo_panel.add_child(title)
+	for i in COLO_MODES.size():
+		_add_colo_plate(COLO_MODES[i], PLATE_POS[i])
+	_refresh_colo()
+
+
+func _add_colo_plate(mode: String, pos: Vector2) -> void:
+	var tex := _load_tex(str(PLATE_PATHS.get(mode, "")))
+	if tex == null:
+		return
+	var btn := TextureButton.new()
+	btn.name = "Colo%s" % mode.capitalize()
+	btn.position = pos
+	btn.size = PLATE_SIZE
+	btn.custom_minimum_size = PLATE_SIZE
+	btn.ignore_texture_size = true
+	btn.stretch_mode = TextureButton.STRETCH_KEEP
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.texture_normal = _plate_frame(tex, FRAME_LOCKED)
+	btn.texture_pressed = _plate_frame(tex, FRAME_PRESSED)
+	btn.texture_disabled = _plate_frame(tex, FRAME_LOCKED)
+	btn.disabled = true
+	btn.pressed.connect(_on_colo_pressed.bind(mode))
+	_colo_panel.add_child(btn)
+	var label := Label.new()
+	label.name = "Label"
+	label.position = Vector2(LABEL_WELL.position.x, LABEL_WELL.position.y)
+	label.size = LABEL_WELL.size
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 7)
+	label.text = mode.capitalize()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(label)
+	_colo_views[mode] = {"btn": btn, "tex": tex, "label": label}
+
+
+## Open = normale frame (host klikbaar, gast niet); dicht = lock-frame en uitgeschakeld. Bord-lock als alles dicht is.
+func _refresh_colo() -> void:
+	var any_open := false
+	for mode in _colo_views.keys():
+		var view: Dictionary = _colo_views[mode]
+		var btn := view.get("btn") as TextureButton
+		var tex := view.get("tex") as Texture2D
+		if btn == null or tex == null:
+			continue
+		var open := colo_plate_open(str(mode))
+		any_open = any_open or open
+		var frame := FRAME_NORMAL if open else FRAME_LOCKED
+		btn.disabled = not (open and lobby != null and lobby.is_host)
+		btn.texture_normal = _plate_frame(tex, frame)
+		btn.texture_disabled = _plate_frame(tex, frame)
+	if _colo_lock != null:
+		_colo_lock.visible = not any_open
+
+
+## Alleen de host start; een dicht circuit of een niet-klare party start niets (press_start_colo bewaakt ook de caps).
+func _on_colo_pressed(mode: String) -> void:
+	if lobby == null or not lobby.is_host:
+		_last_notice_kind = "colo_guest"
+		show_notice(MSG_COLO_GUEST)
+		return
+	if not colo_plate_open(mode):
+		_last_notice_kind = "colo_locked"
+		show_notice(MSG_COLO_LOCKED)
+		return
+	if not press_start_colo(mode):
+		_last_notice_kind = "colo_wait"
+		show_notice(MSG_COLO_WAIT)
