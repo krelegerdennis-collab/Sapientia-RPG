@@ -286,20 +286,18 @@ func _hook_flow() -> void:
 	hal = _hal()
 	if hal == null or not await _start_round(hal, "pause"):
 		return
+	# Oude sticky melding telt niet mee voor dit scenario.
+	_cmd("clear_message_seen")
+	await wait_until(func() -> bool: return str(_guest().get("last_cmd", "")) == "clear_message_seen" and str(_guest().get("message_seen", "")) == "", 5.0)
 	hook_cmd("pause host @now+0.5")
-	# Observable = wat de gast ECHT te zien krijgt: tijdens de run bestaat er geen code-scherm; _back_to_hall zet
-	# CoopLobbyScreen.hall_message en wisselt naar de hub (Archive Gate). Daar toont het code-scherm hem in _ready
-	# (coop_lobby_screen.gd, hall_mode). Dus: eerst de gast uit de run, dan de melding op het zichtbare scherm
-	# (status "message", of "message_seen" = sticky laatste zichtbare melding). hall_message alleen is NIET genoeg
-	# (dat is nog niet getoond).
-	var told := await wait_until(func() -> bool:
-		var g := _guest()
-		return str(g.get("message", "")).to_lower().contains("paused") or str(g.get("message_seen", "")).to_lower().contains("paused")
-	, SLOW)
+	# Observable = wat de gast ECHT te zien krijgt. "message" = nu zichtbaar op het MESSAGE-scherm.
+	# "message_seen" = sticky; mag alleen winnen als de gast al in de hub staat (niet in_run, scene
+	# archive_gate of online_hal). hall_message alleen is NIET genoeg (nog niet getoond).
+	var told := await wait_until(func() -> bool: return _pause_visible(_guest()), SLOW)
 	check("pause host: gast krijgt de melding dat de host pauzeerde", told)
 	var g_after := _guest()
-	print("INFO  pause host: gast-observables: scene=%s in_run=%s in_hal=%s message=%s message_seen=%s hall_message(nog niet getoond)=%s" % [
-			g_after.get("scene", "?"), g_after.get("in_run", "?"), g_after.get("in_hal", "?"),
+	print("INFO  pause host: tak=%s scene=%s in_run=%s in_hal=%s message=%s message_seen=%s hall_message(nog niet getoond)=%s" % [
+			_pause_branch(g_after), g_after.get("scene", "?"), g_after.get("in_run", "?"), g_after.get("in_hal", "?"),
 			JSON.stringify(g_after.get("message", "")), JSON.stringify(g_after.get("message_seen", "")), JSON.stringify(g_after.get("hall_message", ""))])
 	if not told:
 		_diag("pause")
@@ -307,6 +305,28 @@ func _hook_flow() -> void:
 	hook_cmd("resume host @now")
 	await _frames(10)
 	check("resume host: gelogd", await wait_until(func() -> bool: return _host_logged("resume host"), 5.0))
+
+
+
+func _guest_in_hub(g: Dictionary) -> bool:
+	if bool(g.get("in_run", true)):
+		return false
+	var scene := str(g.get("scene", ""))
+	return scene.ends_with("archive_gate.tscn") or scene.ends_with("online_hal.tscn")
+
+
+func _pause_visible(g: Dictionary) -> bool:
+	if str(g.get("message", "")).to_lower().contains("paused"):
+		return true
+	return str(g.get("message_seen", "")).to_lower().contains("paused") and _guest_in_hub(g)
+
+
+func _pause_branch(g: Dictionary) -> String:
+	if str(g.get("message", "")).to_lower().contains("paused"):
+		return "message"
+	if str(g.get("message_seen", "")).to_lower().contains("paused") and _guest_in_hub(g):
+		return "message_seen"
+	return "geen"
 
 
 ## Colosseum easy gaat open met het best_floor-record van de HOST (>= 3). Zoals mp_colo_board_tests: record schrijven,

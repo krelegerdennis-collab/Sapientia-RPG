@@ -194,6 +194,9 @@ func _do(c: String) -> void:
 					hal.leave()
 		"quit":
 			get_tree().quit(0)
+		"clear_message_seen":
+			# Alleen het sticky veld; een zichtbaar MESSAGE-scherm blijft in "message" staan.
+			_state["message_seen"] = ""
 		_:
 			# pause / kill / rejoin / back_to_lobby / ... (coop_playtest_hook.gd). Zonder geldige hook-opdracht
 			# gebeurt er niets (ook geen log): het standaardpad blijft onveranderd.
