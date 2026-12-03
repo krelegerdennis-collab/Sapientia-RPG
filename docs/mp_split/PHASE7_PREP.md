@@ -32,7 +32,7 @@ Dingen waar Dennis nog over moet kiezen, of die bij de echte fase 7 horen, zijn 
 | `archive_gate.tscn` zelf, borden, merchant-UI, muziek, art | Buiten. Fallback naar `online_hal` is **TEMPORARY** tot de scene bestaat. |
 | Redirect `online_hal` → Archive Gate + hub-resume | Buiten (fase 7). Moet klaar zijn **vóór** `archive_gate.tscn` landt. |
 | Geen gevecht in de hub (COMBAT VOORSTEL) | Buiten; niet vastgelegd. |
-| AI-uitrusting: startset (PLAN §4) vs passende tier | Buiten; wacht op Dennis (COMBAT vraag 1). |
+| AI-uitrusting: startset (PLAN §4) vs passende tier | Besloten door Dennis op 2026-12-02 14:39 (optie 2: AI-stoelen houden de vaste startset uit `build_seats`, geen level-tier). Geïmplementeerd in `mp_party_builder.gd` `build_seats` (12e6b9ed, #610), gedekt door `--mpp7gatetest`. Zie [PHASE7.md](PHASE7.md). |
 | State-reset HP/MP/KO in de hub / bij START_GAME | Buiten; wacht op Dennis (COMBAT vraag 2). |
 | Extra herstel op Normal/Hard tussen rustvloeren | Buiten (P4, fase 10; COMBAT vraag 3). |
 | Wipe-regel (terug naar hub, ACKte vloeren) | Buiten; wacht op Dennis (COMBAT vraag 4). |
