@@ -37,6 +37,8 @@ const COLO_MODES: Array[String] = ["easy", "normal", "hard"]
 const MSG_COLO_LOCKED := "The Colosseum is locked."
 const MSG_COLO_GUEST := "The host picks the circuit."
 const MSG_COLO_WAIT := "Everyone must be ready first."
+## Review #639: shown to a guest opening the panel while the host has no circuit unlocked yet (or is an old host).
+const MSG_COLO_HOST_LOCKED := "The host hasn't unlocked this mode yet."
 const FRAME_NORMAL := 0
 const FRAME_PRESSED := 1
 const FRAME_LOCKED := 2
@@ -154,8 +156,12 @@ func open_colo_panel() -> void:
 	_colo_panel.visible = true
 	_refresh_colo()
 	if not COLO_MODES.any(func(m): return colo_plate_open(m)):
-		_last_notice_kind = "colo_locked"
-		show_notice(MSG_COLO_LOCKED)
+		if lobby != null and not lobby.is_host:
+			_last_notice_kind = "colo_host_locked"
+			show_notice(MSG_COLO_HOST_LOCKED)
+		else:
+			_last_notice_kind = "colo_locked"
+			show_notice(MSG_COLO_LOCKED)
 
 
 func colo_panel_open() -> bool:
@@ -631,6 +637,13 @@ func _refresh_colo() -> void:
 
 
 ## Alleen de host start; een dicht circuit of een niet-klare party start niets (press_start_colo bewaakt ook de caps).
+## Review #639: start alleen een circuit waarvan de plaat open is (zelfde bron als het paneel), anders weigeren.
+func press_start_colo(mode: String) -> bool:
+	if not colo_plate_open(mode):
+		return false
+	return super.press_start_colo(mode)
+
+
 func _on_colo_pressed(mode: String) -> void:
 	if lobby == null or not lobby.is_host:
 		_last_notice_kind = "colo_guest"

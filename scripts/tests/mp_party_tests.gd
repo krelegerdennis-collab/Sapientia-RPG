@@ -86,7 +86,7 @@ func _stat_key() -> void:
 	for bad in [{"lv": 31, "eq": []}, {"lv": 0}, {"lv": 2.5}, {"lv": "9"}, {"lv": 5, "eq": "x"},
 			{"lv": 5, "eq": ["kort_zwaard"]}, {"lv": 5, "eq": ["mp_warrior_wapen_t1", "mp_warrior_wapen_t1"]},
 			{"lv": 5, "eq": ["mp_a1", "mp_a2", "mp_a3", "mp_a4", "mp_a5"]}, {"lv": 5, "eq": ["mp_A"]},
-			{"lv": 30, "eq": ["mp_warrior_wapen_t2"]}, {"lv": 30, "eq": ["mp_mage_wapen_t1"]}, "lv30", null]:
+			{"lv": 30, "eq": ["mp_warrior_wapen_t9"]}, {"lv": 30, "eq": ["mp_mage_wapen_t1"]}, "lv30", null]:
 		check("host: ongeldig %s → lv 1 zonder gear" % str(bad), MpStatKeyC.sanitize("warrior", bad) == fb)
 	check("priest mag geen zwaard", MpStatKeyC.sanitize("priest", {"lv": 5, "eq": ["mp_warrior_wapen_t1"]}) == fb)
 	MpStatKeyC.gear_checker = func(cls: String, id: String, lvl: int) -> bool:

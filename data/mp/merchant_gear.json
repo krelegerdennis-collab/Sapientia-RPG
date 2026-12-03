@@ -1,6 +1,6 @@
 {
  "source": "Fase 11 PR A (merchant-kern). Overgenomen, geen nieuwe getallen. Eigenaar waarden: RPG COMBAT; goedgekeurd door Dennis (P3 in D15, P4 in D16). COMBAT moet de overname nog controleren (docs/mp_split/PHASE11.md).",
- "items_source": "P3_startwapen_tiers.md §3.2 (wapens T2-T5) en §3.3 (harnas T2-T5), D15. Ids en Engelse namen uit assets/ui/icons/mp/MAPPING_mp.csv (proposed_name_en, RPG ART). Zelfde schema als data/mp/startwapens.json.",
+ "items_source": "P3_startwapen_tiers.md §3.2 (wapens T2-T5) en §3.3 (harnas T2-T5), D15. Ids uit assets/ui/icons/mp/MAPPING_mp.csv (RPG ART). Engelse namen: tier-voorvoegsel uit de csv (Gate/Rune/Glitch/Seal) + de T1-naam uit data/mp/startwapens.json (Armor/Cap/Jacket/Hood; startwapens.json gaat voor, COMBAT 2026-12-03). Zelfde schema als data/mp/startwapens.json.",
  "items": [
   {
    "id": "mp_warrior_wapen_t2",
@@ -316,7 +316,7 @@
   },
   {
    "id": "mp_zwaar_harnas_t2",
-   "naam": "Gate Plate",
+   "naam": "Gate Armor",
    "slot": "harnas",
    "tier": 2,
    "wie": [
@@ -327,7 +327,7 @@
   },
   {
    "id": "mp_zwaar_harnas_t3",
-   "naam": "Rune Plate",
+   "naam": "Rune Armor",
    "slot": "harnas",
    "tier": 3,
    "wie": [
@@ -338,7 +338,7 @@
   },
   {
    "id": "mp_zwaar_harnas_t4",
-   "naam": "Glitch Plate",
+   "naam": "Glitch Armor",
    "slot": "harnas",
    "tier": 4,
    "wie": [
@@ -349,7 +349,7 @@
   },
   {
    "id": "mp_zwaar_harnas_t5",
-   "naam": "Seal Plate",
+   "naam": "Seal Armor",
    "slot": "harnas",
    "tier": 5,
    "wie": [
@@ -360,7 +360,7 @@
   },
   {
    "id": "mp_middel_helm_t2",
-   "naam": "Gate Hood",
+   "naam": "Gate Cap",
    "slot": "helm",
    "tier": 2,
    "wie": [
@@ -371,7 +371,7 @@
   },
   {
    "id": "mp_middel_helm_t3",
-   "naam": "Rune Hood",
+   "naam": "Rune Cap",
    "slot": "helm",
    "tier": 3,
    "wie": [
@@ -382,7 +382,7 @@
   },
   {
    "id": "mp_middel_helm_t4",
-   "naam": "Glitch Hood",
+   "naam": "Glitch Cap",
    "slot": "helm",
    "tier": 4,
    "wie": [
@@ -393,7 +393,7 @@
   },
   {
    "id": "mp_middel_helm_t5",
-   "naam": "Seal Hood",
+   "naam": "Seal Cap",
    "slot": "helm",
    "tier": 5,
    "wie": [
@@ -404,7 +404,7 @@
   },
   {
    "id": "mp_middel_harnas_t2",
-   "naam": "Gate Jerkin",
+   "naam": "Gate Jacket",
    "slot": "harnas",
    "tier": 2,
    "wie": [
@@ -415,7 +415,7 @@
   },
   {
    "id": "mp_middel_harnas_t3",
-   "naam": "Rune Jerkin",
+   "naam": "Rune Jacket",
    "slot": "harnas",
    "tier": 3,
    "wie": [
@@ -426,7 +426,7 @@
   },
   {
    "id": "mp_middel_harnas_t4",
-   "naam": "Glitch Jerkin",
+   "naam": "Glitch Jacket",
    "slot": "harnas",
    "tier": 4,
    "wie": [
@@ -437,7 +437,7 @@
   },
   {
    "id": "mp_middel_harnas_t5",
-   "naam": "Seal Jerkin",
+   "naam": "Seal Jacket",
    "slot": "harnas",
    "tier": 5,
    "wie": [
@@ -448,7 +448,7 @@
   },
   {
    "id": "mp_licht_helm_t2",
-   "naam": "Gate Cowl",
+   "naam": "Gate Hood",
    "slot": "helm",
    "tier": 2,
    "wie": [
@@ -462,7 +462,7 @@
   },
   {
    "id": "mp_licht_helm_t3",
-   "naam": "Rune Cowl",
+   "naam": "Rune Hood",
    "slot": "helm",
    "tier": 3,
    "wie": [
@@ -476,7 +476,7 @@
   },
   {
    "id": "mp_licht_helm_t4",
-   "naam": "Glitch Cowl",
+   "naam": "Glitch Hood",
    "slot": "helm",
    "tier": 4,
    "wie": [
@@ -490,7 +490,7 @@
   },
   {
    "id": "mp_licht_helm_t5",
-   "naam": "Seal Cowl",
+   "naam": "Seal Hood",
    "slot": "helm",
    "tier": 5,
    "wie": [
@@ -597,7 +597,7 @@
  },
  "notities": [
   "T1 (gratis start) staat in data/mp/startwapens.json en wordt hier niet herhaald; T1 is niet te koop en niet verkoopbaar.",
-  "De host accepteert T2-T5 nog niet in de stat-sleutel (mp_class_data.gd ongewijzigd; wacht op Dennis' ja voor de fixture in mp_party_tests.gd:89).",
-  "T1-harnasnamen verschillen tussen MAPPING_mp.csv en startwapens.json (bv. Recruit Plate vs Recruit Armor); T2-T5 volgen de csv. Open punt voor COMBAT/ART."
+  "Fase 11 PR B: MpClassData leest dit bestand ook; de host accepteert geldige T2-T5 (juiste klasse, tier <= level) in de stat-sleutel.",
+  "Harnasnamen volgen startwapens.json, niet MAPPING_mp.csv (csv: Plate/Hood/Jerkin/Cowl; data: Armor/Cap/Jacket/Hood). De csv-kolom proposed_name_en is voor deze 16 stukken verouderd (RPG ART)."
  ]
 }
