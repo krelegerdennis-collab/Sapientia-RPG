@@ -299,6 +299,12 @@ func _publish_modes_open() -> void:
 		if not mode_locked(m):
 			open.append(m)
 	lobby.set_host_modes_open(open)
+	# Fase 12 PR C: idem voor het Colosseum-bord (zelfde besluit als colo_plate_open op de host).
+	var colo_open: Array = []
+	for m in MpColoRulesC.GATE_FLOOR.keys():
+		if colo_plate_open(str(m)):
+			colo_open.append(m)
+	lobby.set_host_colo_open(colo_open)
 
 
 func toggle_ready() -> void:
@@ -634,9 +640,8 @@ func _on_start_game() -> void:
 		_launch_run(lobby.start_body)
 
 
-## P5 Colosseum PR B (API voor PR C, nog geen knop of bord): host start een circuit.
+## P5 Colosseum PR B: host start een circuit. PR C: het Colosseum-bord in de Archive Gate roept dit aan.
 ## Poort (Dennis 2026-12-03 10:56): het best_floor-record van de HOST; gasten eronder mogen meedoen.
-## Normal/Hard-Colosseumplaten in de hub blijven een apart punt (PR C, wacht op Dennis).
 ## Capability: elke menselijke gast moet "colo" in HELLO hebben gestuurd (LanLobby.host_start_colo), anders niets.
 func press_start_colo(mode: String) -> bool:
 	if not start_enabled() or not colo_unlocked(mode):
@@ -660,6 +665,19 @@ func colo_unlocked(mode: String) -> bool:
 	if uid == "":
 		return false
 	return MpColoRulesC.unlocked_for_record(mode, MpProgressC.record(uid))
+
+
+## Fase 12 PR C: is de Colosseum-plaat voor dit circuit open? Host: colo_unlocked (host-record, RULE_HOST, Dennis
+## 2026-12-03 10:56) en elke menselijke gast heeft "colo" (lobby.colo_capable). Gast: rekent niet zelf, volgt
+## colo_open op de host-rij (zijn eigen record telt niet). Buiten MP, zonder lobby of bij een oude host: dicht.
+func colo_plate_open(mode: String) -> bool:
+	if not MpColoRulesC.GATE_FLOOR.has(mode):
+		return false
+	if not GameState.in_mp() or lobby == null:
+		return false
+	if not lobby.is_host:
+		return lobby.host_colo_open().has(mode)
+	return colo_unlocked(mode) and lobby.colo_capable()
 
 
 ## Fase 10: mag deze START_GAME-modus echt starten? Easy altijd. Normal/Hard alleen in MP: de host als het

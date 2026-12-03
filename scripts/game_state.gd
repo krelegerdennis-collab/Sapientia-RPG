@@ -1013,6 +1013,7 @@ func _ready() -> void:
 	# MP-split #621-nits (salvage + erase_for bij corrupt; runner-only): of  godot -- --mpquicknitstest  (scripts/tests/mp_quick_nits_tests.gd).
 	# MP-split fase 7-voorbereiding (Archive Gate allow-list; runner-only): of  godot -- --mpp7preptest  (scripts/tests/mp_p7_prep_tests.gd).
 	# MP-split #624-nits (gast-wipe MSG_WIPE, guest discard, Q2-ephemera op het echte pad, SESSION_END; runner-only): of  godot -- --mpp7nitstest  (scripts/tests/mp_p7_nits_tests.gd).
+	# MP-split fase 12 PR C Colosseum-bord in de Archive Gate (host-record, caps, gast volgt colo_open; runner-only): of  godot -- --mpcoloboardtest  (scripts/tests/mp_colo_board_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
@@ -1232,6 +1233,7 @@ func _ready() -> void:
 			["--mpp7nitstest", "res://scripts/tests/mp_p7_nits_tests.gd", "MpP7NitsTest", "mpp7nitstest"],
 			["--mpmerchanttest", "res://scripts/tests/mp_merchant_tests.gd", "MpMerchantTest", "mpmerchanttest"],
 			["--mpcolosseumtest", "res://scripts/tests/mp_colosseum_tests.gd", "MpColosseumTest", "mpcolosseumtest"],
+			["--mpcoloboardtest", "res://scripts/tests/mp_colo_board_tests.gd", "MpColoBoardTest", "mpcoloboardtest"],
 			["--mpcoloruntest", "res://scripts/tests/mp_colo_run_tests.gd", "MpColoRunTest", "mpcoloruntest"],
 			["--mpdungeonmodetest", "res://scripts/tests/mp_dungeon_mode_tests.gd", "MpDungeonModeTest", "mpdungeonmodetest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):

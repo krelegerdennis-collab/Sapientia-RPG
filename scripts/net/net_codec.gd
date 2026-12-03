@@ -486,6 +486,8 @@ static func normalize_profile(profile: Dictionary) -> Dictionary:
 	# Review #636: host-unlock-staat (alleen zinvol op de host-rij; de ontvanger leest hem alleen daar).
 	if profile.has(Protocol.MODES_OPEN_FIELD):
 		out[Protocol.MODES_OPEN_FIELD] = sanitize_modes_open(profile[Protocol.MODES_OPEN_FIELD])
+	if profile.has(Protocol.COLO_OPEN_FIELD):
+		out[Protocol.COLO_OPEN_FIELD] = sanitize_colo_open(profile[Protocol.COLO_OPEN_FIELD])
 	return out
 
 
@@ -535,6 +537,8 @@ static func roster_body_from_slots(slots: Array) -> Dictionary:
 			roster[roster.size() - 1][Protocol.MODES_FIELD] = mv
 		if d.has(Protocol.MODES_OPEN_FIELD):
 			roster[roster.size() - 1][Protocol.MODES_OPEN_FIELD] = sanitize_modes_open(d[Protocol.MODES_OPEN_FIELD])
+		if d.has(Protocol.COLO_OPEN_FIELD):
+			roster[roster.size() - 1][Protocol.COLO_OPEN_FIELD] = sanitize_colo_open(d[Protocol.COLO_OPEN_FIELD])
 	return {"roster": roster}
 
 
@@ -586,6 +590,9 @@ static func read_roster_v2(body: Dictionary) -> Dictionary:
 		# Review #636 ronde 2: modes_open hoort alleen op de host-rij (wire "local"); op andere rijen al bij het parsen weg.
 		if ctrl == Protocol.CTRL_LOCAL and norm.has(Protocol.MODES_OPEN_FIELD):
 			seats[seats.size() - 1][Protocol.MODES_OPEN_FIELD] = norm[Protocol.MODES_OPEN_FIELD]
+		# Fase 12 PR C: colo_open idem, alleen op de host-rij.
+		if ctrl == Protocol.CTRL_LOCAL and norm.has(Protocol.COLO_OPEN_FIELD):
+			seats[seats.size() - 1][Protocol.COLO_OPEN_FIELD] = norm[Protocol.COLO_OPEN_FIELD]
 	return {"ok": true, "seats": seats}
 
 
@@ -994,6 +1001,17 @@ static func sanitize_modes_v(raw: Variant) -> int:
 ## een latere v2-gast startbaar voor deze host; iets brekends krijgt een nieuw veld.
 static func has_modes(row: Dictionary) -> bool:
 	return sanitize_modes_v(row.get(Protocol.MODES_FIELD, null)) >= Protocol.MODES_V
+
+
+## Fase 12 PR C: Colosseum-unlock-lijst van de host. Alleen "easy"/"normal"/"hard", geen dubbele, vaste volgorde.
+static func sanitize_colo_open(raw: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if not (raw is Array):
+		return out
+	for m in ["easy", "normal", "hard"]:
+		if (raw as Array).has(m):
+			out.append(m)
+	return out
 
 
 ## Review #636: host-unlock-lijst. Alleen "normal"/"hard", geen dubbele, in vaste volgorde. Al het andere valt weg.

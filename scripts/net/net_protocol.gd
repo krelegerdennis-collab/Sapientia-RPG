@@ -57,6 +57,10 @@ const MODES_V := 1
 ## open heeft (zelfde besluit als press_start). Gasten tonen hun platen hiermee, niet met hun eigen save.
 ## Optioneel/additief; oude clients negeren het. Easy staat er nooit in (altijd open).
 const MODES_OPEN_FIELD := "modes_open"
+## Fase 12 PR C: zelfde patroon voor het Colosseum-bord. Alleen op de HOST-rij: welke circuits (easy/normal/hard)
+## de host voor deze party kan starten (host-record + elke mens heeft "colo"). Optioneel/additief; oude clients
+## negeren het; ontbreekt het veld (oude host), dan zijn alle Colosseum-platen op de gast dicht.
+const COLO_OPEN_FIELD := "colo_open"
 
 const JOIN_TIMEOUT_SEC := 5.0
 const JOIN_TICK_CAP_SEC := 0.1
