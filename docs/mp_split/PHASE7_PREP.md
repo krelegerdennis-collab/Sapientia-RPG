@@ -25,14 +25,14 @@ Branch: `mp-split/p7-prep`, draft-PR op `feature/mp-split`. **Niet mergen** tot 
 
 ## TEMPORARY ASSUMPTION / buiten scope
 
-Dingen waar Dennis nog over moet kiezen, of die bij de echte fase 7 horen, zijn **niet** gebouwd:
+Dingen waar Dennis nog over moet kiezen, of die bij de echte fase 7 horen, zijn **niet** gebouwd. Q1 is de uitzondering: die is later besloten en geïmplementeerd (zie [PHASE7.md](PHASE7.md)).
 
 | Onderwerp | Stand in deze PR |
 |---|---|
 | `archive_gate.tscn` zelf, borden, merchant-UI, muziek, art | Buiten. Fallback naar `online_hal` is **TEMPORARY** tot de scene bestaat. |
 | Redirect `online_hal` → Archive Gate + hub-resume | Buiten (fase 7). Moet klaar zijn **vóór** `archive_gate.tscn` landt. |
 | Geen gevecht in de hub (COMBAT VOORSTEL) | Buiten; niet vastgelegd. |
-| AI-uitrusting: startset (PLAN §4) vs passende tier | Buiten; wacht op Dennis (COMBAT vraag 1). |
+| AI-uitrusting: startset (PLAN §4) vs passende tier | Besloten door Dennis op 2026-12-02 14:39 (zelfde als PHASE7.md Q1: AI-stoelen houden de vaste startset uit `build_seats`). Alleen de uitrusting blijft de startset; het AI-level volgt nog steeds het gemiddelde menselijke level (`ai_level`). Geïmplementeerd in `mp_party_builder.gd` `build_seats` (12e6b9ed, #610), gedekt door `--mpp7gatetest`. Zie [PHASE7.md](PHASE7.md). |
 | State-reset HP/MP/KO in de hub / bij START_GAME | Buiten; wacht op Dennis (COMBAT vraag 2). |
 | Extra herstel op Normal/Hard tussen rustvloeren | Buiten (P4, fase 10; COMBAT vraag 3). |
 | Wipe-regel (terug naar hub, ACKte vloeren) | Buiten; wacht op Dennis (COMBAT vraag 4). |
