@@ -16,6 +16,7 @@ const Protocol := preload("res://scripts/net/net_protocol.gd")
 
 ## Poort per circuit (P5 keuze 2a): `best_floor[modus]` >= 3 / 20 / 60.
 ## TEMPORARY ASSUMPTION (Forge): het best_floor-record van de HOST beslist; gasten eronder mogen meedoen.
+## Definitieve unlock-regel: zie docs/mp_split/PHASE12.md, 'Wacht op COMBAT / Dennis' (Dennis).
 const GATE_FLOOR := {"easy": 3, "normal": 20, "hard": 60}
 ## Standaardwaarden (data/mp/colosseum_circuits.json kan ze overschrijven; COMBAT kalibreert h_factor).
 const H_FACTOR_DEFAULT: Array[float] = [0.85, 0.90, 0.95, 1.00]
@@ -78,29 +79,35 @@ static func hp_scaled(base_hp: int, humans: int, table: Array = []) -> int:
 
 # --- pauze ----------------------------------------------------------------------
 
-## Tussen golven: levenden +heal_pct% van max HP (alleen HP, geen MP), elke KO-held staat op met
+## Tussen golven: levenden +heal_pct% van max HP (alleen HP, geen MP), elke KO staat op met
 ## ko_stand_pct% van max HP. De revive-teller (`revives`) blijft ongemoeid: geen lading verbruikt.
-## KO = hp <= 0 of `down`. Past dezelfde regel toe op helden (GameState.mp.seats) en CoopRevive-rijen.
-## Mens en AI krijgen hetzelfde. {healed, stood}.
-static func pause_apply(heroes: Array, rows: Array = [], heal_pct: int = PAUSE_HEAL_PCT_DEFAULT,
+## KO = hp <= 0 of `down`. Mens en AI krijgen hetzelfde. {healed, stood}.
+## EEN representatie per aanroep (review PR B): of helden (GameState.mp.seats) of CoopRevive-rijen
+## (SomArena.coop_down_rows), nooit beide; in de run past de host het toe op de rijen en spiegelt
+## daarna alleen de HP naar de helden (OnlineRunScene._colo_pause_now). Zo wordt niemand dubbel geheeld.
+static func pause_apply(units: Array, heal_pct: int = PAUSE_HEAL_PCT_DEFAULT,
 		ko_stand_pct: int = PAUSE_KO_STAND_PCT_DEFAULT) -> Dictionary:
 	var healed := 0
 	var stood := 0
-	for h in heroes:
-		if not (h is Dictionary):
+	var seen := {}
+	for u in units:
+		if not (u is Dictionary):
 			continue
-		var res := _pause_one(h, heal_pct, ko_stand_pct)
+		# Dezelfde Dictionary twee keer in de lijst telt maar een keer.
+		if _contains_same(seen, u as Dictionary):
+			continue
+		seen[seen.size()] = u
+		var res := _pause_one(u as Dictionary, heal_pct, ko_stand_pct)
 		healed += int(res["healed"])
 		stood += int(res["stood"])
-	for r in rows:
-		if not (r is Dictionary):
-			continue
-		var res := _pause_one(r, heal_pct, ko_stand_pct)
-		# Rijen spiegelen helden: tel ze apart niet dubbel mee als er ook helden zijn.
-		if heroes.is_empty():
-			healed += int(res["healed"])
-			stood += int(res["stood"])
 	return {"healed": healed, "stood": stood}
+
+
+static func _contains_same(seen: Dictionary, d: Dictionary) -> bool:
+	for v in seen.values():
+		if is_same(v, d):
+			return true
+	return false
 
 
 static func _pause_one(d: Dictionary, heal_pct: int, ko_stand_pct: int) -> Dictionary:

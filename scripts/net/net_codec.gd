@@ -474,6 +474,11 @@ static func normalize_profile(profile: Dictionary) -> Dictionary:
 	# MP-split fase 5: stat-sleutel alleen als de afzender hem stuurt (additief in v2; host valideert).
 	if profile.has("stat"):
 		out["stat"] = MpStatKeyC.sanitize(class_id, profile["stat"])
+	# P5 PR B: capability-lijst alleen als de afzender hem stuurt (additief; onbekende waarden vallen weg).
+	if profile.has("caps"):
+		var caps := sanitize_caps(profile["caps"])
+		if not caps.is_empty():
+			out["caps"] = caps
 	return out
 
 
@@ -487,6 +492,8 @@ static func hello_body(norm: Dictionary) -> Dictionary:
 	}
 	if norm.has("stat"):
 		body["stat"] = (norm["stat"] as Dictionary).duplicate(true)
+	# P5 PR B: deze build kent COLO_STATE en START_GAME.colo. Oude hosts negeren het veld.
+	body["caps"] = LOCAL_CAPS.duplicate()
 	return body
 
 
@@ -511,6 +518,9 @@ static func roster_body_from_slots(slots: Array) -> Dictionary:
 		})
 		if d.get("stat", null) is Dictionary:
 			roster[roster.size() - 1]["stat"] = (d["stat"] as Dictionary).duplicate(true)
+		var caps := sanitize_caps(d.get("caps", []))
+		if not caps.is_empty():
+			roster[roster.size() - 1]["caps"] = caps
 	return {"roster": roster}
 
 
@@ -555,6 +565,8 @@ static func read_roster_v2(body: Dictionary) -> Dictionary:
 		})
 		if norm.has("stat"):
 			seats[seats.size() - 1]["stat"] = norm["stat"]
+		if norm.has("caps"):
+			seats[seats.size() - 1]["caps"] = norm["caps"]
 	return {"ok": true, "seats": seats}
 
 
@@ -854,9 +866,92 @@ static func read_colo_state(body: Dictionary) -> Dictionary:
 		if not _whole(x) or int(x) < 1 or int(x) > COLO_WAVE_MAX or paid.has(int(x)):
 			return fail
 		paid.append(int(x))
-	return {"ok": true, "w": w, "ph": phase, "left": left, "paid": paid, "seals": seals, "boss": boss == 1}
+	var out := {"ok": true, "w": w, "ph": phase, "left": left, "paid": paid, "seals": seals, "boss": boss == 1}
+	# PR B: optionele spawn-staart. Aanwezig maar ongeldig = hele pakket ongeldig.
+	if body.has("sp"):
+		var sp := read_colo_spawn(body["sp"])
+		if not bool(sp.get("ok", false)):
+			return fail
+		out["sp"] = sp
+	return out
 
 
 ## Heel getal (JSON levert floats): 3 en 3.0 ja, 3.5 nee.
 static func _whole(v: Variant) -> bool:
 	return (v is int) or (v is float and is_finite(v) and float(int(v)) == v)
+
+
+# --- P5 Colosseum PR B: capability en spawn-staart ---------------------------------------
+
+## Wat deze build kan. Alleen bekende waarden gaan over de draad.
+const LOCAL_CAPS: Array[String] = ["colo"]
+const KNOWN_CAPS: Array[String] = ["colo"]
+const CAPS_MAX := 8
+
+
+## Lijst van bekende, unieke capability-strings (max CAPS_MAX). Alles anders valt weg.
+static func sanitize_caps(raw: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if not (raw is Array):
+		return out
+	for v in raw:
+		if out.size() >= CAPS_MAX:
+			break
+		if not (v is String):
+			continue
+		var c := (v as String).strip_edges().to_lower()
+		if KNOWN_CAPS.has(c) and not out.has(c):
+			out.append(c)
+	return out
+
+
+static func has_cap(row: Dictionary, cap: String) -> bool:
+	return sanitize_caps(row.get("caps", [])).has(cap)
+
+
+## Max tegels per batch in de spawn-staart (= max levend).
+const COLO_SPAWN_MAX := 8
+const COLO_SPAWN_INDEX_MAX := 63
+const COLO_TILE_MAX := 255
+
+
+## Optionele spawn-staart "sp" van COLO_STATE: {alive: [spawn-index...], t: [[x,y]...]} (even lang).
+## alive = spawn-indexen van de huidige golf die op de host leven, oplopend (= volgorde van
+## SomArena._enemy_order); t = hun spawntegel. Zelfstandig: een gast die laat laadt of een pakket mist,
+## spawnt wat ontbreekt en ruimt op wat niet meer leeft. {ok, alive, tiles} of {ok: false}.
+static func read_colo_spawn(raw: Variant) -> Dictionary:
+	var fail := {"ok": false}
+	if not (raw is Dictionary):
+		return fail
+	var d: Dictionary = raw
+	var t_v: Variant = d.get("t", null)
+	var a_v: Variant = d.get("alive", null)
+	if not (t_v is Array) or not (a_v is Array):
+		return fail
+	if (a_v as Array).size() > COLO_SPAWN_MAX or (t_v as Array).size() != (a_v as Array).size():
+		return fail
+	var alive: Array = []
+	var last := -1
+	for v in a_v:
+		if not _whole(v) or int(v) <= last or int(v) > COLO_SPAWN_INDEX_MAX:
+			return fail
+		last = int(v)
+		alive.append(last)
+	var tiles: Array = []
+	for p in t_v:
+		if not (p is Array) or (p as Array).size() != 2 or not _whole(p[0]) or not _whole(p[1]):
+			return fail
+		var x := int(p[0])
+		var y := int(p[1])
+		if x < 0 or y < 0 or x > COLO_TILE_MAX or y > COLO_TILE_MAX:
+			return fail
+		tiles.append(Vector2i(x, y))
+	return {"ok": true, "alive": alive, "tiles": tiles}
+
+
+static func colo_spawn_body(alive: Array, tiles: Array) -> Dictionary:
+	var t: Array = []
+	for p in tiles:
+		var v: Vector2i = p
+		t.append([v.x, v.y])
+	return {"alive": alive.duplicate(), "t": t}

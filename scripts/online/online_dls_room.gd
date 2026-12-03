@@ -7,10 +7,14 @@ extends DungeonRoom
 const Floor := preload("res://scripts/online/online_dls_floor.gd")
 const Run := preload("res://scripts/online/online_dls_run.gd")
 const Rust := preload("res://scripts/dungeon/dungeon100_rustpunt.gd")
+const ColoFloor := preload("res://scripts/online/online_colo_floor.gd")
+const MpColoDataC := preload("res://scripts/mp/mp_colo_data.gd")
 
 var online_dls := false
 var floor_data: Dictionary = {}
 var mode_floor := 1
+## P5 Colosseum: de gelezen stub (alleen in een colo-run).
+var colo_data: Dictionary = {}
 
 
 func _online_room_injected() -> bool:
@@ -40,6 +44,16 @@ func _ready() -> void:
 	sets_checkpoint = false
 	encounters = false
 	mode_floor = Run.floor_no
+	if Run.is_colo():
+		# P5 Colosseum PR B: één lege zaal; golven komen van MpColoDirector (OnlineRunScene).
+		colo_data = MpColoDataC.load_default().get("data", {})
+		floor_data = ColoFloor.build(Run.mode, Run.run_seed, colo_data)
+		room = floor_data.get("room", {})
+		room_id = ColoFloor.room_id(Run.mode, Run.run_seed)
+		map_name = str(room.get("name", "Colosseum"))
+		super._ready()
+		_restore_solo(snap)
+		return
 	floor_data = Floor.build(Run.mode, Run.run_seed, mode_floor)
 	room = floor_data.get("room", {})
 	room_id = "online_dls_%s_%d_%d" % [Run.mode, Run.run_seed, mode_floor]

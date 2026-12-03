@@ -1229,7 +1229,8 @@ func _ready() -> void:
 			["--mpp7preptest", "res://scripts/tests/mp_p7_prep_tests.gd", "MpP7PrepTest", "mpp7preptest"],
 			["--mpp7gatetest", "res://scripts/tests/mp_p7_gate_tests.gd", "MpP7GateTest", "mpp7gatetest"],
 			["--mpp7nitstest", "res://scripts/tests/mp_p7_nits_tests.gd", "MpP7NitsTest", "mpp7nitstest"],
-			["--mpcolosseumtest", "res://scripts/tests/mp_colosseum_tests.gd", "MpColosseumTest", "mpcolosseumtest"]]:
+			["--mpcolosseumtest", "res://scripts/tests/mp_colosseum_tests.gd", "MpColosseumTest", "mpcolosseumtest"],
+			["--mpcoloruntest", "res://scripts/tests/mp_colo_run_tests.gd", "MpColoRunTest", "mpcoloruntest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):

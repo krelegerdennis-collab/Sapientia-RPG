@@ -23,6 +23,8 @@ const UiMenu := preload("res://scripts/ui/ui_menu.gd")
 const MenuColors := preload("res://scripts/ui/menu_colors.gd")
 const THEME := preload("res://assets/theme.tres")
 const Run := preload("res://scripts/online/online_dls_run.gd")
+const MpColoRulesC := preload("res://scripts/mp/mp_colo_rules.gd")
+const MpProgressC := preload("res://scripts/mp/mp_progress.gd")
 const RUN_SCENE := "res://scenes/online/online_run.tscn"
 ## Reden in SESSION_END als de host de kamer of de run verlaat.
 const END_HOST_LEFT := "host_left"
@@ -579,9 +581,42 @@ func _on_start_game() -> void:
 		_launch_run(lobby.start_body)
 
 
+## P5 Colosseum PR B (API voor PR C, nog geen knop of bord): host start een circuit.
+## Poort (TIJDELIJKE AANNAME Forge): het best_floor-record van de HOST; Normal/Hard blijven dicht tot hun drempel.
+## Capability: elke menselijke gast moet "colo" in HELLO hebben gestuurd (LanLobby.host_start_colo), anders niets.
+func press_start_colo(mode: String) -> bool:
+	if not start_enabled() or not colo_unlocked(mode):
+		return false
+	var body := Codec.colo_start_body(randi() & 0x7FFFFFFF, mode)
+	if not lobby.host_start_colo(body):
+		return false
+	started = true
+	_refresh_hud()
+	_launch_run(body)
+	return true
+
+
+## Host-record beslist (tijdelijke aanname). Zonder lobby of uid: dicht.
+func colo_unlocked(mode: String) -> bool:
+	if lobby == null or not lobby.is_host:
+		return false
+	var uid := ""
+	for row in lobby.slots:
+		if int(row.get("slot", -1)) == lobby.local_slot:
+			uid = str(row.get("uid", ""))
+	if uid == "":
+		return false
+	return MpColoRulesC.unlocked_for_record(mode, MpProgressC.record(uid))
+
+
 ## Naar de online run (scenes/online/online_run.tscn). De lobby gaat mee via GameState.
 func _launch_run(body: Dictionary) -> void:
 	if lobby == null or not is_inside_tree() or get_tree().current_scene != self:
+		return
+	# P5 PR B: START_GAME met "colo": 1 start een circuit (alleen bekende modi; anders gewoon de DLS).
+	var colo := Codec.read_colo_start(body)
+	if bool(colo.get("colo", false)):
+		_launch_colo(str(colo.get("mode", "")), int(colo.get("seed", 0)))
 		return
 	var mode := str(body.get("mode", TRIAL_MODE))
 	if OnlineDlsModes.floors(mode) <= 0 or LOCKED_MODES.has(mode):
@@ -601,6 +636,21 @@ func _launch_run(body: Dictionary) -> void:
 	GameState.coop_role = "host" if lobby.is_host else "guest"
 	Run.start(mode, seed)
 	Run.floor_no = clampi(int(body.get("floor", 1)), 1, Run.floors_total())
+	get_tree().change_scene_to_file(RUN_SCENE)
+
+
+func _launch_colo(mode: String, seed: int) -> void:
+	if _session != null and is_instance_valid(_session):
+		_session.shutdown(true)
+	_session = null
+	if _code != null:
+		if _code.lobby == lobby:
+			_code.hand_off_net()
+		else:
+			_code.handed_off = true
+	GameState.coop_register_lobby(lobby, null)
+	GameState.coop_role = "host" if lobby.is_host else "guest"
+	Run.start_colo(mode, seed)
 	get_tree().change_scene_to_file(RUN_SCENE)
 
 

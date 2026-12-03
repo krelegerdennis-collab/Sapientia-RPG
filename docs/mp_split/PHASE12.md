@@ -26,7 +26,7 @@ Beloningen staan niet in de stub: `MpRewardRules.COLO_WAVES` blijft de enige bro
 
 ## Regels in code
 - Poort: `unlocked(mode, best_floor)`. TEMPORARY ASSUMPTION: het `best_floor`-record van de **host** beslist (best_floor gaat niet over de lijn); Normal/Hard blijven vergrendelde platen in PR C.
-- Pauze (`pause_apply`): levenden +30% van max HP (alleen HP), KO (hp <= 0 of `down`) staat op met 30%, `revives` ongemoeid. Mens en AI gelijk.
+- Pauze (`pause_apply(units, …)`): levenden +30% van max HP (alleen HP), KO (hp <= 0 of `down`) staat op met 30%, `revives` ongemoeid. Mens en AI gelijk. Sinds PR B: **één representatie per aanroep** (helden óf CoopRevive-rijen); dezelfde Dictionary twee keer telt één keer.
 - HP: `max(1, ceil(basis x factor))`, alleen troep en baas; ATK en aantallen schalen niet.
 - Eerste clear: bonus alleen als golf k > effectieve `colo_best`; effectief = max(roster-`cb`, `MpSession.colo_seen`). De host zet `colo_seen` bij het **bouwen** van de bundel (PR B), zodat een tweede circuit in dezelfde kamer geen tweede bonus geeft en een verloren ACK nooit dubbel betaalt.
 - Zegels: bit 0 No Down, bit 1 Control, bit 2 Tank. **TODO COMBAT:** Control en Tank hebben events uit de gevechtscode nodig.
@@ -47,3 +47,51 @@ Beloningen staan niet in de stub: `MpRewardRules.COLO_WAVES` blijft de enige bro
 ## Open voor PR B / PR C
 Zie de PR-beschrijving: capability-handshake, `OnlineDlsRun.kind`, kamer-bouwer, director, uitbetaling per golf (`colo_seen` zetten), guest-leave = alleen die gast,
 `_mp_credit_kill`-guard, `room_exit`-guard. PR C (bord, circuitpaneel, `mpp7gatetest`-check) wacht op Dennis.
+
+---
+
+# PR B "run" (branch `mp-split/p5-colo-run`)
+
+Review-eisen (Forge 2026-12-03): (1) `COLO_STATE` en `START_GAME.colo` pas na de capability-handshake; (2) elk binnenkomend
+`COLO_STATE` gaat door `read_colo_state` voordat een HUD-veld vertrouwd wordt; (3) `pause_apply` krijgt één representatie;
+(4) `paid` blijft host-autoritatief. Alle vier hebben checks in `--mpcoloruntest`.
+
+## Capability-handshake (VERSION_ONLINE blijft 2)
+- HELLO van deze build draagt `"caps": ["colo"]` (`Codec.hello_body`). `normalize_profile` houdt alleen bekende caps (`sanitize_caps`); een oude HELLO zonder het veld blijft geldig en heeft geen capability.
+- Lobby-rij-vlag: `slots[i]["caps"]` (host uit HELLO, host-eigen rij = `LOCAL_CAPS`); de ROSTER draagt `caps` mee, oude gasten negeren het veld.
+- `LanLobby.colo_capable()`: online (v2) en **elke** menselijke gast heeft `colo`. `host_start_colo(body)` en `host_start_game(body met "colo")` versturen niets zonder; `send_colo_state(body)` valideert de body en stuurt alleen per peer **met** de capability (nooit broadcast). Teller `colo_blocked`.
+- Gast: `Kind.COLO_STATE` → `_on_colo_state` → `Codec.read_colo_state`; ongeldig = `colo_rejected += 1`, genegeerd (geen REFUSE, verbinding blijft). Alleen een gelezen state komt in `colo_state` / signaal `colo_state_received`. De host verwerkt geen COLO_STATE van een gast.
+
+## Run
+| Bestand | Inhoud |
+|---|---|
+| `scripts/online/online_dls_run.gd` | `kind` (`dls`/`colo`), `start_colo(mode, seed)`, `is_colo()`; `floors_total()` = 1 in colo; `start()`/`stop()` zetten `dls` (DLS ongewijzigd) |
+| `scripts/online/online_colo_floor.gd` | `OnlineColoFloor`: één open zaal 24x15 via `Dungeon100Generator._render` (bestaande tegels, geen art), geen uitgangen/kisten/rustpunt; `online_dls=true` zodat `SomArena.enemy_stats` de bestaande `OnlineDlsFloor.action_stats` gebruikt (eff per golf in het `floor`-veld); `pick_tiles` (geseed, >= `min_tiles_from_hero` van held en ingang) |
+| `scripts/online/mp_colo_director.gd` | `MpColoDirector`: host-lus golf → batches (`next_batch`, cap per golf en <= 8) → clear → uitbetaling → pauze (6 s) → … → done; zegels (No Down; Control/Tank via `note_seal`, COMBAT-haak); `state_body()`; `pay_wave()` (bundel per menselijke stoel via `take_mp(…, 0, colo_wave=k)`, `colo_seen` bij het bouwen, EXP live met plafond, AI niets) |
+| `scripts/online/online_dls_room.gd` | colo-tak: bouwt de zaal i.p.v. een verdieping, geen rustpunt/easy-entry |
+| `scripts/online/online_run_scene.gd` | host drijft de director (`_colo_tick`), spawnt, betaalt (eigen stoel lokaal, gasten REWARD_BUNDLE + ACK), pauze op **de CoopRevive-rijen** + HP-spiegel naar held/AI-stoel, stuurt `COLO_STATE` (met spawn-staart `sp`) bij wijziging + 1 s hartslag; gast spawnt/ruimt op uit gelezen states; HUD-banner `ColoBanner`; klaar na golf 10 = `RUN_DONE`; wipe = bestaand pad |
+| `scripts/coop/online_hal.gd` | `_launch_run`: `START_GAME.colo` → `Run.start_colo`; `press_start_colo(mode)` + `colo_unlocked(mode)` = API voor PR C (geen knop/bord) |
+| `scripts/som/som_arena.gd` | guard (zie onder) |
+
+- Spawn-staart `sp` = `{alive: [spawn-index…], t: [[x,y]…]}`: zelfstandig (een gast die laat laadt of een pakket mist spawnt wat ontbreekt en ruimt op wat weg is). Strikt gelezen; ongeldig maakt het hele pakket ongeldig.
+- Mensental live (review #635): `MpColoDirector.humans` volgt `count_humans(lobby.slots)` na `roster_changed` / `member_left` en vlak voor `pay_wave` (bonus% = mensen aan het einde van de golf). `spawn_humans` wordt bij `begin_wave` vastgezet: een gast die midden in een golf wegvalt verandert de HP-schaling pas vanaf de volgende golf (de gast zet zijn telling ook per golf vast).
+- Gast-leave in een circuit = **alleen die gast** (`LEAVE`; host geeft de stoel via `simulate_peer_drop` aan AI). De run loopt door, ook als de host alleen overblijft (anders dan de DLS). Host-leave = run voorbij voor iedereen (bestaand).
+- Golven, aantallen, caps, reinforcement, pauze, `h_factor`, `hp_mult`, doelregels en schade komen uit de stub (COMBAT). `dmg` wordt alleen **gelezen** (`MpColoDirector.dmg_mult`), nog niet toegepast. Baas-placeholders spawnen als gewone vijand (`boss=false`) met `hp_mult`, tot COMBAT baas-scripts levert.
+
+## Guards (minimaal)
+- `SomArena._mp_credit_kill`: in colo `return out` (geen kill-EXP/-goud in het ledger; de host betaalt per golf). DLS ongewijzigd.
+- `OnlineRunScene.room_exit`: in colo `return` (geen verdiepingen of uitgang-beloning).
+- Gast-opruimen (`_colo_guest_drop`): `SomArena._defeat_enemy` alleen met MP-stoelen en zonder sim-host (geen beloning), anders stil weghalen.
+
+## Later (PR C)
+- Colo-logica uit `online_run_scene.gd` naar een eigen node/script halen (review #635, optioneel punt 3).
+
+## Wacht op COMBAT / Dennis
+- COMBAT: Control/Tank-events → `MpColoDirector.note_seal`; baas-HP/fasen/aanvallen (stub `hp: null`); schade-factoren toepassen; doelregels interpreteren; `h_factor`-kalibratie; stub `status` → `ready`.
+- Dennis: PR C (Archive Gate-bord, circuitpaneel, `mpp7gatetest`-check "Colosseum-bord staat niet in de v1-hub"); definitieve unlock-regel (nu: host `best_floor`).
+
+## Suite
+```bash
+.github/scripts/run_suite.sh mpcoloruntest      # start zelf de Node-relay (capability-pad)
+.github/scripts/run_suite.sh mpcolosseumtest
+```

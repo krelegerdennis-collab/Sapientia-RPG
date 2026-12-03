@@ -581,6 +581,9 @@ func _mp_credit_kill(m: Node, e: Dictionary) -> Dictionary:
 	var out := {"exp": 0, "gold": 0, "got": []}
 	if not OnlineDlsRun.active or GameState.mp == null:
 		return out
+	# P5 Colosseum: geen kill-beloning; de host betaalt per gehaalde golf (MpColoDirector.pay_wave, D16).
+	if OnlineDlsRun.is_colo():
+		return out
 	var boss_kill: bool = m.get("boss") == true
 	if _mp_floor_troops < 0:
 		var left := 0
@@ -621,6 +624,12 @@ func hero() -> Dictionary:
 ## MP-split fase 5: in MP met gebouwde stoelen leest de arena GameState.mp.seats.
 func mp_seats_live() -> bool:
 	return GameState.in_mp() and GameState.mp != null and GameState.mp.has_seats()
+
+
+## P5 Colosseum (gast): publieke doorgeefluik naar _defeat_enemy voor een vijand die de host niet meer heeft.
+## Geen eigen logica; solo roept dit nooit aan (alleen OnlineRunScene._colo_guest_drop in een circuit).
+func mp_remove_enemy(m: Node) -> void:
+	_defeat_enemy(m)
 
 
 ## Seat-id ("mp_s1") of de arena-held-id van een stoel; bij dubbele klasse wint de eigen stoel.

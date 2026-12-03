@@ -37,6 +37,8 @@ signal sim_selected(sim_id: String, mode: String)
 ## Online v2 (gast): uitkomst van een ontvangen REWARD_BUNDLE.
 ## status: applied, duplicate, rejected of save_failed. Alleen applied/duplicate krijgen een ACK.
 signal reward_handled(status: String, grant_key: String)
+## P5 Colosseum (gast): een COLO_STATE dat door Codec.read_colo_state kwam. state = de gelezen velden.
+signal colo_state_received(state: Dictionary)
 
 enum Phase { IDLE, JOINING, IN, REFUSED, LOST }
 enum Transport { LAN, RELAY }
@@ -62,6 +64,12 @@ var sim_id := ""
 var sim_mode := ""
 ## Online v2: body van het laatste START_GAME (seed, mode, floor). Leeg bij LAN.
 var start_body: Dictionary = {}
+## P5 Colosseum (gast): laatste GELDIGE COLO_STATE (alleen weergave; nooit autoriteit over beloning).
+var colo_state: Dictionary = {}
+## Gast: aantal geweigerde COLO_STATE-pakketten (tests/diagnose).
+var colo_rejected := 0
+## Host: hoe vaak een colo-start of COLO_STATE werd tegengehouden door de capability-poort.
+var colo_blocked := 0
 var _ready_by_seat: Dictionary = {}
 ## Gast: het online profiel waarop de buit landt. null = bij elke bundle vers
 ## van schijf laden (user://online_profile.json). Tests zetten hier een eigen instantie.
@@ -389,6 +397,10 @@ func unbind_gameplay() -> void:
 func host_start_game(body: Dictionary = {}) -> void:
 	if not is_host or _peer == null:
 		return
+	# P5 PR B: START_GAME.colo gaat nooit naar een kamer met een gast zonder de capability.
+	if body.has("colo") and not colo_capable():
+		colo_blocked += 1
+		return
 	start_body = body.duplicate()
 	_unicast_remotes(Protocol.Kind.START_GAME, body)
 
@@ -421,6 +433,7 @@ func request_return_to_lobby() -> bool:
 ## Verbinding, stoelen, kamercode en gekozen simulatie blijven.
 func reset_round() -> void:
 	start_body = {}
+	colo_state = {}
 	if not _ready_by_seat.is_empty():
 		_ready_by_seat.clear()
 		ready_changed.emit()
@@ -912,6 +925,8 @@ func _on_client_v2(msg: Dictionary) -> void:
 			if phase == Phase.IN:
 				start_body = body.duplicate()
 				start_game_received.emit()
+		Protocol.Kind.COLO_STATE:
+			_on_colo_state(body)
 
 
 func _take_welcome_v2(body: Dictionary) -> void:
@@ -960,6 +975,8 @@ func _apply_roster_v2(body: Dictionary) -> void:
 		})
 		if seat_row.get("stat", null) is Dictionary:
 			next[next.size() - 1]["stat"] = (seat_row["stat"] as Dictionary).duplicate(true)
+		if seat_row.get("caps", null) is Array:
+			next[next.size() - 1]["caps"] = (seat_row["caps"] as Array).duplicate()
 	slots = next
 	_prune_ready()
 	roster_changed.emit()
@@ -1024,6 +1041,12 @@ func _add_online_slot(peer_id: int, seat: int, norm: Dictionary, controller: Str
 	# MP-split fase 5: door de host gevalideerde stat-sleutel (Codec.normalize_profile).
 	if norm.get("stat", null) is Dictionary:
 		slots[slots.size() - 1]["stat"] = (norm["stat"] as Dictionary).duplicate(true)
+	# P5 PR B: capability uit HELLO (host) of uit de roster (gast). De host-eigen rij krijgt die van deze build.
+	var caps: Array[String] = Codec.sanitize_caps(norm.get("caps", []))
+	if peer_id == Protocol.HOST_PEER_ID and controller == Protocol.CTRL_LOCAL:
+		caps = Codec.LOCAL_CAPS.duplicate()
+	if not caps.is_empty():
+		slots[slots.size() - 1]["caps"] = caps
 	roster_changed.emit()
 
 
@@ -1208,3 +1231,71 @@ func _send_to(peer_id: int, kind: int, body: Dictionary, version: int = Protocol
 	_peer.set_target_peer(peer_id)
 	_peer.put_packet(Protocol.encode(kind, body, version))
 	_peer.poll()
+
+
+# --- P5 Colosseum PR B: capability-poort en COLO_STATE -----------------------------------
+
+## Heeft deze lobby-rij de capability? AI-stoelen hebben geen peer en tellen niet.
+func row_has_cap(row: Dictionary, cap: String) -> bool:
+	return Codec.has_cap(row, cap)
+
+
+## Host: mag een Colosseum-run starten? Alleen online (v2) en elke menselijke gast heeft "colo".
+func colo_capable() -> bool:
+	if not is_host or protocol_version != Protocol.VERSION_ONLINE:
+		return false
+	for row in slots:
+		var peer_id := int(row.get("peer_id", 0))
+		if peer_id == Protocol.HOST_PEER_ID or peer_id <= 0:
+			continue
+		if str(row.get("wire_controller", row.get("controller", ""))) == Protocol.CTRL_AI:
+			continue
+		if not row_has_cap(row, Protocol.CAP_COLO):
+			return false
+	return true
+
+
+## Host: START_GAME met "colo": 1. false = niet verstuurd (capability ontbreekt of geen host).
+func host_start_colo(body: Dictionary) -> bool:
+	if not is_host or _peer == null:
+		return false
+	if not colo_capable():
+		colo_blocked += 1
+		return false
+	var b := body.duplicate()
+	b["colo"] = 1
+	host_start_game(b)
+	return true
+
+
+## Host: COLO_STATE naar elke peer MET de capability (nooit broadcast). Ongeldige body = niets.
+## Geeft het aantal peers dat het pakket kreeg.
+func send_colo_state(body: Dictionary) -> int:
+	if not is_host or _peer == null or protocol_version != Protocol.VERSION_ONLINE:
+		return 0
+	if not bool(Codec.read_colo_state(body).get("ok", false)):
+		return 0
+	var sent := 0
+	for row in slots:
+		var peer_id := int(row.get("peer_id", 0))
+		if peer_id == Protocol.HOST_PEER_ID or peer_id <= 0:
+			continue
+		if not row_has_cap(row, Protocol.CAP_COLO):
+			colo_blocked += 1
+			continue
+		_send_to(peer_id, Protocol.Kind.COLO_STATE, body, Protocol.VERSION_ONLINE)
+		sent += 1
+	return sent
+
+
+## Gast: elk COLO_STATE gaat eerst door Codec.read_colo_state; pas daarna wordt iets bewaard of getoond.
+## De host verwerkt dit kind niet (hij is de bron). Ongeldig = genegeerd (geen REFUSE: de verbinding blijft).
+func _on_colo_state(body: Dictionary) -> void:
+	if is_host or phase != Phase.IN:
+		return
+	var parsed := Codec.read_colo_state(body)
+	if not bool(parsed.get("ok", false)):
+		colo_rejected += 1
+		return
+	colo_state = parsed
+	colo_state_received.emit(parsed)

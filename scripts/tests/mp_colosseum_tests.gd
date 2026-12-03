@@ -255,7 +255,7 @@ func _pause() -> void:
 	var row_down := {"slot": 1, "hero_id": "mp_s1", "hp": 0, "max_hp": 100, "down": true, "bleed_ticks": 400,
 			"bleed_expired": true, "channel_ticks": 30, "channel_target": 2, "revives": 1}
 	var row_up := {"slot": 0, "hero_id": "mp_s0", "hp": 40, "max_hp": 100, "down": false, "revives": 0}
-	RulesC.pause_apply([], [row_down, row_up])
+	RulesC.pause_apply([row_down, row_up])
 	check("pauze: CoopRevive-rij: op, 30% HP, bleed/kanaal weg, teller ongemoeid", not bool(row_down["down"])
 			and int(row_down["hp"]) == 30 and int(row_down["bleed_ticks"]) == 0 and not bool(row_down["bleed_expired"])
 			and int(row_down["channel_ticks"]) == 0 and int(row_down["channel_target"]) == -1 and int(row_down["revives"]) == 1
