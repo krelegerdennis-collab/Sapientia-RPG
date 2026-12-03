@@ -1021,6 +1021,7 @@ func _ready() -> void:
 	# Online-run opruimen na sessie-einde (host-pauze / titel; runner-only): of  godot -- --onlineruncleanuptest  (scripts/tests/online_run_cleanup_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# MP-split fase 11 merchant-scherm in de Archive Gate (runner-only): of  godot -- --mpmerchantshoptest  (scripts/tests/mp_merchant_shop_tests.gd).
+	# MP-split fase 12 PR C gast-stat-refresh midden in de lobby (HELLO hergebruikt, runner-only): of  godot -- --mpgueststatrefreshtest  (scripts/tests/mp_guest_stat_refresh_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -1239,6 +1240,7 @@ func _ready() -> void:
 			["--mpp7nitstest", "res://scripts/tests/mp_p7_nits_tests.gd", "MpP7NitsTest", "mpp7nitstest"],
 			["--mpmerchanttest", "res://scripts/tests/mp_merchant_tests.gd", "MpMerchantTest", "mpmerchanttest"],
 			["--mpmerchantshoptest", "res://scripts/tests/mp_merchant_shop_tests.gd", "MpMerchantShopTest", "mpmerchantshoptest"],
+			["--mpgueststatrefreshtest", "res://scripts/tests/mp_guest_stat_refresh_tests.gd", "MpGuestStatRefreshTest", "mpgueststatrefreshtest"],
 			["--mpcolosseumtest", "res://scripts/tests/mp_colosseum_tests.gd", "MpColosseumTest", "mpcolosseumtest"],
 			["--mpcoloboardtest", "res://scripts/tests/mp_colo_board_tests.gd", "MpColoBoardTest", "mpcoloboardtest"],
 			["--mpcoloruntest", "res://scripts/tests/mp_colo_run_tests.gd", "MpColoRunTest", "mpcoloruntest"],
