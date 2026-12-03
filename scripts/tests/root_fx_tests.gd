@@ -204,6 +204,7 @@ func _frame_timing_tests() -> void:
 	check("break + nieuwe root: frame 0", layer.root_anim_frame_for("hero") == 0)
 	roots.try_apply_root("b", 30)
 	layer.sync_from_roots(roots, {"hero": Vector2(10, 10), "b": Vector2(90, 10)})
+	t0 = Time.get_ticks_msec()
 	layer.set_root_anim_start_for_test("hero", t0 - 400)
 	layer.set_root_anim_start_for_test("b", t0 - 80)
 	check("per-held: hero alleen 2/3 in loop", layer.root_anim_frame_for("hero") == 2 or layer.root_anim_frame_for("hero") == 3)
