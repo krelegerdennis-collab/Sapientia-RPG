@@ -1,12 +1,16 @@
 class_name ArchiveGate
 extends OnlineHal
 ## MP-split fase 7: Archive Gate-hub. Zelfde lobby/ready/start als OnlineHal,
-## op de goedgekeurde P6-layout. Geen gevecht, geen merchant-winkel (fase 11). Easy is de werkende dungeon-modus.
+## op de goedgekeurde P6-layout. Geen gevecht. Easy is de werkende dungeon-modus.
+## Fase 11: de merchant (MERCHANT_POINT) opent het merchant-scherm (MpMerchantScreen: Buy/Sell/Equip, T2-T5). Na een
+## aankoop zet de HOST de eigen roster-stat bij (LanLobby.set_host_stat); een gast ververst pas bij de volgende HELLO (PR C).
 ## Fase 12 PR C: Colosseum-bord op de gereserveerde plek (layout "reserved", 32x32 aan de muur rechtsboven) met een
 ## circuitpaneel (Easy/Normal/Hard). Altijd zichtbaar; dichte circuits tonen het lock-frame (zoals Normal/Hard).
 ## Open = OnlineHal.colo_plate_open (host-record, RULE_HOST; elke mens heeft "colo"). Start via press_start_colo.
 
 const MpHubResetC := preload("res://scripts/mp/mp_hub_reset.gd")
+const MerchantScreenC := preload("res://scripts/mp/mp_merchant_screen.gd")
+const MpCharacterC := preload("res://scripts/mp/mp_character.gd")
 const LAYOUT_PATH := "res://data/mp/archive_gate_A_layout.json"
 const WINDOW_TEX := preload("res://assets/ui/window.png")
 const LOCK_PATH := "res://assets/ui/mp_hub/icon_lock_16.png"
@@ -23,6 +27,7 @@ const GATE_POINT := Vector2(192, 88)
 const MERCHANT_POINT := Vector2(72, 122)
 const ARCHIVIST_POINT := Vector2(296, 116)
 const CAMERA_CENTER := Vector2(192, 112)
+## Alleen als er (nog) geen eigen personage in de lobby is (geen uid/klasse): dan kan het scherm niet openen.
 const MSG_MERCHANT := "The merchant isn't open yet."
 const MSG_ARCHIVIST := "The archivist has nothing for you yet."
 const COLO_BOARD_PATH := "res://assets/sprites/mp_hub/colosseum_board.png"
@@ -58,6 +63,7 @@ var _colo_panel: Control
 var _colo_views: Dictionary = {}
 var _colo_board: Sprite2D
 var _colo_lock: Sprite2D
+var _merchant: Node
 
 
 func _ready() -> void:
@@ -74,6 +80,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_tick_anims(delta)
+	if merchant_open() and (lobby == null or lobby.phase != LanLobby.Phase.IN):
+		close_merchant()
 
 
 func spawn_position(seat: int) -> Vector2:
@@ -102,6 +110,8 @@ func _tile_solid(_at: Vector2) -> bool:
 
 
 func interact() -> void:
+	if merchant_open():
+		return
 	var body := local_body()
 	if body == null:
 		if near_board():
@@ -115,8 +125,9 @@ func interact() -> void:
 		open_colo_panel()
 		return
 	if at.distance_to(MERCHANT_POINT) <= BOARD_REACH:
-		_last_notice_kind = "merchant"
-		show_notice(MSG_MERCHANT)
+		if not open_merchant():
+			_last_notice_kind = "merchant"
+			show_notice(MSG_MERCHANT)
 		return
 	if at.distance_to(ARCHIVIST_POINT) <= BOARD_REACH:
 		_last_notice_kind = "archivist"
@@ -168,7 +179,76 @@ func colo_panel_open() -> bool:
 	return _colo_panel != null and _colo_panel.visible
 
 
+## Fase 11: het merchant-scherm (direct, geen gesprek). Alleen met een eigen personage in de lobby (uid + klasse).
+func open_merchant() -> bool:
+	if merchant_open():
+		return true
+	var row := _local_row()
+	var uid := str(row.get("uid", ""))
+	var cls := str(row.get("class", row.get("class_id", "")))
+	if uid == "" or cls == "":
+		return false
+	if _mode_panel != null:
+		_mode_panel.visible = false
+	if _colo_panel != null:
+		_colo_panel.visible = false
+	var shop = MerchantScreenC.new()
+	shop.name = "MerchantScreen"
+	shop.slot = {"uid": uid, "name": str(row.get("name", "")), "class": cls}
+	shop.saved.connect(_on_merchant_saved)
+	shop.closed.connect(func() -> void: _merchant = null)
+	add_child(shop)
+	shop.quiet()
+	_merchant = shop
+	return true
+
+
+func merchant_open() -> bool:
+	return _merchant != null and is_instance_valid(_merchant) and not _merchant.is_queued_for_deletion()
+
+
+func close_merchant() -> void:
+	if merchant_open():
+		_merchant.close()
+	_merchant = null
+
+
+## De eigen rij in de lobby (stoel = local_slot). Leeg zonder lobby.
+func _local_row() -> Dictionary:
+	if lobby == null:
+		return {}
+	for row in lobby.slots:
+		if int(row.get("slot", row.get("seat", -1))) == lobby.local_slot:
+			return row
+	return {}
+
+
+## Na een aankoop: de host zet de eigen roster-stat bij (stat-sleutel uit de opgeslagen voortgang, zoals bij HELLO).
+## Een gast doet hier niets: de verversing naar de host komt in PR C.
+func _on_merchant_saved(uid: String) -> void:
+	if lobby == null or not lobby.is_host:
+		return
+	var row := _local_row()
+	if str(row.get("uid", "")) != uid:
+		return
+	var slot_row := {"uid": uid, "class": str(row.get("class", row.get("class_id", "")))}
+	lobby.set_host_stat(MpCharacterC.from_slot(MpProgressC.with_progress(slot_row)).stat_key())
+
+
+func coop_poll_local_input() -> Dictionary:
+	if merchant_open():
+		return {"stick": Vector2.ZERO, "buttons": 0, "lock_idx": -1}
+	return super.coop_poll_local_input()
+
+
+func _on_start_game() -> void:
+	close_merchant()
+	super._on_start_game()
+
+
 func claims_touch(viewport_pos: Vector2) -> bool:
+	if merchant_open():
+		return true
 	if super.claims_touch(viewport_pos):
 		return true
 	if _mode_panel != null and _mode_panel.visible and _mode_panel.get_global_rect().has_point(viewport_pos):
