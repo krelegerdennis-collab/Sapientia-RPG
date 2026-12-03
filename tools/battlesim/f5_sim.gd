@@ -248,4 +248,5 @@ func _run() -> void:
 	f.close()
 	Settings.set_value("battle_style", Settings.BATTLE_STYLE_CLASSIC)
 	print("F5SIM klaar: ", out_path)
+	print("RESULT OK (f5sim)")
 	get_tree().quit(0)

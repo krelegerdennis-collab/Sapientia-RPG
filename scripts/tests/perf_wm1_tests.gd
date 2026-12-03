@@ -135,11 +135,14 @@ func _saves() -> void:
 
 	GameState.gold = 0
 	check("load_game(pad) laadt", GameState.load_game(p1) and GameState.gold == 321)
-	var na_pad := JSON.stringify(GameState.state_data(Vector2i(7, 8), Vector2i.UP))
+	var na_pad: Dictionary = GameState.state_data(Vector2i(7, 8), Vector2i.UP)
 	GameState.gold = 0
 	check("load_game(pad, gelezen) laadt hetzelfde", GameState.load_game(p1, GameState.read_save(p1)) and GameState.gold == 321)
-	var na_data := JSON.stringify(GameState.state_data(Vector2i(7, 8), Vector2i.UP))
-	check("load_game met voorgelezen data = zelfde toestand", na_pad == na_data)
+	var na_data: Dictionary = GameState.state_data(Vector2i(7, 8), Vector2i.UP)
+	# play_time loopt door tussen de twee snapshots (klok), dus die telt niet mee in de vergelijking.
+	na_pad.erase("play_time")
+	na_data.erase("play_time")
+	check("load_game met voorgelezen data = zelfde toestand", JSON.stringify(na_pad) == JSON.stringify(na_data))
 	check("load_game(pad, {}) valt terug op lezen", GameState.load_game(p1, {}) and GameState.gold == 321)
 	check("load_game zonder bestand blijft false", not GameState.load_game("user://bestaat_niet_perfwm1.json", {}))
 

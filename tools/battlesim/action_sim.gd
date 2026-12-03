@@ -101,6 +101,7 @@ func _main_boss_rt() -> void:
 		f.close()
 	print(md)
 	print("ACTIONSIM boss-rt report: ", out_path)
+	print("RESULT OK (actionsim)")
 	get_tree().quit(0)
 
 
@@ -142,6 +143,7 @@ func _main() -> void:
 		f.store_string(md)
 		f.close()
 	print("ACTIONSIM report: ", out_path)
+	print("RESULT OK (actionsim)")
 	get_tree().quit(0)
 
 
