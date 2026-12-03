@@ -16,6 +16,7 @@ const Protocol := preload("res://scripts/net/net_protocol.gd")
 
 ## Poort per circuit (P5 keuze 2a): `best_floor[modus]` >= 3 / 20 / 60.
 ## TEMPORARY ASSUMPTION (Forge): het best_floor-record van de HOST beslist; gasten eronder mogen meedoen.
+## Definitieve unlock-regel: zie docs/mp_split/PHASE12.md, 'Wacht op COMBAT / Dennis' (Dennis).
 const GATE_FLOOR := {"easy": 3, "normal": 20, "hard": 60}
 ## Standaardwaarden (data/mp/colosseum_circuits.json kan ze overschrijven; COMBAT kalibreert h_factor).
 const H_FACTOR_DEFAULT: Array[float] = [0.85, 0.90, 0.95, 1.00]

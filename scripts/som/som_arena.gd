@@ -626,6 +626,12 @@ func mp_seats_live() -> bool:
 	return GameState.in_mp() and GameState.mp != null and GameState.mp.has_seats()
 
 
+## P5 Colosseum (gast): publieke doorgeefluik naar _defeat_enemy voor een vijand die de host niet meer heeft.
+## Geen eigen logica; solo roept dit nooit aan (alleen OnlineRunScene._colo_guest_drop in een circuit).
+func mp_remove_enemy(m: Node) -> void:
+	_defeat_enemy(m)
+
+
 ## Seat-id ("mp_s1") of de arena-held-id van een stoel; bij dubbele klasse wint de eigen stoel.
 func _mp_seat_member(id: String) -> Dictionary:
 	var seat: int = GameState.mp.seat_of_id(id)

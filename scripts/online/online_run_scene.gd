@@ -844,6 +844,8 @@ func _on_colo_state(state: Dictionary) -> void:
 		_colo_wave_humans = ColoDirector.count_humans(lobby.slots)
 	var eff := MpColoRulesC.wave_eff(MpColoDataC.circuit(_colo_data(), Run.mode).get("eff", []), w)
 	var humans := _colo_wave_humans
+	# HP hier is alleen de lokale startwaarde van de gast-kopie (zelfde schaling als de host). De schade-
+	# autoriteit blijft bij de host/sessie: snapshots en kills van de host beslissen, de sp-staart alleen wat leeft.
 	var tiles: Array = sp["tiles"]
 	for i in alive.size():
 		var idx := int(alive[i])
@@ -860,9 +862,9 @@ func _colo_guest_drop(key: int) -> void:
 		return
 	# Alleen met MP-stoelen (gast: mp_kill zonder sim-host = geen beloning) het gewone opruimpad;
 	# anders stil weghalen, zodat een gast nooit solo-EXP/goud krijgt voor een kill van de host.
-	if som != null and is_instance_valid(som) and som.enemies.has(m) and som.has_method("mp_seats_live") \
+	if som != null and is_instance_valid(som) and som.enemies.has(m) and som.has_method("mp_remove_enemy") \
 			and som.mp_seats_live() and not bool(som.get("coop_sim_host")):
-		som._defeat_enemy(m)
+		som.mp_remove_enemy(m)
 		return
 	if som != null and is_instance_valid(som):
 		som.enemies.erase(m)
