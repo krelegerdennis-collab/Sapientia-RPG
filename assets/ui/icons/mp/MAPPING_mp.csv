@@ -34,26 +34,26 @@ mp_zwaar_helm_t2,icons/mp/mp_zwaar_helm_t2.png,warrior,helm,2,Gate Helm,
 mp_zwaar_helm_t3,icons/mp/mp_zwaar_helm_t3.png,warrior,helm,3,Rune Helm,
 mp_zwaar_helm_t4,icons/mp/mp_zwaar_helm_t4.png,warrior,helm,4,Glitch Helm,
 mp_zwaar_helm_t5,icons/mp/mp_zwaar_helm_t5.png,warrior,helm,5,Seal Helm,
-mp_zwaar_harnas_t1,icons/mp/mp_zwaar_harnas_t1.png,warrior,harnas,1,Recruit Plate,TEMPORARY ASSUMPTION: lijn-id (zwaar/middel/licht) en vak-id; P3 noemt ze niet vast
-mp_zwaar_harnas_t2,icons/mp/mp_zwaar_harnas_t2.png,warrior,harnas,2,Gate Plate,
-mp_zwaar_harnas_t3,icons/mp/mp_zwaar_harnas_t3.png,warrior,harnas,3,Rune Plate,
-mp_zwaar_harnas_t4,icons/mp/mp_zwaar_harnas_t4.png,warrior,harnas,4,Glitch Plate,
-mp_zwaar_harnas_t5,icons/mp/mp_zwaar_harnas_t5.png,warrior,harnas,5,Seal Plate,
-mp_middel_helm_t1,icons/mp/mp_middel_helm_t1.png,archer,helm,1,Recruit Hood,TEMPORARY ASSUMPTION: lijn-id (zwaar/middel/licht) en vak-id; P3 noemt ze niet vast
-mp_middel_helm_t2,icons/mp/mp_middel_helm_t2.png,archer,helm,2,Gate Hood,
-mp_middel_helm_t3,icons/mp/mp_middel_helm_t3.png,archer,helm,3,Rune Hood,
-mp_middel_helm_t4,icons/mp/mp_middel_helm_t4.png,archer,helm,4,Glitch Hood,
-mp_middel_helm_t5,icons/mp/mp_middel_helm_t5.png,archer,helm,5,Seal Hood,
-mp_middel_harnas_t1,icons/mp/mp_middel_harnas_t1.png,archer,harnas,1,Recruit Jerkin,TEMPORARY ASSUMPTION: lijn-id (zwaar/middel/licht) en vak-id; P3 noemt ze niet vast
-mp_middel_harnas_t2,icons/mp/mp_middel_harnas_t2.png,archer,harnas,2,Gate Jerkin,
-mp_middel_harnas_t3,icons/mp/mp_middel_harnas_t3.png,archer,harnas,3,Rune Jerkin,
-mp_middel_harnas_t4,icons/mp/mp_middel_harnas_t4.png,archer,harnas,4,Glitch Jerkin,
-mp_middel_harnas_t5,icons/mp/mp_middel_harnas_t5.png,archer,harnas,5,Seal Jerkin,
-mp_licht_helm_t1,icons/mp/mp_licht_helm_t1.png,mage/priest/psytech,helm,1,Recruit Cowl,TEMPORARY ASSUMPTION: lijn-id (zwaar/middel/licht) en vak-id; P3 noemt ze niet vast
-mp_licht_helm_t2,icons/mp/mp_licht_helm_t2.png,mage/priest/psytech,helm,2,Gate Cowl,
-mp_licht_helm_t3,icons/mp/mp_licht_helm_t3.png,mage/priest/psytech,helm,3,Rune Cowl,
-mp_licht_helm_t4,icons/mp/mp_licht_helm_t4.png,mage/priest/psytech,helm,4,Glitch Cowl,
-mp_licht_helm_t5,icons/mp/mp_licht_helm_t5.png,mage/priest/psytech,helm,5,Seal Cowl,
+mp_zwaar_harnas_t1,icons/mp/mp_zwaar_harnas_t1.png,warrior,harnas,1,Recruit Armor,TEMPORARY ASSUMPTION: lijn-id (zwaar/middel/licht) en vak-id; P3 noemt ze niet vast
+mp_zwaar_harnas_t2,icons/mp/mp_zwaar_harnas_t2.png,warrior,harnas,2,Gate Armor,
+mp_zwaar_harnas_t3,icons/mp/mp_zwaar_harnas_t3.png,warrior,harnas,3,Rune Armor,
+mp_zwaar_harnas_t4,icons/mp/mp_zwaar_harnas_t4.png,warrior,harnas,4,Glitch Armor,
+mp_zwaar_harnas_t5,icons/mp/mp_zwaar_harnas_t5.png,warrior,harnas,5,Seal Armor,
+mp_middel_helm_t1,icons/mp/mp_middel_helm_t1.png,archer,helm,1,Recruit Cap,TEMPORARY ASSUMPTION: lijn-id (zwaar/middel/licht) en vak-id; P3 noemt ze niet vast
+mp_middel_helm_t2,icons/mp/mp_middel_helm_t2.png,archer,helm,2,Gate Cap,
+mp_middel_helm_t3,icons/mp/mp_middel_helm_t3.png,archer,helm,3,Rune Cap,
+mp_middel_helm_t4,icons/mp/mp_middel_helm_t4.png,archer,helm,4,Glitch Cap,
+mp_middel_helm_t5,icons/mp/mp_middel_helm_t5.png,archer,helm,5,Seal Cap,
+mp_middel_harnas_t1,icons/mp/mp_middel_harnas_t1.png,archer,harnas,1,Recruit Jacket,TEMPORARY ASSUMPTION: lijn-id (zwaar/middel/licht) en vak-id; P3 noemt ze niet vast
+mp_middel_harnas_t2,icons/mp/mp_middel_harnas_t2.png,archer,harnas,2,Gate Jacket,
+mp_middel_harnas_t3,icons/mp/mp_middel_harnas_t3.png,archer,harnas,3,Rune Jacket,
+mp_middel_harnas_t4,icons/mp/mp_middel_harnas_t4.png,archer,harnas,4,Glitch Jacket,
+mp_middel_harnas_t5,icons/mp/mp_middel_harnas_t5.png,archer,harnas,5,Seal Jacket,
+mp_licht_helm_t1,icons/mp/mp_licht_helm_t1.png,mage/priest/psytech,helm,1,Recruit Hood,TEMPORARY ASSUMPTION: lijn-id (zwaar/middel/licht) en vak-id; P3 noemt ze niet vast
+mp_licht_helm_t2,icons/mp/mp_licht_helm_t2.png,mage/priest/psytech,helm,2,Gate Hood,
+mp_licht_helm_t3,icons/mp/mp_licht_helm_t3.png,mage/priest/psytech,helm,3,Rune Hood,
+mp_licht_helm_t4,icons/mp/mp_licht_helm_t4.png,mage/priest/psytech,helm,4,Glitch Hood,
+mp_licht_helm_t5,icons/mp/mp_licht_helm_t5.png,mage/priest/psytech,helm,5,Seal Hood,
 mp_licht_harnas_t1,icons/mp/mp_licht_harnas_t1.png,mage/priest/psytech,harnas,1,Recruit Robe,TEMPORARY ASSUMPTION: lijn-id (zwaar/middel/licht) en vak-id; P3 noemt ze niet vast
 mp_licht_harnas_t2,icons/mp/mp_licht_harnas_t2.png,mage/priest/psytech,harnas,2,Gate Robe,
 mp_licht_harnas_t3,icons/mp/mp_licht_harnas_t3.png,mage/priest/psytech,harnas,3,Rune Robe,
