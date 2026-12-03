@@ -30,10 +30,10 @@ Plan: `/workspace/mp_split/NEXT_ITEM_PROPOSAL_2.md` (Forge GO 2026-12-03 10:34, 
 
 ## Open punten
 1. **COMBAT moet de overgenomen D15/D16-data nog controleren** (`merchant_gear.json`: stats P3 §3.2/3.3, prijzen en verkoop P4 §8.2/8.3). De suite vergelijkt met een onafhankelijke kopie van dezelfde tabellen, maar dat vervangt de controle niet.
-2. ~~**De host accepteert nog geen T2-T5.**~~ Opgelost in PR B (hieronder). `scripts/mp/mp_class_data.gd` is niet aangeraakt.
+2. ~~**De host accepteert nog geen T2-T5.** `scripts/mp/mp_class_data.gd` is niet aangeraakt.
    - Waarom: de fixture in `scripts/tests/mp_party_tests.gd:89` (`{"lv": 30, "eq": ["mp_warrior_wapen_t2"]}` = ongeldig) zou anders falen.
    - Die fixture wacht op Dennis' ja (bijvoorbeeld naar een id dat nooit bestaat, `mp_warrior_wapen_t9`).
-   - Tot dan: gekochte T2-T5 is lokaal opgeslagen maar telt niet in de run.
+   - Tot dan: gekochte T2-T5 is lokaal opgeslagen maar telt niet in de run.~~ Opgelost in PR B (hieronder): `scripts/mp/mp_class_data.gd` accepteert T2-T5.
 3. ~~**T1-harnasnamen verschillen tussen `MAPPING_mp.csv` en `startwapens.json`** (voor COMBAT/ART):
    - csv: Recruit Plate / Hood (middel) / Jerkin / Cowl (licht);
    - data: Recruit Armor / Cap / Jacket / Hood.
