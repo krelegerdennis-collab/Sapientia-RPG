@@ -907,6 +907,8 @@ func _start_preload() -> void:
 	for p in _preload_paths():
 		if _preloading.has(p) or _loaded.has(p) or not ResourceLoader.exists(p):
 			continue
+		if _laad_synchroon_in_testmodus(p):
+			continue
 		if ResourceLoader.load_threaded_request(p) == OK:
 			_preloading.append(p)
 	set_process(not _preloading.is_empty())
@@ -915,6 +917,8 @@ func _start_preload() -> void:
 ## Vraagt een resource op de achtergrond te laden zonder te wachten (get_resource() levert hem later).
 func _vraag_voor(path: String) -> void:
 	if path == "" or _loaded.has(path) or _preloading.has(path) or not ResourceLoader.exists(path):
+		return
+	if _laad_synchroon_in_testmodus(path):
 		return
 	if ResourceLoader.load_threaded_request(path) == OK:
 		_preloading.append(path)
@@ -932,9 +936,28 @@ func _prefetch_backdrop(path: String) -> void:
 			_loaded.erase(p)
 	if _loaded.has(path) or _preloading.has(path) or not ResourceLoader.exists(path):
 		return
+	if _laad_synchroon_in_testmodus(path):
+		return
 	if ResourceLoader.load_threaded_request(path) == OK:
 		_preloading.append(path)
 		set_process(true)
+
+
+## Alleen in een --...test-suite: laad op de hoofdthread in plaats van met load_threaded_request.
+## Godot 4.3-stable heeft een race in ResourceLoader (godot#95616, gefixt in 4.4): de laad-thread
+## gebruikt zijn ThreadLoadTask nog nadat de status al LOADED is, en load_threaded_get() op de
+## hoofdthread mag die taak dan al weggooien (use-after-free, SIGSEGV in een worker-thread, exit 134
+## in CI, zie docs/qa/DUNGEON100_EXIT134.md). Zonder worker-threads kan dat niet gebeuren. Het spel zelf
+## (geen testmodus) laadt gewoon op de achtergrond. true = klaar (geladen of mislukt), niets meer te doen.
+func _laad_synchroon_in_testmodus(path: String) -> bool:
+	if not test_modus:
+		return false
+	var r := load(path)
+	if r == null:
+		push_error("testmodus-preload mislukt: %s" % path)
+		return true
+	_loaded[path] = r
+	return true
 
 
 ## Kijkt elk frame (alleen zolang er nog iets laadt) of er iets klaar is.
