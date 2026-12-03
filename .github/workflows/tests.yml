@@ -41,7 +41,7 @@ jobs:
                 wm1dekkingtest, wm1releasetest, rcchecktest, wm1f3stabilitytest, wm1balanstest, playtestkittest, launchertest, gamefeeltest, gamefeelfase1test, gamefeelfase2test, magentabangtest, telegraphcooptest,
                 coopguestsavetest, hd2dtest, lichtpropstest, androidbacktest, nameentrysafetest, arenatest, arenawavestest,
                 onlineprofiletest, profilecodefuzztest, protocolv2test, paperdolltest, paperdollactionstest, onlinedlsmodetest, coopdlstest, cosmeticstest, solod100guardtest,
-                seatstest, revivetest, pagewardentest, rewardacktest, onlinerewardtest, coopplaytesttest, onlinelobbytest, liveseatloottest, lobbyportraitslottest, portraitbakertest, d100modesimtest, easycoopbalanstest, mpp7gatetest, mpcoloruntest]
+                seatstest, revivetest, pagewardentest, rewardacktest, onlinerewardtest, coopplaytesttest, onlinelobbytest, liveseatloottest, lobbyportraitslottest, portraitbakertest, d100modesimtest, easycoopbalanstest, mpp7gatetest, mpcoloruntest, mpdungeonmodetest]
     steps:
       - uses: actions/checkout@v4
 
