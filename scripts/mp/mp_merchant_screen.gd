@@ -224,8 +224,8 @@ func _fill_buy() -> void:
 			text = "%s  Owned" % nm
 		var b := _row(text, id, "buy", locked)
 		b.pressed.connect(_on_buy.bind(id))
-		if why == Rules.R_LEVEL or why == Rules.R_OWNED:
-			_grey(b)
+		if why != Rules.OK:
+			_grey(b)  # dicht, in bezit, te weinig goud, tas vol: grijs (tikken geeft nog steeds de reden)
 		content.add_child(b)
 		if why == Rules.R_LEVEL or why == Rules.R_OWNED:
 			continue

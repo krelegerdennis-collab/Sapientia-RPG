@@ -3,7 +3,8 @@ extends OnlineHal
 ## MP-split fase 7: Archive Gate-hub. Zelfde lobby/ready/start als OnlineHal,
 ## op de goedgekeurde P6-layout. Geen gevecht. Easy is de werkende dungeon-modus.
 ## Fase 11: de merchant (MERCHANT_POINT) opent het merchant-scherm (MpMerchantScreen: Buy/Sell/Equip, T2-T5). Na een
-## aankoop zet de HOST de eigen roster-stat bij (LanLobby.set_host_stat); een gast ververst pas bij de volgende HELLO (PR C).
+## aankoop zet de HOST de eigen roster-stat bij (LanLobby.set_host_stat); een GAST stuurt de nieuwe stat in het bestaande
+## HELLO-pakket (LanLobby.refresh_own_stat, PR C) en de host stuurt ROSTER opnieuw.
 ## Fase 12 PR C: Colosseum-bord op de gereserveerde plek (layout "reserved", 32x32 aan de muur rechtsboven) met een
 ## circuitpaneel (Easy/Normal/Hard). Altijd zichtbaar; dichte circuits tonen het lock-frame (zoals Normal/Hard).
 ## Open = OnlineHal.colo_plate_open (host-record, RULE_HOST; elke mens heeft "colo"). Start via press_start_colo.
@@ -223,16 +224,21 @@ func _local_row() -> Dictionary:
 	return {}
 
 
-## Na een aankoop: de host zet de eigen roster-stat bij (stat-sleutel uit de opgeslagen voortgang, zoals bij HELLO).
-## Een gast doet hier niets: de verversing naar de host komt in PR C.
+## Na een aankoop/verkoop/uitrusten: de stat-sleutel uit de opgeslagen voortgang (zoals bij HELLO) gaat naar de lobby.
+## Host: zet de eigen roster-rij bij en stuurt ROSTER opnieuw (PR B). Gast (PR C): stuurt de nieuwe stat in het bestaande
+## HELLO-pakket naar de host; die saneert en stuurt ROSTER opnieuw, zodat host en andere gasten het zien. Alleen bij een wijziging.
 func _on_merchant_saved(uid: String) -> void:
-	if lobby == null or not lobby.is_host:
+	if lobby == null:
 		return
 	var row := _local_row()
 	if str(row.get("uid", "")) != uid:
 		return
 	var slot_row := {"uid": uid, "class": str(row.get("class", row.get("class_id", "")))}
-	lobby.set_host_stat(MpCharacterC.from_slot(MpProgressC.with_progress(slot_row)).stat_key())
+	var stat: Dictionary = MpCharacterC.from_slot(MpProgressC.with_progress(slot_row)).stat_key()
+	if lobby.is_host:
+		lobby.set_host_stat(stat)
+	else:
+		lobby.refresh_own_stat(stat)
 
 
 func coop_poll_local_input() -> Dictionary:
