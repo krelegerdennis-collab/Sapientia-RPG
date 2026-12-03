@@ -1,0 +1,612 @@
+{
+ "version": 1,
+ "status": "stub",
+ "_note": "Stub for RPG COMBAT to fill. Rewards are NOT here: MpRewardRules.COLO_WAVES (D16, docs/mp_split/PHASE6.md) is the single source. Gates 3/20/60 live in MpColoRules. Keys starting with _ are ignored by the loader.",
+ "_todo_combat": [
+  "TODO COMBAT: per-archetype target rules (field 'target'); values here are stub names, only READ by the plumbing, never interpreted in PR A.",
+  "TODO COMBAT: boss HP ('hp': null = placeholder formula 9*HP(mech_wachter,eff)*3.8*3.35, mini-boss 25%), phases, attacks, break_damage, phase-2 adds (pups / Redactor adds).",
+  "TODO COMBAT: boss recolor tint ('tint': null) and any art id; calibrate h_factor and max_alive per wave with the sim (win rate 60-90%).",
+  "TODO COMBAT: new enemy attacks (swarm_nip, brute_slam, shooter_bolt, elite_quake), damage factors in 'dmg' (Easy troop x1.2, boss x2.2).",
+  "TODO COMBAT: flip 'status' to 'ready' only after calibration; 'stub' keeps the Colosseum disabled."
+ ],
+ "max_alive": 8,
+ "h_factor": [
+  0.85,
+  0.9,
+  0.95,
+  1.0
+ ],
+ "pause": {
+  "sec": 6,
+  "heal_pct": 30,
+  "ko_stand_pct": 30
+ },
+ "reinforce": {
+  "batch_when_alive_le": 2,
+  "min_tiles_from_hero": 3
+ },
+ "archetypes": {
+  "swarm": {
+   "enemy": {
+    "easy": "moskonijn",
+    "normal": "glitchmot",
+    "hard": "scanline_wolf"
+   },
+   "hp_mult": 1.0,
+   "target": "nearest"
+  },
+  "brute": {
+   "enemy": {
+    "easy": "wortelkruiper",
+    "normal": "sporenzwam",
+    "hard": "doornige_loper"
+   },
+   "hp_mult": 1.0,
+   "target": "threat_else_nearest"
+  },
+  "armoured": {
+   "enemy": {
+    "easy": "mech_wachter",
+    "normal": "mech_wachter",
+    "hard": "aureate_watcher"
+   },
+   "hp_mult": 1.0,
+   "target": "threat_else_nearest"
+  },
+  "shooter": {
+   "enemy": {
+    "easy": "mistuil",
+    "normal": "mistuil",
+    "hard": "mistuil"
+   },
+   "hp_mult": 1.0,
+   "target": "lowest_hp_pct_in_range"
+  },
+  "caster": {
+   "enemy": {
+    "easy": "inktwurm",
+    "normal": "inktwurm",
+    "hard": "inktwurm"
+   },
+   "hp_mult": 1.0,
+   "target": "rotation"
+  },
+  "elite": {
+   "enemy": {
+    "easy": "mech_wachter",
+    "normal": "mech_wachter",
+    "hard": "aureate_watcher"
+   },
+   "hp_mult": 2.5,
+   "target": "threat"
+  },
+  "chain_hound": {
+   "boss": true,
+   "mini": true,
+   "name": "Chain Hound",
+   "enemy": {
+    "easy": "moskonijn",
+    "normal": "glitchmot",
+    "hard": "scanline_wolf"
+   },
+   "hp_mult": 1.0,
+   "hp": null,
+   "tint": null,
+   "target": "threat_else_nearest"
+  },
+  "the_redactor": {
+   "boss": true,
+   "mini": false,
+   "name": "The Redactor",
+   "enemy": {
+    "easy": "mech_wachter",
+    "normal": "mech_wachter",
+    "hard": "aureate_watcher"
+   },
+   "hp_mult": 1.0,
+   "hp": null,
+   "tint": null,
+   "target": "threat"
+  }
+ },
+ "circuits": {
+  "easy": {
+   "eff": [
+    5,
+    20
+   ],
+   "dmg": {
+    "troop": 1.2,
+    "boss": 2.2
+   },
+   "waves": [
+    {
+     "n": 1,
+     "name": "Warm-up",
+     "max_alive": 4,
+     "spawn": [
+      {
+       "a": "swarm",
+       "count": 6
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "name": "Line-up",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "brute",
+       "count": 3
+      },
+      {
+       "a": "swarm",
+       "count": 3
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "name": "Crossfire",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "shooter",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "name": "Ink Tide",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "caster",
+       "count": 1
+      },
+      {
+       "a": "brute",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 3
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "name": "Chain Hound",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "chain_hound",
+       "count": 1
+      },
+      {
+       "a": "swarm",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "n": 6,
+     "name": "Armour Check",
+     "max_alive": 6,
+     "spawn": [
+      {
+       "a": "armoured",
+       "count": 3
+      },
+      {
+       "a": "shooter",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "n": 7,
+     "name": "Siege",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "caster",
+       "count": 2
+      },
+      {
+       "a": "brute",
+       "count": 2
+      },
+      {
+       "a": "shooter",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "n": 8,
+     "name": "Overrun",
+     "max_alive": 6,
+     "spawn": [
+      {
+       "a": "swarm",
+       "count": 12
+      },
+      {
+       "a": "shooter",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "n": 9,
+     "name": "Twin Elites",
+     "max_alive": 6,
+     "spawn": [
+      {
+       "a": "elite",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 6
+      }
+     ]
+    },
+    {
+     "n": 10,
+     "name": "The Redactor",
+     "max_alive": 4,
+     "spawn": [
+      {
+       "a": "the_redactor",
+       "count": 1
+      }
+     ]
+    }
+   ]
+  },
+  "normal": {
+   "eff": [
+    24,
+    60
+   ],
+   "dmg": {
+    "troop": 2.2,
+    "boss": 2.2
+   },
+   "waves": [
+    {
+     "n": 1,
+     "name": "Warm-up",
+     "max_alive": 4,
+     "spawn": [
+      {
+       "a": "swarm",
+       "count": 6
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "name": "Line-up",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "brute",
+       "count": 3
+      },
+      {
+       "a": "swarm",
+       "count": 3
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "name": "Crossfire",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "shooter",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "name": "Ink Tide",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "caster",
+       "count": 1
+      },
+      {
+       "a": "brute",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 3
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "name": "Chain Hound",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "chain_hound",
+       "count": 1
+      },
+      {
+       "a": "swarm",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "n": 6,
+     "name": "Armour Check",
+     "max_alive": 6,
+     "spawn": [
+      {
+       "a": "armoured",
+       "count": 3
+      },
+      {
+       "a": "shooter",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "n": 7,
+     "name": "Siege",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "caster",
+       "count": 2
+      },
+      {
+       "a": "brute",
+       "count": 2
+      },
+      {
+       "a": "shooter",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "n": 8,
+     "name": "Overrun",
+     "max_alive": 6,
+     "spawn": [
+      {
+       "a": "swarm",
+       "count": 12
+      },
+      {
+       "a": "shooter",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "n": 9,
+     "name": "Twin Elites",
+     "max_alive": 6,
+     "spawn": [
+      {
+       "a": "elite",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 6
+      }
+     ]
+    },
+    {
+     "n": 10,
+     "name": "The Redactor",
+     "max_alive": 4,
+     "spawn": [
+      {
+       "a": "the_redactor",
+       "count": 1
+      }
+     ]
+    }
+   ]
+  },
+  "hard": {
+   "eff": [
+    60,
+    99
+   ],
+   "dmg": {
+    "troop": 2.2,
+    "boss": 2.2
+   },
+   "waves": [
+    {
+     "n": 1,
+     "name": "Warm-up",
+     "max_alive": 4,
+     "spawn": [
+      {
+       "a": "swarm",
+       "count": 6
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "name": "Line-up",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "brute",
+       "count": 3
+      },
+      {
+       "a": "swarm",
+       "count": 3
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "name": "Crossfire",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "shooter",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "name": "Ink Tide",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "caster",
+       "count": 1
+      },
+      {
+       "a": "brute",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 3
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "name": "Chain Hound",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "chain_hound",
+       "count": 1
+      },
+      {
+       "a": "swarm",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "n": 6,
+     "name": "Armour Check",
+     "max_alive": 6,
+     "spawn": [
+      {
+       "a": "armoured",
+       "count": 3
+      },
+      {
+       "a": "shooter",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "n": 7,
+     "name": "Siege",
+     "max_alive": 5,
+     "spawn": [
+      {
+       "a": "caster",
+       "count": 2
+      },
+      {
+       "a": "brute",
+       "count": 2
+      },
+      {
+       "a": "shooter",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "n": 8,
+     "name": "Overrun",
+     "max_alive": 6,
+     "spawn": [
+      {
+       "a": "swarm",
+       "count": 12
+      },
+      {
+       "a": "shooter",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "n": 9,
+     "name": "Twin Elites",
+     "max_alive": 6,
+     "spawn": [
+      {
+       "a": "elite",
+       "count": 2
+      },
+      {
+       "a": "swarm",
+       "count": 6
+      }
+     ]
+    },
+    {
+     "n": 10,
+     "name": "The Redactor",
+     "max_alive": 4,
+     "spawn": [
+      {
+       "a": "the_redactor",
+       "count": 1
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

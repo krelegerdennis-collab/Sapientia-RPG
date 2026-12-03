@@ -18,6 +18,8 @@ const KIND_HOST_PAUSED := 13
 const KIND_EMOTE := 14
 const KIND_VOTE := 15
 const KIND_REWARD_ACK := 16
+## P5 Colosseum: HUD-state host -> gast. Zie Protocol.Kind.COLO_STATE (alleen naar peers die het kennen).
+const KIND_COLO_STATE := 17
 ## 'g' + 15 hex. Past in M1 applied_grants (max 16 tekens).
 const GRANT_KEY_LEN := 16
 
@@ -375,7 +377,7 @@ static func _unpack_root(raw: PackedByteArray, off: int, out: Dictionary) -> int
 # --- protocol v2 (online). LAN-decode in NetProtocol blijft versie 1. -----------------
 
 static func encode_v2(kind: int, body: Dictionary) -> PackedByteArray:
-	if kind < Protocol.Kind.HELLO or kind > Protocol.Kind.REWARD_ACK:
+	if kind < Protocol.Kind.HELLO or kind > Protocol.Kind.COLO_STATE:
 		return PackedByteArray()
 	var raw := Protocol.encode(kind, body, Protocol.VERSION_ONLINE)
 	if raw.is_empty() or raw.size() >= Protocol.MAX_ONLINE_PACKET_BYTES:
@@ -418,7 +420,7 @@ static func decode_v2(raw: PackedByteArray) -> Dictionary:
 			"body": body,
 			"reason": Protocol.Refuse.VERSION,
 		}
-	if kind < Protocol.Kind.HELLO or kind > Protocol.Kind.REWARD_ACK or not (body_v is Dictionary):
+	if kind < Protocol.Kind.HELLO or kind > Protocol.Kind.COLO_STATE or not (body_v is Dictionary):
 		return fail
 	return {
 		"ok": true,
@@ -796,3 +798,65 @@ static func _nonneg(body: Dictionary, key: String) -> bool:
 	var n := int(v)
 	return n >= 0 and float(v) == float(n)
 
+# --- P5 Colosseum (PR A: alleen codec, nog niets verstuurd) ----------------------------
+
+const COLO_PHASES: Array[String] = ["wave", "pause", "done"]
+const COLO_WAVE_MAX := 10
+const COLO_LEFT_MAX := 999
+
+
+## START_GAME-body van een circuit: gewone run-velden + optioneel "colo": 1 (floor blijft 1).
+## Een build zonder dit veld negeert het en start een dungeon: de host moet dus eerst weten dat
+## elke gast het kent (PR B, capability), anders niet starten.
+static func colo_start_body(seed_value: int, mode: String) -> Dictionary:
+	return {"seed": seed_value, "mode": mode, "floor": 1, "colo": 1}
+
+
+## {ok, colo, mode, seed}. Zonder (geldig) colo-veld: colo=false, de dungeon-regels gelden.
+static func read_colo_start(body: Dictionary) -> Dictionary:
+	var mode := str(body.get("mode", ""))
+	var flag: Variant = body.get("colo", 0)
+	var is_colo := _whole(flag) and int(flag) == 1 and MODES.has(mode)
+	return {"ok": true, "colo": is_colo, "mode": mode, "seed": int(body.get("seed", 0)) if _whole(body.get("seed", 0)) else 0}
+
+
+## COLO_STATE-body: w = golf 1..10, ph = wave|pause|done, left = seconden pauze of vijanden over,
+## paid = uitbetaalde golven, seals = bits 0..7 (No Down / Control / Tank), boss = baas leeft.
+static func colo_state_body(wave: int, phase: String, left: int, paid: Array, seals: int, boss: bool) -> Dictionary:
+	return {"w": wave, "ph": phase, "left": left, "paid": paid.duplicate(), "seals": seals, "boss": 1 if boss else 0}
+
+
+static func encode_colo_state(wave: int, phase: String, left: int, paid: Array, seals: int, boss: bool) -> PackedByteArray:
+	if read_colo_state(colo_state_body(wave, phase, left, paid, seals, boss)).get("ok", false) != true:
+		return PackedByteArray()
+	return encode_v2(KIND_COLO_STATE, colo_state_body(wave, phase, left, paid, seals, boss))
+
+
+## Strikte validatie (de gast vertrouwt niets): {ok, w, ph, left, paid, seals, boss}.
+static func read_colo_state(body: Dictionary) -> Dictionary:
+	var fail := {"ok": false}
+	for key in ["w", "left", "seals", "boss"]:
+		if not _whole(body.get(key, null)):
+			return fail
+	var w := int(body["w"])
+	var phase := str(body.get("ph", ""))
+	var left := int(body["left"])
+	var seals := int(body["seals"])
+	var boss := int(body["boss"])
+	if w < 1 or w > COLO_WAVE_MAX or not COLO_PHASES.has(phase) or left < 0 or left > COLO_LEFT_MAX \
+			or seals < 0 or seals > 7 or (boss != 0 and boss != 1):
+		return fail
+	var paid_v: Variant = body.get("paid", null)
+	if not (paid_v is Array) or (paid_v as Array).size() > COLO_WAVE_MAX:
+		return fail
+	var paid: Array = []
+	for x in paid_v:
+		if not _whole(x) or int(x) < 1 or int(x) > COLO_WAVE_MAX or paid.has(int(x)):
+			return fail
+		paid.append(int(x))
+	return {"ok": true, "w": w, "ph": phase, "left": left, "paid": paid, "seals": seals, "boss": boss == 1}
+
+
+## Heel getal (JSON levert floats): 3 en 3.0 ja, 3.5 nee.
+static func _whole(v: Variant) -> bool:
+	return (v is int) or (v is float and is_finite(v) and float(int(v)) == v)
