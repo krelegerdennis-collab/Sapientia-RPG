@@ -8,7 +8,11 @@ const Protocol := preload("res://scripts/net/net_protocol.gd")
 const Profile := preload("res://scripts/online/online_profile.gd")
 const HalScene :="res://scenes/coop/online_hal.tscn"
 const CoopLobbyScene := "res://scenes/ui/coop_lobby.tscn"
+const Hook := preload("res://scripts/tests/coop_playtest_hook.gd")
 const LIFETIME_SEC := 150.0
+const REJOIN_SETTLE_SEC := 1.5
+const REJOIN_TRIES := 4
+const REJOIN_WAIT_SEC := 10.0
 
 var relay := ""
 var code := ""
@@ -19,6 +23,8 @@ var _done_cmds := 0
 var _state: Dictionary = {}
 var _stick := Vector2.ZERO
 var _born := 0
+## Mid-run opdrachten (pause/kill/rejoin/back_to_lobby, syntax bovenaan coop_playtest_hook.gd).
+var _hook: Node
 
 
 func _ready() -> void:
@@ -36,6 +42,11 @@ func _ready() -> void:
 			cmd_path = s.get_slice("=", 1)
 		elif s.begins_with("--via="):
 			via = s.get_slice("=", 1)
+		elif s.begins_with("--hookcmd="):
+			OS.set_environment(Hook.ENV_PATH, s.get_slice("=", 1))
+	# De hook bestaat alleen met een hook-bestand (env/--hookcmd), of pas als er een geldige hook-opdracht binnenkomt.
+	if Hook.env_path() != "":
+		_mount_hook()
 	OS.set_environment(Protocol.RELAY_URL_ENV, relay)
 	# Eigen user:// (de host start ons met een eigen XDG_DATA_HOME): eigen M1-profiel, zoals op de telefoon.
 	var store := Profile.new()
@@ -120,6 +131,17 @@ func _publish() -> void:
 		hal.set_stick(_stick)
 	if run != null and run.has_method("set_stick"):
 		run.set_stick(_stick)
+	if _hook != null:
+		_state["hook"] = _hook.fired
+		# Wat de speler echt ziet: een bericht dat in de hub (Archive Gate/hal) op het code-scherm verschijnt, blijft
+		# hier staan (message_seen), ook als het scherm later wegvalt. hall_message = nog niet getoond (static op
+		# CoopLobbyScreen, gezet door _back_to_hall; het code-scherm toont en wist hem in _ready).
+		if _state["message"] != "":
+			_state["message_seen"] = _state["message"]
+		_state["hall_message"] = CoopLobbyScreen.hall_message
+		if lob != null:
+			_state["lobby_ready"] = lob.seat_ready(int(lob.local_slot)) if lob.local_slot >= 0 else false
+			_state["lobby_start_body"] = lob.start_body.size()
 	_state["run_seed"] = OnlineDlsRun.run_seed if OnlineDlsRun.active else -1
 	_state["run_floor"] = OnlineDlsRun.floor_no if OnlineDlsRun.active else 0
 	if run != null and run.som != null and is_instance_valid(run.som):
@@ -172,6 +194,55 @@ func _do(c: String) -> void:
 					hal.leave()
 		"quit":
 			get_tree().quit(0)
+		"clear_message_seen":
+			# Alleen het sticky veld; een zichtbaar MESSAGE-scherm blijft in "message" staan.
+			_state["message_seen"] = ""
+		_:
+			# pause / kill / rejoin / back_to_lobby / ... (coop_playtest_hook.gd). Zonder geldige hook-opdracht
+			# gebeurt er niets (ook geen log): het standaardpad blijft onveranderd.
+			if _hook != null or not Hook.parse(c).is_empty():
+				_mount_hook()
+				_hook.submit(c)
+
+
+func _mount_hook() -> void:
+	if _hook != null:
+		return
+	_hook = Hook.new()
+	_hook.name = "CoopPlaytestHook"
+	add_child(_hook)
+	_hook.setup("guest", Hook.env_path())
+
+
+## Hook "rejoin": de verbinding wegdoen (LEAVE) en via dezelfde route opnieuw in de kamer joinen. Een join die niet
+## landt (host liet de stoel nog niet los, trage machine, JOINING blijft hangen) wordt opnieuw geprobeerd.
+func hook_rejoin() -> void:
+	_note("rejoins", int(_state.get("rejoins", 0)) + 1)
+	for attempt in REJOIN_TRIES:
+		_note("rejoin_try", attempt + 1)
+		_drop_link()
+		# Even wachten: de host moet LEAVE verwerken (stoel vrij) voor de nieuwe HELLO met dezelfde uid binnenkomt.
+		await get_tree().create_timer(REJOIN_SETTLE_SEC).timeout
+		await _begin()
+		if await _wait(func() -> bool:
+			var l := _lobby()
+			return l != null and is_instance_valid(l) and l.phase == LanLobby.Phase.IN and l.local_slot >= 0
+		, REJOIN_WAIT_SEC):
+			_note("rejoin_done", int(_state.get("rejoin_done", 0)) + 1)
+			return
+
+
+func _drop_link() -> void:
+	var lob := _lobby()
+	var had_link := lob != null and is_instance_valid(lob) and lob.phase != LanLobby.Phase.IDLE
+	if had_link:
+		lob.leave_session()
+	GameState.coop_role = ""
+	GameState.coop_clear_lobby_refs()
+	OnlineDlsRun.stop()
+	# Alleen een lobby die bij GameState hangt (run/hal-hand-off) opruimen; die van het code-scherm is van het scherm.
+	if had_link and is_instance_valid(lob) and lob.get_parent() == GameState:
+		lob.queue_free()
 
 
 func _note(key: String, value: Variant) -> void:
