@@ -1,0 +1,603 @@
+{
+ "source": "Fase 11 PR A (merchant-kern). Overgenomen, geen nieuwe getallen. Eigenaar waarden: RPG COMBAT; goedgekeurd door Dennis (P3 in D15, P4 in D16). COMBAT moet de overname nog controleren (docs/mp_split/PHASE11.md).",
+ "items_source": "P3_startwapen_tiers.md §3.2 (wapens T2-T5) en §3.3 (harnas T2-T5), D15. Ids en Engelse namen uit assets/ui/icons/mp/MAPPING_mp.csv (proposed_name_en, RPG ART). Zelfde schema als data/mp/startwapens.json.",
+ "items": [
+  {
+   "id": "mp_warrior_wapen_t2",
+   "naam": "Gate Sword",
+   "slot": "wapen",
+   "tier": 2,
+   "wie": [
+    "warrior"
+   ],
+   "atk": 20
+  },
+  {
+   "id": "mp_warrior_wapen_t3",
+   "naam": "Rune Sword",
+   "slot": "wapen",
+   "tier": 3,
+   "wie": [
+    "warrior"
+   ],
+   "atk": 32
+  },
+  {
+   "id": "mp_warrior_wapen_t4",
+   "naam": "Glitch Sword",
+   "slot": "wapen",
+   "tier": 4,
+   "wie": [
+    "warrior"
+   ],
+   "atk": 48
+  },
+  {
+   "id": "mp_warrior_wapen_t5",
+   "naam": "Seal Sword",
+   "slot": "wapen",
+   "tier": 5,
+   "wie": [
+    "warrior"
+   ],
+   "atk": 70
+  },
+  {
+   "id": "mp_archer_wapen_t2",
+   "naam": "Gate Bow",
+   "slot": "wapen",
+   "tier": 2,
+   "wie": [
+    "archer"
+   ],
+   "atk": 19,
+   "type": "boog"
+  },
+  {
+   "id": "mp_archer_wapen_t3",
+   "naam": "Rune Bow",
+   "slot": "wapen",
+   "tier": 3,
+   "wie": [
+    "archer"
+   ],
+   "atk": 30,
+   "type": "boog"
+  },
+  {
+   "id": "mp_archer_wapen_t4",
+   "naam": "Glitch Bow",
+   "slot": "wapen",
+   "tier": 4,
+   "wie": [
+    "archer"
+   ],
+   "atk": 45,
+   "type": "boog"
+  },
+  {
+   "id": "mp_archer_wapen_t5",
+   "naam": "Seal Bow",
+   "slot": "wapen",
+   "tier": 5,
+   "wie": [
+    "archer"
+   ],
+   "atk": 66,
+   "type": "boog"
+  },
+  {
+   "id": "mp_mage_wapen_t2",
+   "naam": "Gate Rod",
+   "slot": "wapen",
+   "tier": 2,
+   "wie": [
+    "mage"
+   ],
+   "atk": 5,
+   "mag": 10
+  },
+  {
+   "id": "mp_mage_wapen_t3",
+   "naam": "Rune Rod",
+   "slot": "wapen",
+   "tier": 3,
+   "wie": [
+    "mage"
+   ],
+   "atk": 8,
+   "mag": 18
+  },
+  {
+   "id": "mp_mage_wapen_t4",
+   "naam": "Glitch Rod",
+   "slot": "wapen",
+   "tier": 4,
+   "wie": [
+    "mage"
+   ],
+   "atk": 12,
+   "mag": 30
+  },
+  {
+   "id": "mp_mage_wapen_t5",
+   "naam": "Seal Rod",
+   "slot": "wapen",
+   "tier": 5,
+   "wie": [
+    "mage"
+   ],
+   "atk": 18,
+   "mag": 46
+  },
+  {
+   "id": "mp_priest_wapen_t2",
+   "naam": "Gate Scepter",
+   "slot": "wapen",
+   "tier": 2,
+   "wie": [
+    "priest"
+   ],
+   "atk": 5,
+   "mag": 9,
+   "mdef": 3
+  },
+  {
+   "id": "mp_priest_wapen_t3",
+   "naam": "Rune Scepter",
+   "slot": "wapen",
+   "tier": 3,
+   "wie": [
+    "priest"
+   ],
+   "atk": 8,
+   "mag": 16,
+   "mdef": 5
+  },
+  {
+   "id": "mp_priest_wapen_t4",
+   "naam": "Glitch Scepter",
+   "slot": "wapen",
+   "tier": 4,
+   "wie": [
+    "priest"
+   ],
+   "atk": 12,
+   "mag": 27,
+   "mdef": 8
+  },
+  {
+   "id": "mp_priest_wapen_t5",
+   "naam": "Seal Scepter",
+   "slot": "wapen",
+   "tier": 5,
+   "wie": [
+    "priest"
+   ],
+   "atk": 18,
+   "mag": 42,
+   "mdef": 12
+  },
+  {
+   "id": "mp_psytech_wapen_t2",
+   "naam": "Gate Prism",
+   "slot": "wapen",
+   "tier": 2,
+   "wie": [
+    "psytech"
+   ],
+   "atk": 16,
+   "mag": 6,
+   "type": "prisma"
+  },
+  {
+   "id": "mp_psytech_wapen_t3",
+   "naam": "Rune Prism",
+   "slot": "wapen",
+   "tier": 3,
+   "wie": [
+    "psytech"
+   ],
+   "atk": 26,
+   "mag": 10,
+   "type": "prisma"
+  },
+  {
+   "id": "mp_psytech_wapen_t4",
+   "naam": "Glitch Prism",
+   "slot": "wapen",
+   "tier": 4,
+   "wie": [
+    "psytech"
+   ],
+   "atk": 40,
+   "mag": 16,
+   "type": "prisma"
+  },
+  {
+   "id": "mp_psytech_wapen_t5",
+   "naam": "Seal Prism",
+   "slot": "wapen",
+   "tier": 5,
+   "wie": [
+    "psytech"
+   ],
+   "atk": 58,
+   "mag": 24,
+   "type": "prisma"
+  },
+  {
+   "id": "mp_zwaar_schild_t2",
+   "naam": "Gate Shield",
+   "slot": "schild",
+   "tier": 2,
+   "wie": [
+    "warrior"
+   ],
+   "def": 6,
+   "mdef": 2
+  },
+  {
+   "id": "mp_zwaar_schild_t3",
+   "naam": "Rune Shield",
+   "slot": "schild",
+   "tier": 3,
+   "wie": [
+    "warrior"
+   ],
+   "def": 10,
+   "mdef": 4
+  },
+  {
+   "id": "mp_zwaar_schild_t4",
+   "naam": "Glitch Shield",
+   "slot": "schild",
+   "tier": 4,
+   "wie": [
+    "warrior"
+   ],
+   "def": 16,
+   "mdef": 7
+  },
+  {
+   "id": "mp_zwaar_schild_t5",
+   "naam": "Seal Shield",
+   "slot": "schild",
+   "tier": 5,
+   "wie": [
+    "warrior"
+   ],
+   "def": 24,
+   "mdef": 10
+  },
+  {
+   "id": "mp_zwaar_helm_t2",
+   "naam": "Gate Helm",
+   "slot": "helm",
+   "tier": 2,
+   "wie": [
+    "warrior"
+   ],
+   "def": 4,
+   "mdef": 4
+  },
+  {
+   "id": "mp_zwaar_helm_t3",
+   "naam": "Rune Helm",
+   "slot": "helm",
+   "tier": 3,
+   "wie": [
+    "warrior"
+   ],
+   "def": 7,
+   "mdef": 7
+  },
+  {
+   "id": "mp_zwaar_helm_t4",
+   "naam": "Glitch Helm",
+   "slot": "helm",
+   "tier": 4,
+   "wie": [
+    "warrior"
+   ],
+   "def": 11,
+   "mdef": 11
+  },
+  {
+   "id": "mp_zwaar_helm_t5",
+   "naam": "Seal Helm",
+   "slot": "helm",
+   "tier": 5,
+   "wie": [
+    "warrior"
+   ],
+   "def": 16,
+   "mdef": 16
+  },
+  {
+   "id": "mp_zwaar_harnas_t2",
+   "naam": "Gate Plate",
+   "slot": "harnas",
+   "tier": 2,
+   "wie": [
+    "warrior"
+   ],
+   "def": 9,
+   "mdef": 6
+  },
+  {
+   "id": "mp_zwaar_harnas_t3",
+   "naam": "Rune Plate",
+   "slot": "harnas",
+   "tier": 3,
+   "wie": [
+    "warrior"
+   ],
+   "def": 15,
+   "mdef": 10
+  },
+  {
+   "id": "mp_zwaar_harnas_t4",
+   "naam": "Glitch Plate",
+   "slot": "harnas",
+   "tier": 4,
+   "wie": [
+    "warrior"
+   ],
+   "def": 24,
+   "mdef": 17
+  },
+  {
+   "id": "mp_zwaar_harnas_t5",
+   "naam": "Seal Plate",
+   "slot": "harnas",
+   "tier": 5,
+   "wie": [
+    "warrior"
+   ],
+   "def": 36,
+   "mdef": 25
+  },
+  {
+   "id": "mp_middel_helm_t2",
+   "naam": "Gate Hood",
+   "slot": "helm",
+   "tier": 2,
+   "wie": [
+    "archer"
+   ],
+   "def": 3,
+   "mdef": 3
+  },
+  {
+   "id": "mp_middel_helm_t3",
+   "naam": "Rune Hood",
+   "slot": "helm",
+   "tier": 3,
+   "wie": [
+    "archer"
+   ],
+   "def": 6,
+   "mdef": 6
+  },
+  {
+   "id": "mp_middel_helm_t4",
+   "naam": "Glitch Hood",
+   "slot": "helm",
+   "tier": 4,
+   "wie": [
+    "archer"
+   ],
+   "def": 9,
+   "mdef": 9
+  },
+  {
+   "id": "mp_middel_helm_t5",
+   "naam": "Seal Hood",
+   "slot": "helm",
+   "tier": 5,
+   "wie": [
+    "archer"
+   ],
+   "def": 13,
+   "mdef": 13
+  },
+  {
+   "id": "mp_middel_harnas_t2",
+   "naam": "Gate Jerkin",
+   "slot": "harnas",
+   "tier": 2,
+   "wie": [
+    "archer"
+   ],
+   "def": 8,
+   "mdef": 4
+  },
+  {
+   "id": "mp_middel_harnas_t3",
+   "naam": "Rune Jerkin",
+   "slot": "harnas",
+   "tier": 3,
+   "wie": [
+    "archer"
+   ],
+   "def": 13,
+   "mdef": 8
+  },
+  {
+   "id": "mp_middel_harnas_t4",
+   "naam": "Glitch Jerkin",
+   "slot": "harnas",
+   "tier": 4,
+   "wie": [
+    "archer"
+   ],
+   "def": 20,
+   "mdef": 13
+  },
+  {
+   "id": "mp_middel_harnas_t5",
+   "naam": "Seal Jerkin",
+   "slot": "harnas",
+   "tier": 5,
+   "wie": [
+    "archer"
+   ],
+   "def": 30,
+   "mdef": 19
+  },
+  {
+   "id": "mp_licht_helm_t2",
+   "naam": "Gate Cowl",
+   "slot": "helm",
+   "tier": 2,
+   "wie": [
+    "mage",
+    "priest",
+    "psytech"
+   ],
+   "def": 2,
+   "mdef": 5,
+   "mag": 1
+  },
+  {
+   "id": "mp_licht_helm_t3",
+   "naam": "Rune Cowl",
+   "slot": "helm",
+   "tier": 3,
+   "wie": [
+    "mage",
+    "priest",
+    "psytech"
+   ],
+   "def": 4,
+   "mdef": 9,
+   "mag": 2
+  },
+  {
+   "id": "mp_licht_helm_t4",
+   "naam": "Glitch Cowl",
+   "slot": "helm",
+   "tier": 4,
+   "wie": [
+    "mage",
+    "priest",
+    "psytech"
+   ],
+   "def": 6,
+   "mdef": 14,
+   "mag": 3
+  },
+  {
+   "id": "mp_licht_helm_t5",
+   "naam": "Seal Cowl",
+   "slot": "helm",
+   "tier": 5,
+   "wie": [
+    "mage",
+    "priest",
+    "psytech"
+   ],
+   "def": 8,
+   "mdef": 20,
+   "mag": 5
+  },
+  {
+   "id": "mp_licht_harnas_t2",
+   "naam": "Gate Robe",
+   "slot": "harnas",
+   "tier": 2,
+   "wie": [
+    "mage",
+    "priest",
+    "psytech"
+   ],
+   "def": 6,
+   "mdef": 7,
+   "mag": 2
+  },
+  {
+   "id": "mp_licht_harnas_t3",
+   "naam": "Rune Robe",
+   "slot": "harnas",
+   "tier": 3,
+   "wie": [
+    "mage",
+    "priest",
+    "psytech"
+   ],
+   "def": 10,
+   "mdef": 13,
+   "mag": 4
+  },
+  {
+   "id": "mp_licht_harnas_t4",
+   "naam": "Glitch Robe",
+   "slot": "harnas",
+   "tier": 4,
+   "wie": [
+    "mage",
+    "priest",
+    "psytech"
+   ],
+   "def": 16,
+   "mdef": 20,
+   "mag": 6
+  },
+  {
+   "id": "mp_licht_harnas_t5",
+   "naam": "Seal Robe",
+   "slot": "harnas",
+   "tier": 5,
+   "wie": [
+    "mage",
+    "priest",
+    "psytech"
+   ],
+   "def": 24,
+   "mdef": 28,
+   "mag": 9
+  }
+ ],
+ "prices_source": "P4_merchant_prijzen.md §8.2 (koopprijzen, keuze 1a: P3-richtprijzen, schild 50%; keuze 3a: een tabel voor alle modi), D16.",
+ "prices": {
+  "2": {
+   "wapen": 300,
+   "harnas": 200,
+   "helm": 200,
+   "schild": 100
+  },
+  "3": {
+   "wapen": 600,
+   "harnas": 400,
+   "helm": 400,
+   "schild": 200
+  },
+  "4": {
+   "wapen": 1000,
+   "harnas": 700,
+   "helm": 700,
+   "schild": 350
+  },
+  "5": {
+   "wapen": 1500,
+   "harnas": 1000,
+   "helm": 1000,
+   "schild": 500
+  }
+ },
+ "sell_source": "P4_merchant_prijzen.md §8.3 (keuze 2a: 50%, inruil-knop), D16.",
+ "sell": {
+  "percent": 50,
+  "min": 1,
+  "t1_sellable": false,
+  "equipped_sellable": false,
+  "last_weapon_sellable": false,
+  "trade_in_tier_delta": 1
+ },
+ "notities": [
+  "T1 (gratis start) staat in data/mp/startwapens.json en wordt hier niet herhaald; T1 is niet te koop en niet verkoopbaar.",
+  "De host accepteert T2-T5 nog niet in de stat-sleutel (mp_class_data.gd ongewijzigd; wacht op Dennis' ja voor de fixture in mp_party_tests.gd:89).",
+  "T1-harnasnamen verschillen tussen MAPPING_mp.csv en startwapens.json (bv. Recruit Plate vs Recruit Armor); T2-T5 volgen de csv. Open punt voor COMBAT/ART."
+ ]
+}
