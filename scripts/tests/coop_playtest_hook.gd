@@ -12,7 +12,8 @@ extends Node
 ##   kill           (guest)  harde exit van het gast-proces (SIGKILL/TerminateProcess), geen nette disconnect
 ##   rejoin         (guest)  gast komt terug in dezelfde kamer. Gast leeft nog: eigen verbinding wegdoen
 ##                           (LEAVE) en opnieuw joinen. Gast is dood (na kill): de host start een nieuw gast-proces
-##   back_to_lobby  (both)   drukt de "Back to lobby"-knop van de run (leave); host, gast of beide tegelijk
+##   back_to_lobby  (both)   drukt de "Back to lobby"-knop van de run (leave); host, gast of beide tegelijk.
+##                           Is er (nog) geen run, dan 3 s opnieuw proberen en pas daarna overslaan (gelogd)
 ##   ready          (both)   zet Ready in de online hal aan/uit (zoals de knop)
 ##   start          (host)   host drukt Start in de online hal (alleen als Start aan staat)
 ## target: host | guest | both. "kill both" = alleen de gast (de host is het testproces zelf).
@@ -50,6 +51,8 @@ const TARGET_DEFAULT := {
 	"back_to_lobby": "both", "ready": "both", "start": "host",
 }
 const POLL_SEC := 0.2
+## back_to_lobby zonder lopende run: zo lang opnieuw proberen voor we het overslaan.
+const BACK_RETRY_SEC := 3.0
 
 ## "host" of "guest": de rol van dit proces.
 var role := "host"
@@ -245,7 +248,7 @@ func _changed(ev_name: String, key: String) -> bool:
 
 func _fire(e: Dictionary) -> void:
 	var idx := int(e["idx"])
-	if role == "guest" and idx < 1000000 and _done_file != "":
+	if role == "guest" and idx < 1000000 and _done_file != "" and not e.has("retry_until"):
 		# Vóór het uitvoeren opschrijven: ook een kill laat dan een spoor na.
 		var f := FileAccess.open(_done_file, FileAccess.READ_WRITE if FileAccess.file_exists(_done_file) else FileAccess.WRITE)
 		if f != null:
@@ -256,7 +259,15 @@ func _fire(e: Dictionary) -> void:
 	# Host-proces bij "rejoin guest": een levende gast regelt het zelf; dan niets doen en niets loggen.
 	if role == "host" and cmd == "rejoin" and (not guest_alive.is_valid() or bool(guest_alive.call())):
 		return
-	_log("%s %s @%s (t=%.1fs)" % [cmd, e["target"], e["ev"], Time.get_ticks_msec() / 1000.0])
+	if cmd == "back_to_lobby" and not _in_run():
+		# Trage machine: de run is er (nog) niet; even blijven proberen i.p.v. de regel te verliezen.
+		if not e.has("retry_until"):
+			e["retry_until"] = Time.get_ticks_msec() + int(BACK_RETRY_SEC * 1000.0)
+		if Time.get_ticks_msec() < int(e["retry_until"]):
+			e["fire_at"] = float(Time.get_ticks_msec()) + 250.0
+			_pending.append(e)
+			return
+	_log("%s (t=%.1fs)" % [e["line"], Time.get_ticks_msec() / 1000.0])
 	match cmd:
 		"pause":
 			get_tree().root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
@@ -270,9 +281,8 @@ func _fire(e: Dictionary) -> void:
 		"rejoin":
 			await _rejoin()
 		"back_to_lobby":
-			var run := get_tree().current_scene
-			if run != null and run.is_in_group("online_run") and run.has_method("leave_button") and run.leave_button() != null:
-				run.leave_button().pressed.emit()
+			if _in_run():
+				get_tree().current_scene.leave_button().pressed.emit()
 			else:
 				_log("back_to_lobby: geen online run (overgeslagen)")
 		"ready":
@@ -285,6 +295,11 @@ func _fire(e: Dictionary) -> void:
 				(hal2 as OnlineHal).press_start()
 			else:
 				_log("start: Start staat niet aan (overgeslagen)")
+
+
+func _in_run() -> bool:
+	var cs := get_tree().current_scene
+	return cs != null and cs.is_in_group("online_run") and cs.has_method("leave_button") and cs.leave_button() != null
 
 
 func _rejoin() -> void:

@@ -428,6 +428,9 @@ func _cmd_ack(c: String) -> void:
 
 
 ## Eén hook-regel (syntax: coop_playtest_hook.gd), voor host en/of gast naar gelang het target.
+## Let op: elke regel gaat ALTIJD (1) naar de host-hook (submit; die voert hem alleen uit als hij voor de host is, of
+## als hij een dode gast opnieuw moet starten) en, bij een target dat de gast raakt (guest/both), (2) óók als
+## gast-cmd-regel (_cmd) naar het gast-proces. Dus een "both"-regel draait in beide processen.
 ## Voorbeeld: hook_cmd("back_to_lobby both @colo_wave_started:2"); hook_cmd("kill guest @floor_started+1").
 func hook_cmd(line: String) -> void:
 	_ensure_hook().submit(line)
