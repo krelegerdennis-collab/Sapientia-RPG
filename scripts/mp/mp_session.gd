@@ -11,6 +11,9 @@ const WorldStateC := preload("res://scripts/mp/world_state.gd")
 var seats: Dictionary = {}
 ## Run-ledger per stoel (fase 6+); leeg in fase 3.
 var ledger: Dictionary = {}
+## P5 Colosseum (D16): host-overlay per stoel {modus: hoogste uitbetaalde golf}, zie MpColoRules.
+## Voorkomt een tweede eerste-clear-bonus in dezelfde kamer (de roster-`cb` staat vast vanaf het joinen).
+var colo_seen: Dictionary = {}
 var player: PlayerState
 var world: WorldState
 

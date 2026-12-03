@@ -89,6 +89,10 @@ enum Kind {
 	VOTE = 15,
 	## Client bevestigt een ontvangen bundle. VERSION_ONLINE blijft 2.
 	REWARD_ACK = 16,
+	## P5 Colosseum (host -> gasten, alleen HUD-state, geen autoriteit). VERSION_ONLINE blijft 2.
+	## LET OP: een build zonder dit kind weigert het pakket in decode_v2 (BAD_PACKET). De host mag het
+	## dus alleen sturen naar een peer die de mogelijkheid heeft aangekondigd (PR B), nooit naar iedereen.
+	COLO_STATE = 17,
 }
 
 ## Binaire gameplay-berichten (zelfde ENet-peer als de lobby; geen JSON).
