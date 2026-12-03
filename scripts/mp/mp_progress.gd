@@ -5,10 +5,13 @@ class_name MpProgress
 ## Schrijft alleen na een geldige bundel, atomisch via MpStore (alleen user://mp/, nooit story-saves).
 ## Idempotent: de grant_key gaat in applied_grants; dezelfde bundel telt nooit twee keer (D9).
 ## colo_best[mode] (D16) staat naast best_floor[mode]; alleen een host-bundel zet hem (max).
+## Fase 11 PR A: optionele sleutel `equip` {vak: gear-id}, alleen aanwezig na een merchant-opslag (save_shop).
+## Oude saves zonder `equip` blijven geldig en gedragen zich als voorheen (startuitrusting). Zie PHASE11.md.
 
 const MpStoreC := preload("res://scripts/mp/mp_store.gd")
 const MpRewardRulesC := preload("res://scripts/mp/mp_reward_rules.gd")
 const MpCharacterC := preload("res://scripts/mp/mp_character.gd")
+const MpClassDataC := preload("res://scripts/mp/mp_class_data.gd")
 
 const PATH := MpStoreC.PROGRESS_PATH
 const FORMAT_VERSION := 1
@@ -59,7 +62,50 @@ static func with_progress(slot: Dictionary) -> Dictionary:
 	var rec := record(uid)
 	for k in ["level", "exp", "gold", "bag", "best_floor", "colo_best"]:
 		out[k] = rec[k]
+	if rec.has("equip"):
+		out["equip"] = wire_equip(str(slot.get("class", slot.get("class_id", ""))).to_lower(), int(rec["level"]), rec["equip"])
 	return out
+
+
+## Fase 11 PR A: uitrusting zoals hij over de lijn mag (stat-sleutel). Per vak alleen een id dat de host accepteert
+## (MpClassData.gear_allowed); anders het startstuk van dat vak. Zo stuurt een gast nooit een sleutel die de host
+## afkeurt (die zou hem op lv 1 zetten). Zolang MpClassData alleen T1 kent, valt T2-T5 hier terug op T1.
+static func wire_equip(class_id: String, level: int, raw: Variant) -> Dictionary:
+	var starter := {}
+	for g in MpClassDataC.starter_gear(class_id):
+		starter[str(MpClassDataC.gear(str(g)).get("slot", ""))] = str(g)
+	var out := {}
+	for s in MpCharacterC.EQUIP_SLOTS:
+		var id := str((raw as Dictionary).get(s, "")) if raw is Dictionary else ""
+		var ok := id != "" and MpClassDataC.gear_allowed(class_id, id, level) and str(MpClassDataC.gear(id).get("slot", "")) == s
+		out[s] = id if ok else str(starter.get(s, ""))
+	return out
+
+
+## Fase 11 PR A: merchant-resultaat opslaan (goud, tas, uitrusting) voor dit personage. Level/exp/best_floor/
+## colo_best/applied_grants blijven zoals ze waren. {status, record}. Corrupt bestand: niet schrijven.
+static func save_shop(uid: String, c: MpCharacter) -> Dictionary:
+	var clean := uid.strip_edges().to_lower()
+	if not _uid_ok(clean) or c == null:
+		return {"status": STATUS_REJECTED, "record": {}}
+	var all := load_all()
+	if not bool(all.get("ok", false)):
+		return {"status": STATUS_SAVE_FAILED, "record": {}}
+	var chars: Dictionary = all["chars"]
+	if not chars.has(clean) and chars.size() >= MAX_CHARS:
+		return {"status": STATUS_REJECTED, "record": {}}
+	var rec: Dictionary = (chars.get(clean, empty_record()) as Dictionary).duplicate(true)
+	rec["gold"] = clampi(c.gold, 0, MpRewardRulesC.MAX_GOLD_DELTA)
+	var bag := MpCharacterC.new()
+	for id in c.bag.keys():
+		if MpRewardRulesC._item_id_ok(str(id)):
+			bag.bag_add(str(id), int(c.bag[id]))
+	rec["bag"] = bag.bag
+	rec["equip"] = _clean_equip(c.equip)
+	chars[clean] = rec
+	if not _save(chars):
+		return {"status": STATUS_SAVE_FAILED, "record": {}}
+	return {"status": STATUS_APPLIED, "record": rec}
 
 
 ## Bundel toepassen (gast én host-eigen stoel). mp = MpRewardRules.read_mp(...) (ok=true).
@@ -139,7 +185,19 @@ static func _clean(raw: Dictionary) -> Dictionary:
 	while grants.size() > MAX_GRANTS:
 		grants.pop_front()
 	rec["applied_grants"] = grants
+	if raw.get("equip", null) is Dictionary:
+		rec["equip"] = _clean_equip(raw["equip"])
 	return rec
+
+
+## Alleen de vorm: bekende vakken, id = geldige mp_-id. Klasse/tier worden bij gebruik gecontroleerd.
+static func _clean_equip(raw: Dictionary) -> Dictionary:
+	var out := {}
+	for s in MpCharacterC.EQUIP_SLOTS:
+		var v: Variant = raw.get(s, "")
+		if v is String and (v as String).begins_with("mp_") and MpRewardRulesC._item_id_ok(v):
+			out[s] = v
+	return out
 
 
 static func _uid_ok(uid: String) -> bool:
