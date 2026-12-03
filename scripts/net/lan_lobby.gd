@@ -979,6 +979,9 @@ func _apply_roster_v2(body: Dictionary) -> void:
 			next[next.size() - 1]["caps"] = (seat_row["caps"] as Array).duplicate()
 		if Codec.sanitize_modes_v(seat_row.get(Protocol.MODES_FIELD, null)) > 0:
 			next[next.size() - 1][Protocol.MODES_FIELD] = Codec.sanitize_modes_v(seat_row[Protocol.MODES_FIELD])
+		# Review #636: unlock-staat van de host; alleen op de host-rij (wire "local") bewaard.
+		if wire == Protocol.CTRL_LOCAL and seat_row.has(Protocol.MODES_OPEN_FIELD):
+			next[next.size() - 1][Protocol.MODES_OPEN_FIELD] = Codec.sanitize_modes_open(seat_row[Protocol.MODES_OPEN_FIELD])
 	slots = next
 	_prune_ready()
 	roster_changed.emit()
@@ -1246,6 +1249,37 @@ func _send_to(peer_id: int, kind: int, body: Dictionary, version: int = Protocol
 ## Heeft deze lobby-rij de capability? AI-stoelen hebben geen peer en tellen niet.
 func row_has_cap(row: Dictionary, cap: String) -> bool:
 	return Codec.has_cap(row, cap)
+
+
+## Fase 10 (review #636): de host-rij (wire "local": op de host de eigen rij, op een gast de rij van de host).
+func host_row() -> Dictionary:
+	for row in slots:
+		if str(row.get("wire_controller", row.get("controller", ""))) == Protocol.CTRL_LOCAL:
+			return row
+	return {}
+
+
+## Host: zet de unlock-staat van deze party op de eigen rij en stuurt de roster alleen bij een wijziging.
+## Gasten lezen hem (host_modes_open) voor hun platen; het besluit blijft bij de host (press_start).
+func set_host_modes_open(modes: Array) -> bool:
+	if not is_host:
+		return false
+	var clean := Codec.sanitize_modes_open(modes)
+	for row in slots:
+		if int(row.get("peer_id", 0)) == Protocol.HOST_PEER_ID and str(row.get("wire_controller", "")) == Protocol.CTRL_LOCAL:
+			var had: Variant = row.get(Protocol.MODES_OPEN_FIELD, null)
+			if had is Array and Codec.sanitize_modes_open(had) == clean:
+				return false
+			row[Protocol.MODES_OPEN_FIELD] = clean
+			if protocol_version == Protocol.VERSION_ONLINE and _peer != null:
+				_emit_roster()
+			return true
+	return false
+
+
+## Wat de host open heeft (uit de host-rij). Ontbreekt het veld (oude host): leeg = alleen Easy.
+func host_modes_open() -> Array[String]:
+	return Codec.sanitize_modes_open(host_row().get(Protocol.MODES_OPEN_FIELD, []))
 
 
 ## Host, fase 10: mag een Normal/Hard-run starten? Alleen online (v2) en elke menselijke gast heeft modes_v (apart veld).

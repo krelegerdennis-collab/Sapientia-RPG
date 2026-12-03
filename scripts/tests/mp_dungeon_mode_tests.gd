@@ -142,6 +142,10 @@ func _caps_and_lobby() -> void:
 	check("modes_v: alleen geheel getal 1..255", Codec.sanitize_modes_v(1) == 1 and Codec.sanitize_modes_v(1.0) == 1
 			and Codec.sanitize_modes_v(0) == 0 and Codec.sanitize_modes_v(-1) == 0 and Codec.sanitize_modes_v("1") == 0
 			and Codec.sanitize_modes_v(true) == 0 and Codec.sanitize_modes_v(1.5) == 0 and Codec.sanitize_modes_v(999) == 0)
+	check("modes_v is een feature-niveau: v2 telt ook (superset), 0/ontbreekt niet", Codec.has_modes({"modes_v": 2})
+			and Codec.has_modes({"modes_v": 1}) and not Codec.has_modes({"modes_v": 0}) and not Codec.has_modes({}))
+	check("modes_open: alleen normal/hard, vaste volgorde, rest weg", Codec.sanitize_modes_open(["hard", "easy", "normal", "hard", 3]) == ["normal", "hard"]
+			and Codec.sanitize_modes_open("hard").is_empty())
 	check("caps kent geen modes (sanitize_caps gooit het weg)", Codec.sanitize_caps(["modes", "colo"]) == ["colo"])
 	var roster := Codec.roster_body_from_slots([
 		{"slot": 0, "seat": 0, "uid": HOST_UID, "name": "Host", "class": "warrior", "wire_controller": "local",
@@ -151,6 +155,13 @@ func _caps_and_lobby() -> void:
 	var rows: Array = roster.get("roster", [])
 	check("ROSTER: modes_v mee op de rij die het heeft, niet op de oude", rows.size() == 2 and int((rows[0] as Dictionary).get(Protocol.MODES_FIELD, 0)) == 1
 			and not (rows[1] as Dictionary).has(Protocol.MODES_FIELD))
+	var roster2 := Codec.roster_body_from_slots([
+		{"slot": 0, "seat": 0, "uid": HOST_UID, "name": "Host", "class": "warrior", "wire_controller": "local",
+			"look": Codec.normalize_profile(HOST_PROFILE)["look"], Protocol.MODES_OPEN_FIELD: ["normal", "x"]}])
+	var parsed := Codec.read_roster_v2(Codec.decode_v2(Codec.encode_v2(Protocol.Kind.ROSTER, roster2)).get("body", {}))
+	var seats2: Array = parsed.get("seats", [])
+	check("ROSTER: modes_open van de host-rij round-trip (gesaneerd)", bool(parsed.get("ok", false)) and seats2.size() == 1
+			and (seats2[0] as Dictionary).get(Protocol.MODES_OPEN_FIELD, []) == ["normal"])
 	check("VERSION_ONLINE blijft 2", Protocol.VERSION_ONLINE == 2)
 	var lob: LanLobby = Lobby.new()
 	lob.is_host = true
@@ -167,6 +178,12 @@ func _caps_and_lobby() -> void:
 	check("modes_capable: oude gast zonder caps = false", not lob.modes_capable())
 	lob.is_host = false
 	check("modes_capable: alleen de host", not lob.modes_capable())
+	lob.is_host = true
+	check("set_host_modes_open: zet de host-rij (eerste keer gewijzigd, tweede keer niet)",
+			lob.set_host_modes_open(["hard", "normal"]) and not lob.set_host_modes_open(["normal", "hard"])
+			and lob.host_row().get(Protocol.MODES_OPEN_FIELD, []) == ["normal", "hard"] and lob.host_modes_open() == ["normal", "hard"])
+	lob.is_host = false
+	check("set_host_modes_open: een gast kan het niet zetten", not lob.set_host_modes_open([]))
 	lob.free()
 
 
@@ -211,7 +228,27 @@ func _gate_plates() -> void:
 	gate.open_picker()
 	check("lege voortgang: Normal en Hard dicht, zoals v1", gate.mode_locked("normal") and gate.mode_locked("hard")
 			and not gate.try_select_mode("normal"))
+	_write_progress({"easy": 10, "normal": 10})
+	gate._refresh_hud()
+	check("host publiceert zijn unlock-staat op de eigen rij (modes_open)", lob.host_modes_open() == ["normal", "hard"])
+	# Review #636: een gast toont wat de HOST besliste, niet zijn eigen save en ook niet een lokaal record van de host-uid.
 	lob.is_host = false
+	lob.local_slot = 1
+	lob.slots.assign([
+		{"slot": 0, "seat": 0, "peer_id": 0, "uid": HOST_UID, "wire_controller": "local", Protocol.MODES_OPEN_FIELD: ["normal"]},
+		{"slot": 1, "seat": 1, "peer_id": 0, "uid": "eeee2222", "wire_controller": "remote"}])
+	_write_progress({"easy": 10, "normal": 10}, "eeee2222")
+	gate.close_picker()
+	gate.open_picker()
+	var hard_region := Rect2()
+	if plate_h != null and plate_h.get("texture_disabled") is AtlasTexture:
+		hard_region = (plate_h.get("texture_disabled") as AtlasTexture).region
+	check("gast: eigen save (Normal 10) telt niet, geen lokaal host-record; scherm = host (Normal open, Hard dicht)",
+			not gate.mode_locked("normal") and gate.mode_locked("hard") and hard_region.position.x == 2 * 64)
+	_write_progress({"easy": 10, "normal": 10})
+	check("gast: ook een lokaal record van de host-uid telt niet; alleen het host-veld", gate.mode_locked("hard"))
+	lob.slots[0].erase(Protocol.MODES_OPEN_FIELD)
+	check("gast bij een oude host (geen modes_open): Normal/Hard dicht, zoals die host", gate.mode_locked("normal") and gate.mode_locked("hard"))
 	check("gast kan nooit een modus kiezen", not gate.try_select_mode("easy") and not gate.try_select_mode("normal"))
 	check("gast volgt de host: START_GAME hard in MP wordt niet naar Easy teruggezet", gate._start_mode_ok("hard"))
 	gate.lobby = null
@@ -283,6 +320,9 @@ func _relay_flow() -> void:
 	var started_g2 := [false]
 	g2.start_game_received.connect(func() -> void: started_g2[0] = true)
 	check("host kiest Hard (eigen record Normal 10)", gate.try_select_mode("hard") and host.sim_mode == "hard")
+	gate._refresh_hud()
+	var g1_open := await _wait(func() -> bool: return g1.host_modes_open() == ["normal", "hard"])
+	check("relay: gast ziet modes_open van de host-rij (normal, hard)", g1_open)
 	check("press_start Hard geweigerd zolang een gast modes mist", not gate.press_start() and gate.start_refused == gate.REFUSE_MODE_OLD_GUEST)
 	await _frames(30)
 	check("geen START_GAME naar wie dan ook (oude gast zou Easy spelen)", not started_g1[0] and not started_g2[0] and host.start_body.is_empty())
@@ -340,12 +380,12 @@ func _restore_progress() -> void:
 			and (not _progress_had or FileAccess.get_file_as_string(PROGRESS) == _progress_backup))
 
 
-func _write_progress(best_floor: Dictionary) -> void:
+func _write_progress(best_floor: Dictionary, uid: String = HOST_UID) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://mp"))
 	var rec := MpProgressC.empty_record()
 	rec["best_floor"] = best_floor.duplicate()
 	var f := FileAccess.open(PROGRESS, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"version": MpProgressC.FORMAT_VERSION, "chars": {HOST_UID: rec}}))
+	f.store_string(JSON.stringify({"version": MpProgressC.FORMAT_VERSION, "chars": {uid: rec}}))
 	f.close()
 
 

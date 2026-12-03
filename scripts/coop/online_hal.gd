@@ -272,21 +272,34 @@ func try_select_mode(mode: String) -> bool:
 ## blijft LOCKED_MODES gelden (solo/oude online-hal byte-gelijk).
 ## TEMPORARY ASSUMPTION: het progress-record van de HOST beslist (MpModeRules.PARTY_RULE); zie
 ## docs/mp_split/PHASE10.md "Wacht op Dennis".
+## Review #636: de host rekent met het record van de HOST-uid (de host-rij in lobby.slots). Een gast rekent niet
+## zelf (die heeft hooguit zijn eigen save), maar toont wat de host op zijn rij publiceert (modes_open), zodat
+## het scherm altijd het besluit van de host volgt. Oude host zonder het veld: alleen Easy (die start ook niets anders).
 func mode_locked(mode: String) -> bool:
 	if not LOCKED_MODES.has(mode):
 		return false
 	if not GameState.in_mp() or lobby == null:
 		return true
-	return not MpModeRulesC.party_unlocked(mode, lobby.slots, MpProgressC.record(_local_uid()))
+	if not lobby.is_host:
+		return not lobby.host_modes_open().has(mode)
+	return not MpModeRulesC.party_unlocked(mode, lobby.slots, MpProgressC.record(_host_uid()))
 
 
-func _local_uid() -> String:
+func _host_uid() -> String:
 	if lobby == null:
 		return ""
-	for row in lobby.slots:
-		if int(row.get("slot", -1)) == lobby.local_slot:
-			return str(row.get("uid", ""))
-	return ""
+	return str(lobby.host_row().get("uid", ""))
+
+
+## Host: unlock-staat naar de eigen roster-rij (alleen bij wijziging verstuurd).
+func _publish_modes_open() -> void:
+	if lobby == null or not lobby.is_host or not GameState.in_mp():
+		return
+	var open: Array = []
+	for m in LOCKED_MODES:
+		if not mode_locked(m):
+			open.append(m)
+	lobby.set_host_modes_open(open)
 
 
 func toggle_ready() -> void:
@@ -321,6 +334,8 @@ func press_start() -> bool:
 	var body := {
 		"seed": randi() & 0x7FFFFFFF,
 		"mode": mode,
+		# stat.lv komt uit de roster (HELLO van elke gast): een gast kan zijn level, en dus de Hard-startvloer,
+		# beïnvloeden. Zelfde vertrouwensmodel als de andere roster-stats (casual co-op; host valideert 1..30).
 		"floor": MpModeRulesC.start_floor(mode, MpModeRulesC.min_human_level(lobby.slots)) if mode != TRIAL_MODE else 1,
 	}
 	lobby.host_start_game(body)
@@ -1073,6 +1088,7 @@ func _on_mode_pressed(mode: String) -> void:
 
 
 func _refresh_hud() -> void:
+	_publish_modes_open()
 	if _code_label == null:
 		return
 	var code := ""

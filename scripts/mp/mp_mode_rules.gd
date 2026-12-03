@@ -66,6 +66,8 @@ static func party_unlocked(mode: String, rows: Array, host_record: Variant, rule
 
 
 ## Laagste level van de menselijke stoelen (stat.lv uit de roster; ontbreekt = 1). Geen mensen = 1.
+## Vertrouwen: stat.lv komt uit de HELLO van de gast (MpStatKey: host klemt op 1..30). Een gast kan hiermee de
+## Hard-startvloer beïnvloeden; zelfde vertrouwensmodel als de andere roster-stats (casual co-op, PLAN R9).
 static func min_human_level(rows: Array) -> int:
 	var lo := -1
 	for row_v in rows:

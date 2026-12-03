@@ -32,6 +32,17 @@ balanswaarden: de beloningsladder en modusplafonds staan al in `MpRewardRules` (
 - **Later samenvoegen in `caps` kan**, maar vraagt een aanpassing van die check in r. 97 (bv. `has("colo")`) en daarvoor
   Dennis' ja. Tot dan: `caps` = Colosseum-capability, `modes_v` = fase-10-modi.
 - **Gast:** volgt de host (in MP wordt een START_GAME met Normal/Hard niet meer naar Easy teruggezet). Buiten MP: zoals v1.
+- **Scherm = besluit (review #636):** de host rekent met het record van de **host-uid** (de host-rij in `lobby.slots`, wire
+  `local`), niet met "de lokale stoel". De host zet zijn uitkomst als optioneel roster-veld `modes_open` (bv. `["normal","hard"]`,
+  Easy nooit) op zijn eigen rij (`LanLobby.set_host_modes_open`, alleen bij een wijziging een ROSTER). Een gast rekent niet zelf
+  en leest ook niet zijn eigen save of een lokaal record van de host-uid: zijn platen volgen `modes_open` van de host-rij.
+  Oude host zonder het veld = alleen Easy (die start ook niets anders). Additief, VERSION_ONLINE blijft 2, oude clients negeren het.
+  Vertrouwen: het veld is alleen weergave op de gast; het besluit blijft `press_start` op de host.
+- **Betekenis van `modes_v`:** een feature-niveau. `has_modes` telt `>= MODES_V` (bewust geen `==`): een latere v2 moet een
+  achterwaarts-compatibele superset van v1 zijn, zodat een v2-gast startbaar blijft voor een v1-host. Iets brekends krijgt een
+  nieuw veld, geen hoger getal.
+- **Vertrouwen `stat.lv`:** de Hard-startvloer volgt het laagste `stat.lv` uit de roster. Dat komt uit de HELLO van de gast
+  (host klemt op 1..30), dus een gast kan de startvloer beïnvloeden; zelfde vertrouwensmodel als de andere roster-stats (PLAN R9).
 - **Tussen-vloer-herstel op Normal/Hard:** alleen een hook (`between_floor_heal_pct` = 0), COMBAT vraag 3; niemand roept hem aan.
 
 ## Wacht op Dennis

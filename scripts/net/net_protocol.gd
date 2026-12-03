@@ -48,8 +48,15 @@ const CAP_COLO := "colo"
 ## MP fase 10: deze build start Normal/Hard echt (oude builds vallen voor die modi terug op Easy = desync).
 ## De host start Normal/Hard alleen als elke menselijke gast dit aankondigt. Apart optioneel HELLO/ROSTER-veld
 ## `modes_v` (niet in `caps`, die blijft ["colo"]; zie docs/mp_split/PHASE10.md). VERSION_ONLINE blijft 2.
+## Betekenis van modes_v: een feature-niveau. v = N belooft alles van niveau 1..N (een latere v2 moet een
+## achterwaarts-compatibele superset van v1 zijn), dus Codec.has_modes telt >= MODES_V. Een brekende wijziging
+## krijgt een nieuw veld, geen hoger getal. Zie docs/mp_split/PHASE10.md.
 const MODES_FIELD := "modes_v"
 const MODES_V := 1
+## Fase 10, review #636: alleen op de HOST-rij (wire "local") in de roster: welke modi de host voor deze party
+## open heeft (zelfde besluit als press_start). Gasten tonen hun platen hiermee, niet met hun eigen save.
+## Optioneel/additief; oude clients negeren het. Easy staat er nooit in (altijd open).
+const MODES_OPEN_FIELD := "modes_open"
 
 const JOIN_TIMEOUT_SEC := 5.0
 const JOIN_TICK_CAP_SEC := 0.1

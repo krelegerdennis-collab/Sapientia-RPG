@@ -483,6 +483,9 @@ static func normalize_profile(profile: Dictionary) -> Dictionary:
 	var mv := sanitize_modes_v(profile.get(Protocol.MODES_FIELD, null))
 	if mv > 0:
 		out[Protocol.MODES_FIELD] = mv
+	# Review #636: host-unlock-staat (alleen zinvol op de host-rij; de ontvanger leest hem alleen daar).
+	if profile.has(Protocol.MODES_OPEN_FIELD):
+		out[Protocol.MODES_OPEN_FIELD] = sanitize_modes_open(profile[Protocol.MODES_OPEN_FIELD])
 	return out
 
 
@@ -530,6 +533,8 @@ static func roster_body_from_slots(slots: Array) -> Dictionary:
 		var mv := sanitize_modes_v(d.get(Protocol.MODES_FIELD, null))
 		if mv > 0:
 			roster[roster.size() - 1][Protocol.MODES_FIELD] = mv
+		if d.has(Protocol.MODES_OPEN_FIELD):
+			roster[roster.size() - 1][Protocol.MODES_OPEN_FIELD] = sanitize_modes_open(d[Protocol.MODES_OPEN_FIELD])
 	return {"roster": roster}
 
 
@@ -578,6 +583,8 @@ static func read_roster_v2(body: Dictionary) -> Dictionary:
 			seats[seats.size() - 1]["caps"] = norm["caps"]
 		if norm.has(Protocol.MODES_FIELD):
 			seats[seats.size() - 1][Protocol.MODES_FIELD] = norm[Protocol.MODES_FIELD]
+		if norm.has(Protocol.MODES_OPEN_FIELD):
+			seats[seats.size() - 1][Protocol.MODES_OPEN_FIELD] = norm[Protocol.MODES_OPEN_FIELD]
 	return {"ok": true, "seats": seats}
 
 
@@ -981,6 +988,19 @@ static func sanitize_modes_v(raw: Variant) -> int:
 	return n if n >= 1 and n <= MODES_V_MAX else 0
 
 
-## Kondigt deze lobby-rij fase 10 (Normal/Hard echt starten) aan?
+## Kondigt deze lobby-rij fase 10 (Normal/Hard echt starten) aan? Bewust >= MODES_V (niet ==): modes_v is een
+## feature-niveau en elk hoger niveau is een achterwaarts-compatibele superset (Protocol.MODES_FIELD). Zo blijft
+## een latere v2-gast startbaar voor deze host; iets brekends krijgt een nieuw veld.
 static func has_modes(row: Dictionary) -> bool:
 	return sanitize_modes_v(row.get(Protocol.MODES_FIELD, null)) >= Protocol.MODES_V
+
+
+## Review #636: host-unlock-lijst. Alleen "normal"/"hard", geen dubbele, in vaste volgorde. Al het andere valt weg.
+static func sanitize_modes_open(raw: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if not (raw is Array):
+		return out
+	for m in ["normal", "hard"]:
+		if (raw as Array).has(m):
+			out.append(m)
+	return out
