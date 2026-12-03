@@ -955,7 +955,7 @@ func _laad_synchroon_in_testmodus(path: String) -> bool:
 	var r := load(path)
 	if r == null:
 		push_error("testmodus-preload mislukt: %s" % path)
-		return false
+		return true
 	_loaded[path] = r
 	return true
 

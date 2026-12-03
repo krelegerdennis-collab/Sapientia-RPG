@@ -66,7 +66,7 @@ Ook in het echte spel (Android) gebruikt `_process()` hetzelfde patroon. De kans
 ## 4. Fix (alleen niet-testcode: scripts/game_state.gd)
 
 Nieuwe helper `_laad_synchroon_in_testmodus(path)`: bij `test_modus` (alleen een `--...test`-suite) laadt hij op de hoofdthread met `load()` en zet het resultaat in `_loaded`; de drie plekken die `load_threaded_request`
-aanroepen (`_start_preload`, `_vraag_voor`, `_prefetch_backdrop`) roepen hem eerst aan. Zonder worker-threads kan de race niet optreden. Het echte spel (geen testmodus) blijft ongewijzigd op de achtergrond laden.
+aanroepen (`_start_preload`, `_vraag_voor`, `_prefetch_backdrop`) roepen hem eerst aan. Zonder worker-threads kan de race niet optreden. Het echte spel (geen testmodus) blijft ongewijzigd op de achtergrond laden. De poort is `ends_with("test")`, zodat runner-tools als `--battlesim`/`--uishots`/`--wm1balans` er bewust buiten vallen.
 
 * Geen testbestand, tests.yml, workflow, game_data.gd, battle.gd of AGENTS.md aangeraakt.
 * `_preloading` blijft in testmodus leeg: de bestaande tests die op `_preloading.is_empty()` wachten gedragen zich hetzelfde.
