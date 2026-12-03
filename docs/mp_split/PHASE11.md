@@ -26,14 +26,14 @@ Plan: `/workspace/mp_split/NEXT_ITEM_PROPOSAL_2.md` (Forge GO 2026-12-03 10:34, 
 ## Interpretaties (TEMPORARY ASSUMPTION, voor Forge) — stand PR A; zie PR B hieronder
 - **Inruil van een uitgerust stuk:** P4 zegt "uitgerust niet verkoopbaar" en "inruil t-1 in dezelfde stap". Is het t-1-stuk uitgerust, dan komt het nieuwe stuk in hetzelfde vak en wordt het oude verkocht. Zo blijft er altijd een wapen in de hand. Losse verkoop van een uitgerust stuk blijft geweigerd.
 - **"Dubbele koop idempotent" (P4 §8.5 e):** een stuk dat je al hebt (tas of uitgerust) koop je niet nog eens (`owned`, geen afschrijving).
-- **Wat over de lijn gaat:** `with_progress` (en dus de stat-sleutel in HELLO) neemt per vak alleen een id dat de host accepteert (`MpClassData.gear_allowed`); anders het startstuk. Een gast stuurt dus nooit een sleutel die de host afkeurt (die zou hem op lv 1 zetten). Zolang de host alleen T1 kent, gaat T2-T5 als T1 over de lijn.
+- **Wat over de lijn gaat:** `with_progress` (en dus de stat-sleutel in HELLO) neemt per vak alleen een id dat de host accepteert (`MpClassData.gear_allowed`); anders het startstuk. Een gast stuurt dus nooit een sleutel die de host afkeurt (die zou hem op lv 1 zetten). Sinds de follow-up (#640, "Fase 11 PR B" hieronder) kent de host ook T2-T5 van de juiste klasse en tier ≤ level: gekochte T2-T5 gaat dus echt mee over de lijn; alleen wat de host weigert valt terug op het startstuk.
 
 ## Open punten
 1. **COMBAT moet de overgenomen D15/D16-data nog controleren** (`merchant_gear.json`: stats P3 §3.2/3.3, prijzen en verkoop P4 §8.2/8.3). De suite vergelijkt met een onafhankelijke kopie van dezelfde tabellen, maar dat vervangt de controle niet.
-2. ~~**De host accepteert nog geen T2-T5.**~~ Opgelost in PR B (hieronder). `scripts/mp/mp_class_data.gd` is niet aangeraakt.
+2. ~~**De host accepteert nog geen T2-T5.** `scripts/mp/mp_class_data.gd` is niet aangeraakt.
    - Waarom: de fixture in `scripts/tests/mp_party_tests.gd:89` (`{"lv": 30, "eq": ["mp_warrior_wapen_t2"]}` = ongeldig) zou anders falen.
    - Die fixture wacht op Dennis' ja (bijvoorbeeld naar een id dat nooit bestaat, `mp_warrior_wapen_t9`).
-   - Tot dan: gekochte T2-T5 is lokaal opgeslagen maar telt niet in de run.
+   - Tot dan: gekochte T2-T5 is lokaal opgeslagen maar telt niet in de run.~~ Opgelost in PR B (hieronder): `scripts/mp/mp_class_data.gd` accepteert T2-T5.
 3. ~~**T1-harnasnamen verschillen tussen `MAPPING_mp.csv` en `startwapens.json`** (voor COMBAT/ART):
    - csv: Recruit Plate / Hood (middel) / Jerkin / Cowl (licht);
    - data: Recruit Armor / Cap / Jacket / Hood.
@@ -43,7 +43,7 @@ Plan: `/workspace/mp_split/NEXT_ITEM_PROPOSAL_2.md` (Forge GO 2026-12-03 10:34, 
    - Optioneel PR C (stat-sleutel verversen in de lobby, raakt lan_lobby/net_codec; pas na #636).
 
 ## Niet aangeraakt
-mp_class_data.gd, bestaande tests (ook mp_party_tests.gd), tests.yml/workflows, online_hal/lan_lobby/net_codec/net_protocol, startwapens.json, COMBAT-bestanden (battle.gd, som_arena, dls.json, colosseum-stub, balans), art, game_data.gd, som_data.gd, debug_autotest.gd, AGENTS.md. Solo: geen wijziging (alleen user://mp/progress.json, en alleen na save_shop).
+bestaande tests (ook mp_party_tests.gd; mp_class_data.gd was in PR A nog niet aangeraakt, de follow-up #640 wijzigde het wel), tests.yml/workflows, online_hal/lan_lobby/net_codec/net_protocol, startwapens.json, COMBAT-bestanden (battle.gd, som_arena, dls.json, colosseum-stub, balans), art, game_data.gd, som_data.gd, debug_autotest.gd, AGENTS.md. Solo: geen wijziging (alleen user://mp/progress.json, en alleen na save_shop).
 
 ## Suite
 ```bash
@@ -113,3 +113,51 @@ COMBAT-bestanden, art, startwapens.json, MAPPING_mp.csv, alle bestanden van #639
 ## Suites
 mpmerchanttest, mppartytest, mpsolobaselinetest, mpp7gatetest, mprewardtest, mpcoloruntest, mpcolosseumtest,
 mpdungeonmodetest, nettest, coope2etest, onlinelobbytest, autotest (Godot 4.3).
+
+---
+
+# Fase 11: merchant-scherm in de Archive Gate (de winkel zelf)
+
+Branch `mp-split/11-merchant-shop` vanaf `feature/mp-split` @ cad330b6 (incl. #650). **Dit is de winkel uit "Open punten 4" van PR A**
+(de "PR B" van PR A; de later gemergde "Fase 11 PR B" hierboven was het follow-upwerk). De **verversing van de stat-sleutel van een gast
+midden in de lobby blijft PR C** (raakt HELLO/ROSTER-protocol); hier alleen de eigen host-rij.
+
+## Wat er in zit
+- `scripts/mp/mp_merchant_screen.gd` (touch-first, Engels, extends `menu_screen.gd`): tabs **Buy | Sell | Equip**, goud + level in de kop,
+  detailvak (naam, tier + vak + stats, koop-/verkoopprijs). Alle regels via `MpMerchantRules`, opslag via `MpProgress.save_shop`
+  (meteen na elke geslaagde actie; opslaan mislukt = foutmelding en het personage terug van schijf).
+- **Hogere tiers zichtbaar met slot-icoon + level, niet te koop** (`Lv 9/14/20/25`; tik = "Unlocks at level N."). Kopregels per tier.
+- **Inruil alleen via de eigen knop** ("Trade in <oud stuk>  <netto>g" onder het nieuwe stuk), nooit automatisch; een gewone koop gaat in de tas.
+  Een gekocht stuk moet daarna op het Equip-tabblad uitgerust worden (regels van PR A).
+- `scripts/mp/archive_gate.gd`: `interact()` bij de merchant opent het scherm **direct** (geen gesprek). Lopen staat stil, touch is voor het scherm,
+  het scherm sluit bij start/lobby-weg. Archivaris blijft dicht ("The archivist has nothing for you yet.").
+  Zonder eigen personage in de lobby (uid/klasse) blijft de oude melding "The merchant isn't open yet." staan.
+- **Host-rij**: na een opslag zet de host de eigen roster-stat bij (`LanLobby.set_host_stat`, gesaneerd met `MpStatKey.sanitize` zoals bij HELLO)
+  en stuurt ROSTER opnieuw, alleen bij een wijziging (kopen alleen in de tas verandert de stat-sleutel niet; uitrusten wel).
+  **Een gast ververst niet**: zijn nieuwe uitrusting gaat mee bij de volgende HELLO (nieuwe lobby / rejoin) = PR C.
+- `scripts/mp/mp_item_icons.gd`: 16px-iconen uit `assets/ui/icons/mp/` (los van `ItemIcons`/`MAPPING.csv`; solo ongemoeid).
+  **PLACEHOLDER:** het 32px-detailicoon is hetzelfde 16px-icoon 2x (nearest) tot RPG ART 32px levert.
+- `assets/ui/icons/mp/MAPPING_mp.csv`: de bijgewerkte versie van RPG ART (via Forge, `art/p7_hub_ahead/uitvoer/`) **ongewijzigd** overgenomen; alleen
+  `proposed_name_en` van de 16 harnasstukken verschilt (nu Armor/Cap/Jacket/Hood, gelijk aan `merchant_gear.json`/`startwapens.json`; was Plate/Hood/Jerkin/Cowl).
+  Namen blijven een voorstel tot Dennis bevestigt; er is geen code of data door veranderd (alleen die csv, geen PNG's).
+- Suite **`--mpmerchantshoptest`** (`scripts/tests/mp_merchant_shop_tests.gd`, runner-only, één rij in `game_state.gd`, geen CI-matrix).
+
+## Besluiten (Dennis 2026-12-01, `BESLUITEN_P4_P5.txt`; Forge 2026-12-03)
+P4 1a (P3-prijzen, schild 50%), 2a (50% verkoop + inruilknop), 3a (één prijstabel), 4a (alleen Archive Gate), 5b (geen drankjes in v1).
+`merchant_gear.json` en de regels codeerden dit al; niets daaraan gewijzigd.
+
+## Niet aangeraakt
+`mp_merchant_rules.gd`, `mp_progress.gd`, `merchant_gear.json`, solo-winkel (`shop_screen.gd`, `ShopData`, `npc.gd`, `ItemIcons`, `MAPPING.csv`),
+bestaande tests, tests.yml/.github, `coop_playtest*`, game_data.gd, som_data.gd, debug_autotest.gd, battle.gd, COMBAT-balans, art, AGENTS.md, CHANGELOG.md.
+`lan_lobby.gd`: alleen de nieuwe methode `set_host_stat` (geen protocol-/codec-wijziging).
+
+## Open punten
+1. PR C: stat-sleutel van een gast verversen tijdens de lobby (HELLO-herhaling of nieuw veld).
+2. ART: echte 32px-iconen (60 stuks) en eventueel een eigen merchant-kader; zie PR-tekst. (Het csv-punt uit de follow-up, `proposed_name_en` van de 16 harnasstukken, is met de overgenomen csv opgelost.)
+3. Een gekocht stuk gaat in de tas en moet apart worden uitgerust (Equip-tab); eventueel later "Buy & equip".
+4. `mpmerchantshoptest` staat nog niet in tests.yml/AGENTS.md (Dennis' ja nodig).
+
+## Suite
+```bash
+.github/scripts/run_suite.sh mpmerchantshoptest
+```

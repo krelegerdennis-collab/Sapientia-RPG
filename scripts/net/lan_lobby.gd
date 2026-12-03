@@ -15,6 +15,7 @@ const OnlineRewardScript := preload("res://scripts/net/online_reward.gd")
 const OnlineProfileScript := preload("res://scripts/online/online_profile.gd")
 const MpRewardRulesC := preload("res://scripts/mp/mp_reward_rules.gd")
 const MpProgressC := preload("res://scripts/mp/mp_progress.gd")
+const MpStatKeyC := preload("res://scripts/mp/mp_stat_key.gd")
 const MpLevelC := preload("res://scripts/mp/mp_level.gd")
 
 signal assigned(slot: int, character_id: String)
@@ -1282,6 +1283,26 @@ func set_host_modes_open(modes: Array) -> bool:
 			row[Protocol.MODES_OPEN_FIELD] = clean
 			if protocol_version == Protocol.VERSION_ONLINE and _peer != null:
 				_emit_roster()
+			return true
+	return false
+
+
+## Fase 11 (merchant-scherm): de host zet na een aankoop de eigen stat-sleutel (level + gear) op de eigen rij, zodat
+## de roster (en dus de party-opbouw bij Start) de nieuwe uitrusting kent. Gevalideerd zoals bij HELLO (MpStatKey.sanitize).
+## ROSTER alleen bij een wijziging. Een gast gebruikt dit niet: de verversing van een gast = PR C (nieuwe HELLO).
+func set_host_stat(stat: Dictionary) -> bool:
+	if not is_host:
+		return false
+	for row in slots:
+		if int(row.get("peer_id", 0)) == Protocol.HOST_PEER_ID and str(row.get("wire_controller", "")) == Protocol.CTRL_LOCAL:
+			var clean := MpStatKeyC.sanitize(str(row.get("class", row.get("class_id", ""))), stat)
+			var had: Variant = row.get("stat", null)
+			if had is Dictionary and (had as Dictionary) == clean:
+				return false
+			row["stat"] = clean
+			if protocol_version == Protocol.VERSION_ONLINE and _peer != null:
+				_emit_roster()
+			roster_changed.emit()
 			return true
 	return false
 
