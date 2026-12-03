@@ -504,6 +504,7 @@ const DUNGEON100_RESET_LINES := ["The simulation lets you go.", "You stand befor
 ## was een bron van korte haperingen op de telefoon.
 var _preloading: Array[String] = []
 var _loaded := {}              # pad -> Resource (blijft in het geheugen)
+var _preload_gezien: Array[String] = []  # THREAD_LOAD_LOADED gezien; ophalen in het volgende frame
 
 
 ## v0.13: het gedeelde thema (assets/theme.tres) met het palet uit scripts/ui/ui_style.gd.
@@ -578,6 +579,7 @@ func _ready() -> void:
 	# Colosseum lobby export + wereldkaart-ingang: godot -- --arenalobbytest  (scripts/tests/arena_lobby_tests.gd).
 	# WM1 WarpView Colosseum (runner only): godot -- --warpcolosseumtest  (scripts/tests/warp_colosseum_tests.gd).
 	# Colosseum touch-joystick (runner only): godot -- --arenajoysticktest  (scripts/tests/arena_joystick_tests.gd).
+	# Threaded-preload één frame uitstellen (godot#95616): godot -- --preloadframetest  (scripts/tests/preload_frame_tests.gd).
 	# Arena-golven vervolg review #487 (lokaal; CI-regel later via Forge): godot -- --arenawavesfollowuptest  (scripts/tests/arena_waves_followup_tests.gd).
 	# Wachtershuis classic-muur (geen TileSet-polygonen): godot -- --huiscollisiontest  (scripts/tests/huis_collision_tests.gd).
 	# Action doel-lock: of  godot -- --locktest [--shots=/pad/map]  (scripts/tests/lock_tests.gd).
@@ -799,7 +801,8 @@ func _ready() -> void:
 			["--arenaflowtest", "res://scripts/tests/arena_flow_tests.gd", "ArenaFlowTest", "arenaflowtest"],
 			["--arenaabandontest", "res://scripts/tests/arena_abandon_tests.gd", "ArenaAbandonTest", "arenaabandontest"],
 			["--warpcolosseumtest", "res://scripts/tests/warp_colosseum_tests.gd", "WarpColosseumTest", "warpcolosseumtest"],
-			["--arenajoysticktest", "res://scripts/tests/arena_joystick_tests.gd", "ArenaJoystickTest", "arenajoysticktest"]]:
+			["--arenajoysticktest", "res://scripts/tests/arena_joystick_tests.gd", "ArenaJoystickTest", "arenajoysticktest"],
+			["--preloadframetest", "res://scripts/tests/preload_frame_tests.gd", "PreloadFrameTest", "preloadframetest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
@@ -961,6 +964,7 @@ func _laad_synchroon_in_testmodus(path: String) -> bool:
 
 
 ## Kijkt elk frame (alleen zolang er nog iets laadt) of er iets klaar is.
+## load_threaded_get pas één frame ná het eerste THREAD_LOAD_LOADED (Godot 4.3, godot#95616).
 func _process(_delta: float) -> void:
 	if _preload_phase < 2 and not _fase_voorladen():
 		return
@@ -968,10 +972,15 @@ func _process(_delta: float) -> void:
 		var p := _preloading[i]
 		var status := ResourceLoader.load_threaded_get_status(p)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			if not _preload_gezien.has(p):
+				_preload_gezien.append(p)
+				continue
 			_loaded[p] = ResourceLoader.load_threaded_get(p)
 			_preloading.remove_at(i)
+			_preload_gezien.erase(p)
 		elif status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_preloading.remove_at(i)
+			_preload_gezien.erase(p)
 	_prewarm_step(get_process_delta_time())
 	if _preloading.is_empty() and _prewarm_queue.is_empty():
 		set_process(false)
@@ -989,6 +998,7 @@ func _finish_preload() -> void:
 		if r != null:
 			_loaded[p] = r
 	_preloading.clear()
+	_preload_gezien.clear()
 	set_process(false)
 
 
@@ -1067,13 +1077,16 @@ func _prewarm_step(delta: float) -> void:
 
 
 ## Geeft een (voor)geladen resource; wacht zo nodig tot het laden klaar is.
+## Staat het pad nog in _preloading (ook in het wachtframe ná LOADED), dan blokkerend
+## load_threaded_get: de caller heeft het nú nodig, vóór het uitgestelde frame.
 func get_resource(path: String) -> Resource:
 	if _loaded.has(path):
 		return _loaded[path]
 	var res: Resource = null
 	if _preloading.has(path):
-		res = ResourceLoader.load_threaded_get(path)   # wacht tot hij klaar is
+		res = ResourceLoader.load_threaded_get(path)   # blokkerend, als de caller het nú nodig heeft
 		_preloading.erase(path)
+		_preload_gezien.erase(path)
 	if res == null:
 		res = load(path)
 	if res != null:
