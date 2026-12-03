@@ -418,7 +418,7 @@ func _add_plate(mode: String, pos: Vector2) -> void:
 	label.text = str(mode).capitalize()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(label)
-	btn.disabled = LOCKED_MODES.has(mode)
+	btn.disabled = mode_locked(mode)
 	_mode_btns[mode] = btn
 	_plate_views[mode] = {"btn": btn, "tex": tex, "label": label}
 
@@ -438,7 +438,7 @@ func _refresh_plates() -> void:
 		var tex := view.get("tex") as Texture2D
 		if btn == null or tex == null:
 			continue
-		var is_locked := LOCKED_MODES.has(str(mode))
+		var is_locked := mode_locked(str(mode))
 		var can_pick := (not is_locked) and lobby != null and lobby.is_host
 		btn.disabled = not can_pick
 		var chosen := (not is_locked) and lobby != null and lobby.sim_mode == str(mode)

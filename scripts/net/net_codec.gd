@@ -479,6 +479,13 @@ static func normalize_profile(profile: Dictionary) -> Dictionary:
 		var caps := sanitize_caps(profile["caps"])
 		if not caps.is_empty():
 			out["caps"] = caps
+	# Fase 10: apart optioneel veld modes_v (alleen een geheel getal >= 1 telt; anders weg).
+	var mv := sanitize_modes_v(profile.get(Protocol.MODES_FIELD, null))
+	if mv > 0:
+		out[Protocol.MODES_FIELD] = mv
+	# Review #636: host-unlock-staat (alleen zinvol op de host-rij; de ontvanger leest hem alleen daar).
+	if profile.has(Protocol.MODES_OPEN_FIELD):
+		out[Protocol.MODES_OPEN_FIELD] = sanitize_modes_open(profile[Protocol.MODES_OPEN_FIELD])
 	return out
 
 
@@ -494,6 +501,8 @@ static func hello_body(norm: Dictionary) -> Dictionary:
 		body["stat"] = (norm["stat"] as Dictionary).duplicate(true)
 	# P5 PR B: deze build kent COLO_STATE en START_GAME.colo. Oude hosts negeren het veld.
 	body["caps"] = LOCAL_CAPS.duplicate()
+	# Fase 10: deze build start Normal/Hard echt. Apart veld, caps blijft ["colo"].
+	body[Protocol.MODES_FIELD] = Protocol.MODES_V
 	return body
 
 
@@ -521,6 +530,11 @@ static func roster_body_from_slots(slots: Array) -> Dictionary:
 		var caps := sanitize_caps(d.get("caps", []))
 		if not caps.is_empty():
 			roster[roster.size() - 1]["caps"] = caps
+		var mv := sanitize_modes_v(d.get(Protocol.MODES_FIELD, null))
+		if mv > 0:
+			roster[roster.size() - 1][Protocol.MODES_FIELD] = mv
+		if d.has(Protocol.MODES_OPEN_FIELD):
+			roster[roster.size() - 1][Protocol.MODES_OPEN_FIELD] = sanitize_modes_open(d[Protocol.MODES_OPEN_FIELD])
 	return {"roster": roster}
 
 
@@ -567,6 +581,11 @@ static func read_roster_v2(body: Dictionary) -> Dictionary:
 			seats[seats.size() - 1]["stat"] = norm["stat"]
 		if norm.has("caps"):
 			seats[seats.size() - 1]["caps"] = norm["caps"]
+		if norm.has(Protocol.MODES_FIELD):
+			seats[seats.size() - 1][Protocol.MODES_FIELD] = norm[Protocol.MODES_FIELD]
+		# Review #636 ronde 2: modes_open hoort alleen op de host-rij (wire "local"); op andere rijen al bij het parsen weg.
+		if ctrl == Protocol.CTRL_LOCAL and norm.has(Protocol.MODES_OPEN_FIELD):
+			seats[seats.size() - 1][Protocol.MODES_OPEN_FIELD] = norm[Protocol.MODES_OPEN_FIELD]
 	return {"ok": true, "seats": seats}
 
 
@@ -955,3 +974,34 @@ static func colo_spawn_body(alive: Array, tiles: Array) -> Dictionary:
 		var v: Vector2i = p
 		t.append([v.x, v.y])
 	return {"alive": alive.duplicate(), "t": t}
+
+
+# --- MP fase 10: apart optioneel veld modes_v (geen caps-wijziging) -------------------------
+
+const MODES_V_MAX := 255
+
+
+## Geheel getal 1..MODES_V_MAX; al het andere = 0 (= niet aangekondigd).
+static func sanitize_modes_v(raw: Variant) -> int:
+	if not _whole(raw):
+		return 0
+	var n := int(raw)
+	return n if n >= 1 and n <= MODES_V_MAX else 0
+
+
+## Kondigt deze lobby-rij fase 10 (Normal/Hard echt starten) aan? Bewust >= MODES_V (niet ==): modes_v is een
+## feature-niveau en elk hoger niveau is een achterwaarts-compatibele superset (Protocol.MODES_FIELD). Zo blijft
+## een latere v2-gast startbaar voor deze host; iets brekends krijgt een nieuw veld.
+static func has_modes(row: Dictionary) -> bool:
+	return sanitize_modes_v(row.get(Protocol.MODES_FIELD, null)) >= Protocol.MODES_V
+
+
+## Review #636: host-unlock-lijst. Alleen "normal"/"hard", geen dubbele, in vaste volgorde. Al het andere valt weg.
+static func sanitize_modes_open(raw: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if not (raw is Array):
+		return out
+	for m in ["normal", "hard"]:
+		if (raw as Array).has(m):
+			out.append(m)
+	return out

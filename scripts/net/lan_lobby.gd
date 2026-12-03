@@ -977,6 +977,11 @@ func _apply_roster_v2(body: Dictionary) -> void:
 			next[next.size() - 1]["stat"] = (seat_row["stat"] as Dictionary).duplicate(true)
 		if seat_row.get("caps", null) is Array:
 			next[next.size() - 1]["caps"] = (seat_row["caps"] as Array).duplicate()
+		if Codec.sanitize_modes_v(seat_row.get(Protocol.MODES_FIELD, null)) > 0:
+			next[next.size() - 1][Protocol.MODES_FIELD] = Codec.sanitize_modes_v(seat_row[Protocol.MODES_FIELD])
+		# Review #636: unlock-staat van de host; read_roster_v2 laat hem alleen op de host-rij (wire "local") staan.
+		if seat_row.has(Protocol.MODES_OPEN_FIELD):
+			next[next.size() - 1][Protocol.MODES_OPEN_FIELD] = Codec.sanitize_modes_open(seat_row[Protocol.MODES_OPEN_FIELD])
 	slots = next
 	_prune_ready()
 	roster_changed.emit()
@@ -1047,6 +1052,12 @@ func _add_online_slot(peer_id: int, seat: int, norm: Dictionary, controller: Str
 		caps = Codec.LOCAL_CAPS.duplicate()
 	if not caps.is_empty():
 		slots[slots.size() - 1]["caps"] = caps
+	# Fase 10: apart veld modes_v (host uit HELLO, gast uit de roster; host-eigen rij = deze build).
+	var mv := Codec.sanitize_modes_v(norm.get(Protocol.MODES_FIELD, null))
+	if peer_id == Protocol.HOST_PEER_ID and controller == Protocol.CTRL_LOCAL:
+		mv = Protocol.MODES_V
+	if mv > 0:
+		slots[slots.size() - 1][Protocol.MODES_FIELD] = mv
 	roster_changed.emit()
 
 
@@ -1238,6 +1249,59 @@ func _send_to(peer_id: int, kind: int, body: Dictionary, version: int = Protocol
 ## Heeft deze lobby-rij de capability? AI-stoelen hebben geen peer en tellen niet.
 func row_has_cap(row: Dictionary, cap: String) -> bool:
 	return Codec.has_cap(row, cap)
+
+
+## Fase 10 (review #636): de stoel van de HOST in deze party (wire "local"). Let op: op een gast is dit de
+## host-stoel, NIET de eigen rij van de gast (die heeft wire "remote" en view-controller "local").
+## Invariant: alleen de host heeft wire "local" (zie docs/mp_split/PHASE10.md).
+func host_party_row() -> Dictionary:
+	for row in slots:
+		if str(row.get("wire_controller", row.get("controller", ""))) == Protocol.CTRL_LOCAL:
+			return row
+	return {}
+
+
+## Alias van host_party_row() (review #636 ronde 2: oude naam blijft werken).
+func host_row() -> Dictionary:
+	return host_party_row()
+
+
+## Host: zet de unlock-staat van deze party op de eigen rij en stuurt de roster alleen bij een wijziging.
+## Gasten lezen hem (host_modes_open) voor hun platen; het besluit blijft bij de host (press_start).
+func set_host_modes_open(modes: Array) -> bool:
+	if not is_host:
+		return false
+	var clean := Codec.sanitize_modes_open(modes)
+	for row in slots:
+		if int(row.get("peer_id", 0)) == Protocol.HOST_PEER_ID and str(row.get("wire_controller", "")) == Protocol.CTRL_LOCAL:
+			var had: Variant = row.get(Protocol.MODES_OPEN_FIELD, null)
+			if had is Array and Codec.sanitize_modes_open(had) == clean:
+				return false
+			row[Protocol.MODES_OPEN_FIELD] = clean
+			if protocol_version == Protocol.VERSION_ONLINE and _peer != null:
+				_emit_roster()
+			return true
+	return false
+
+
+## Wat de host open heeft (uit de host-rij). Ontbreekt het veld (oude host): leeg = alleen Easy.
+func host_modes_open() -> Array[String]:
+	return Codec.sanitize_modes_open(host_party_row().get(Protocol.MODES_OPEN_FIELD, []))
+
+
+## Host, fase 10: mag een Normal/Hard-run starten? Alleen online (v2) en elke menselijke gast heeft modes_v (apart veld).
+func modes_capable() -> bool:
+	if not is_host or protocol_version != Protocol.VERSION_ONLINE:
+		return false
+	for row in slots:
+		var peer_id := int(row.get("peer_id", 0))
+		if peer_id == Protocol.HOST_PEER_ID or peer_id <= 0:
+			continue
+		if str(row.get("wire_controller", row.get("controller", ""))) == Protocol.CTRL_AI:
+			continue
+		if not Codec.has_modes(row):
+			return false
+	return true
 
 
 ## Host: mag een Colosseum-run starten? Alleen online (v2) en elke menselijke gast heeft "colo".
