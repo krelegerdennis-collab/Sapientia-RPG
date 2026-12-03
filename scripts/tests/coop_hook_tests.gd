@@ -287,11 +287,22 @@ func _hook_flow() -> void:
 	if hal == null or not await _start_round(hal, "pause"):
 		return
 	hook_cmd("pause host @now+0.5")
+	# Observable = wat de gast ECHT te zien krijgt: tijdens de run bestaat er geen code-scherm; _back_to_hall zet
+	# CoopLobbyScreen.hall_message en wisselt naar de hub (Archive Gate). Daar toont het code-scherm hem in _ready
+	# (coop_lobby_screen.gd, hall_mode). Dus: eerst de gast uit de run, dan de melding op het zichtbare scherm
+	# (status "message", of "message_seen" = sticky laatste zichtbare melding). hall_message alleen is NIET genoeg
+	# (dat is nog niet getoond).
 	var told := await wait_until(func() -> bool:
 		var g := _guest()
-		return str(g.get("message", "")).to_lower().contains("paused")
+		return str(g.get("message", "")).to_lower().contains("paused") or str(g.get("message_seen", "")).to_lower().contains("paused")
 	, SLOW)
 	check("pause host: gast krijgt de melding dat de host pauzeerde", told)
+	var g_after := _guest()
+	print("INFO  pause host: gast-observables: scene=%s in_run=%s in_hal=%s message=%s message_seen=%s hall_message(nog niet getoond)=%s" % [
+			g_after.get("scene", "?"), g_after.get("in_run", "?"), g_after.get("in_hal", "?"),
+			JSON.stringify(g_after.get("message", "")), JSON.stringify(g_after.get("message_seen", "")), JSON.stringify(g_after.get("hall_message", ""))])
+	if not told:
+		_diag("pause")
 	check("pause host: run-staat van de host opgeruimd (OnlineDlsRun niet meer actief)", await wait_until(func() -> bool: return not OnlineDlsRun.active, SLOW))
 	hook_cmd("resume host @now")
 	await _frames(10)

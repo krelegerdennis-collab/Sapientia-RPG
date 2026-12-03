@@ -133,6 +133,12 @@ func _publish() -> void:
 		run.set_stick(_stick)
 	if _hook != null:
 		_state["hook"] = _hook.fired
+		# Wat de speler echt ziet: een bericht dat in de hub (Archive Gate/hal) op het code-scherm verschijnt, blijft
+		# hier staan (message_seen), ook als het scherm later wegvalt. hall_message = nog niet getoond (static op
+		# CoopLobbyScreen, gezet door _back_to_hall; het code-scherm toont en wist hem in _ready).
+		if _state["message"] != "":
+			_state["message_seen"] = _state["message"]
+		_state["hall_message"] = CoopLobbyScreen.hall_message
 		if lob != null:
 			_state["lobby_ready"] = lob.seat_ready(int(lob.local_slot)) if lob.local_slot >= 0 else false
 			_state["lobby_start_body"] = lob.start_body.size()

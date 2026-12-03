@@ -455,7 +455,7 @@ func _ensure_hook() -> Node:
 func _hook_respawn_guest() -> void:
 	var lob := GameState.coop_lobby()
 	if lob == null or not is_instance_valid(lob) or lob.room_code == "":
-		_hook._log("rejoin: geen kamer om naar terug te keren")
+		print("INFO  hook[host]: rejoin: geen kamer om naar terug te keren")
 		return
 	var code := lob.room_code
 	await wait_until(func() -> bool: return is_instance_valid(lob) and lob.player_count() <= 1, 8.0)
