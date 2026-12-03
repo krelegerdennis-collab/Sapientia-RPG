@@ -103,9 +103,15 @@ func _data_and_decisions() -> void:
 			not FileAccess.get_file_as_string("res://scripts/coop/online_hal.gd").contains("MerchantScreen")
 			and FileAccess.get_file_as_string("res://scripts/mp/archive_gate.gd").contains("MerchantScreenC"))
 	check("tabs: alleen Buy / Sell / Equip", ScreenC.TABS == ["buy", "sell", "equip"])
-	check("32px-detail is een gemarkeerde PLACEHOLDER (16px nearest 2x), in code en commentaar",
-			FileAccess.get_file_as_string("res://scripts/mp/mp_item_icons.gd").contains("PLACEHOLDER")
-			and FileAccess.get_file_as_string("res://scripts/mp/mp_merchant_screen.gd").contains("PLACEHOLDER"))
+	var ids32: Array = _icon32_ids()
+	check("32px-set: alle 60 ids uit de 16px-set hebben een echt 32x32-bestand", ids32.size() == 60
+			and ids32.all(_has_tex32) and IconsC.has_icon32(SWORD2) and IconsC.tex32(SWORD2).get_width() == 32
+			and IconsC.tex32(SWORD2).get_height() == 32)
+	check("detailkader aanwezig (16x16, 9-slice 3)", IconsC.detail_frame() != null
+			and IconsC.detail_frame().get_width() == 16 and IconsC.detail_frame().get_height() == 16)
+	check("geen PLACEHOLDER-markering meer in icon- of schermcode",
+			not FileAccess.get_file_as_string("res://scripts/mp/mp_item_icons.gd").contains("PLACEHOLDER")
+			and not FileAccess.get_file_as_string("res://scripts/mp/mp_merchant_screen.gd").contains("PLACEHOLDER"))
 
 
 # --- scherm: Buy ---------------------------------------------------------------------------------
@@ -136,11 +142,18 @@ func _screen_buy() -> void:
 			and str(shop.row(SWORD3).get_meta("label")).contains("Lv 14"))
 	shop.row(SWORD2).grab_focus()
 	var tex: Texture2D = shop.detail_icon.texture
-	check("detail bij focus: naam, T2 Weapon + ATK 20, Buy/Sell-prijs; icoon = 16px, 2x in een 32px-vak (placeholder)",
+	check("detail bij focus: naam, T2 Weapon + ATK 20, Buy/Sell-prijs; echt 32px-icoon in een 32px-vak",
 			shop.detail_name.text == "Gate Sword" and shop.detail_desc.text.contains("ATK 20") and shop.detail_desc.text.contains("Weapon")
 			and shop.detail_price.text.contains("Buy 300g") and shop.detail_price.text.contains("Sell 150g")
-			and tex != null and tex.get_width() == 16 and shop.detail_icon.custom_minimum_size == Vector2(32, 32)
+			and tex != null and tex.get_width() == 32 and tex.get_height() == 32 and tex == IconsC.tex32(SWORD2)
+			and shop.detail_icon.custom_minimum_size == Vector2(32, 32)
 			and shop.detail_icon.expand_mode == TextureRect.EXPAND_IGNORE_SIZE and shop.detail_icon.visible)
+	check("detailkader om het paneel (NinePatchRect 9-slice 3, hoogte 38)", shop.detail_frame != null
+			and shop.detail_frame.texture == IconsC.detail_frame()
+			and shop.detail_frame.patch_margin_left == 3 and shop.detail_frame.patch_margin_top == 3
+			and shop.detail_frame.patch_margin_right == 3 and shop.detail_frame.patch_margin_bottom == 3
+			and shop.detail_frame.custom_minimum_size.y == 38.0)
+	await _shot("merchant_detail_32")
 	check("detail van een dichte tier meldt het unlock-level", _detail_after(shop, SWORD3).contains("Unlocks at lv 14"))
 	var saved_uid := [""]
 	shop.saved.connect(func(u: String) -> void: saved_uid[0] = u)
@@ -513,6 +526,27 @@ func _no_mp_refs(p: String) -> bool:
 
 func _has_icon(id: String) -> bool:
 	return IconsC.has_icon(id)
+
+
+func _icon32_ids() -> Array:
+	var out: Array = []
+	var d := DirAccess.open("res://assets/ui/icons/mp")
+	if d == null:
+		return out
+	d.list_dir_begin()
+	var n := d.get_next()
+	while n != "":
+		if n.ends_with(".png"):
+			out.append(n.get_basename())
+		n = d.get_next()
+	d.list_dir_end()
+	out.sort()
+	return out
+
+
+func _has_tex32(id: String) -> bool:
+	var t: Texture2D = IconsC.tex32(id)
+	return IconsC.has_icon32(id) and t != null and t.get_width() == 32 and t.get_height() == 32
 
 
 func _open_ok(gate) -> bool:
