@@ -53,15 +53,16 @@ In `core/io/resource_loader.cpp` (4.3-stable) zet `_thread_load_function` de sta
 en gebruikt daarna nog `load_task.resource` (`set_path`, `set_path_cache`, `_loaded_callback`). Als de hoofdthread in dat venster `load_threaded_get_status()` ziet (= LOADED)
 en meteen `load_threaded_get()` doet, wordt de `ThreadLoadTask` weggegooid terwijl de worker hem nog gebruikt: use-after-free / null-deref -> SIGSEGV op een worker-thread.
 
-Onze code doet exact dat patroon:
+Onze code deed exact dat patroon (tot de vervolgstappen hieronder):
 * `GameState._start_preload()` vraagt in één keer alle paden aan (battle-scene, 3 maps, backdrops, alle vijand-sprites van `GameData.ENEMIES`, partysprites) met `load_threaded_request`.
-* `GameState._finish_preload()` (testmodus, gestart in `_ready`) en `_process()` halen ze direct op met `load_threaded_get`/`load_threaded_get_status`.
+* `GameState._finish_preload()` (testmodus, gestart in `_ready`) haalde ze direct op met `load_threaded_get`. Dat pad is in #630 synchroon gemaakt (geen worker-threads in testmodus).
+* `_process()` haalde in het echte spel een pad ook meteen op bij het eerste `THREAD_LOAD_LOADED`. Dat is in #631 uitgesteld (zie hieronder).
 * GitHub-runners hebben 2-4 vCPU's en laden daar het langzaamst; de venster-kans is daar het grootst. Daarom zie je het alleen in CI.
 
 Wat niet bewezen is: de exacte frame (binary is gestript, geen symbolen), en lokaal niet te reproduceren. Alternatieven (audio dummy-driver thread, X11-eventthread) zijn onwaarschijnlijk: de crash
 valt in het opstart-venster waar alleen de loader-workers werk doen, en de bekende engine-bug past op de signatuur.
 
-Ook in het echte spel (Android) gebruikt `_process()` hetzelfde patroon. De kans is daar veel kleiner (eenmalig bij de start, één poll per frame). Voorstel, buiten deze PR: in `_process()` een gezien-LOADED pas één frame later met `load_threaded_get` ophalen.
+Ook in het echte spel (Android) gebruikte `_process()` hetzelfde patroon. De kans is daar veel kleiner (eenmalig bij de start, één poll per frame). Voorstel (buiten #630): in `_process()` een gezien-LOADED pas één frame later met `load_threaded_get` ophalen. **Uitgevoerd in #631** (67e63755): `_preload_gezien` in `GameState._process` haalt `load_threaded_get` pas één frame ná het eerste `THREAD_LOAD_LOADED` op (suite `--preloadframetest`). `get_resource` in het wachtframe doet bewust nog een blokkerende `load_threaded_get` (gedocumenteerde afweging: de caller heeft de resource nú nodig, bijvoorbeeld bij een scènewissel of gevecht).
 
 ## 4. Fix (alleen niet-testcode: scripts/game_state.gd)
 
