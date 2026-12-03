@@ -270,8 +270,7 @@ func try_select_mode(mode: String) -> bool:
 
 ## Fase 10 (D13): Normal na Easy verdieping 10, Hard na Normal verdieping 10. Alleen in MP; daarbuiten
 ## blijft LOCKED_MODES gelden (solo/oude online-hal byte-gelijk).
-## TEMPORARY ASSUMPTION: het progress-record van de HOST beslist (MpModeRules.PARTY_RULE); zie
-## docs/mp_split/PHASE10.md "Wacht op Dennis".
+## Dennis, 2026-12-03 10:56 (eigen ja): het progress-record van de HOST beslist (MpModeRules.PARTY_RULE = RULE_HOST).
 ## Review #636: de host rekent met het record van de HOST-uid (de host-rij in lobby.slots). Een gast rekent niet
 ## zelf (die heeft hooguit zijn eigen save), maar toont wat de host op zijn rij publiceert (modes_open), zodat
 ## het scherm altijd het besluit van de host volgt. Oude host zonder het veld: alleen Easy (die start ook niets anders).
@@ -636,7 +635,8 @@ func _on_start_game() -> void:
 
 
 ## P5 Colosseum PR B (API voor PR C, nog geen knop of bord): host start een circuit.
-## Poort (TIJDELIJKE AANNAME Forge): het best_floor-record van de HOST; Normal/Hard blijven dicht tot hun drempel.
+## Poort (Dennis 2026-12-03 10:56): het best_floor-record van de HOST; gasten eronder mogen meedoen.
+## Normal/Hard-Colosseumplaten in de hub blijven een apart punt (PR C, wacht op Dennis).
 ## Capability: elke menselijke gast moet "colo" in HELLO hebben gestuurd (LanLobby.host_start_colo), anders niets.
 func press_start_colo(mode: String) -> bool:
 	if not start_enabled() or not colo_unlocked(mode):
@@ -650,7 +650,7 @@ func press_start_colo(mode: String) -> bool:
 	return true
 
 
-## Host-record beslist (tijdelijke aanname). Zonder lobby of uid: dicht.
+## Host-record beslist (Dennis 2026-12-03 10:56). Zonder lobby of uid: dicht.
 func colo_unlocked(mode: String) -> bool:
 	if lobby == null or not lobby.is_host:
 		return false

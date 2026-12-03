@@ -17,9 +17,11 @@ balanswaarden: de beloningsladder en modusplafonds staan al in `MpRewardRules` (
 
 ## Regels
 - **Unlock:** Easy altijd; Normal als `best_floor.easy >= 10`; Hard als `best_floor.normal >= 10` (`MpProgress`, per uid).
-- **Party — TEMPORARY ASSUMPTION (Forge 2026-12-03):** het record van de **host** beslist (`MpModeRules.PARTY_RULE = RULE_HOST`),
-  zoals bij de Colosseum-unlock (PHASE12). Optie (b) staat klaar: `RULE_ALL` eist per menselijke gast `stat.bf`; die sleutel
-  gaat nog niet over de lijn, dus (b) aanzetten = `bf` in de stat-sleutel/roster meesturen + `PARTY_RULE` omzetten.
+- **Party (Dennis 2026-12-03 10:56, eigen ja):** het record van de **host** ontgrendelt Normal, Hard én de Colosseum
+  voor de hele party (`MpModeRules.PARTY_RULE = RULE_HOST`). Definitief. `RULE_ALL` (elke mens moet het hebben) blijft
+  als ongebruikte optie staan; die eist per menselijke gast `stat.bf`, en die sleutel gaat nog niet over de lijn.
+- **Platen (Dennis 2026-12-03 10:56, eigen ja):** in co-op zijn Normal en Hard eerst **zichtbaar als vergrendelde
+  platen** tot ze openen (niet verborgen). Zelfde op de Archive Gate-platen en de modusknoppen in de hal, bij host en gast.
 - **Hard-start:** hoogste rustvloer r (< 100) met `L*(eff r) <= laagste level van de menselijke stoelen` (stat.lv uit de roster).
   Allemaal lv 20 → vloer 60. Easy/Normal starten op 1. START_GAME draagt `floor`; de gast leest dat al.
 - **Oude builds:** een build zonder fase 10 zet Normal/Hard in `_launch_run` terug naar Easy (desync). De host start Normal/Hard
@@ -50,9 +52,6 @@ balanswaarden: de beloningsladder en modusplafonds staan al in `MpRewardRules` (
 - **Vertrouwen `stat.lv`:** de Hard-startvloer volgt het laagste `stat.lv` uit de roster. Dat komt uit de HELLO van de gast
   (host klemt op 1..30), dus een gast kan de startvloer beïnvloeden; zelfde vertrouwensmodel als de andere roster-stats (PLAN R9).
 - **Tussen-vloer-herstel op Normal/Hard:** alleen een hook (`between_floor_heal_pct` = 0), COMBAT vraag 3; niemand roept hem aan.
-
-## Wacht op Dennis
-- Party-regel voor de unlock (host-record of elke mens), samen met de Colosseum-unlock (PHASE12 "Wacht op COMBAT / Dennis").
 
 ## Wacht op COMBAT
 - Tussen-vloer-herstel op Normal/Hard (hook). Balans van Normal/Hard op MP-levels (P8 §5, sim).

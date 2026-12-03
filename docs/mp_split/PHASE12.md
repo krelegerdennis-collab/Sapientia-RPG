@@ -25,7 +25,7 @@ Beloningen staan niet in de stub: `MpRewardRules.COLO_WAVES` blijft de enige bro
 679/851/1219, herhaling 521/653/937). Poortwaarden 3/20/60 zijn besloten constanten in `MpColoRules`.
 
 ## Regels in code
-- Poort: `unlocked(mode, best_floor)`. TEMPORARY ASSUMPTION: het `best_floor`-record van de **host** beslist (best_floor gaat niet over de lijn); Normal/Hard blijven vergrendelde platen in PR C.
+- Poort: `unlocked(mode, best_floor)`. Party-regel (Dennis 2026-12-03 10:56, eigen ja): het `best_floor`-record van de **host** beslist (best_floor gaat niet over de lijn); gasten eronder mogen meedoen. Normal/Hard blijven vergrendelde platen in PR C (wacht op Dennis).
 - Pauze (`pause_apply(units, …)`): levenden +30% van max HP (alleen HP), KO (hp <= 0 of `down`) staat op met 30%, `revives` ongemoeid. Mens en AI gelijk. Sinds PR B: **één representatie per aanroep** (helden óf CoopRevive-rijen); dezelfde Dictionary twee keer telt één keer.
 - HP: `max(1, ceil(basis x factor))`, alleen troep en baas; ATK en aantallen schalen niet.
 - Eerste clear: bonus alleen als golf k > effectieve `colo_best`; effectief = max(roster-`cb`, `MpSession.colo_seen`). De host zet `colo_seen` bij het **bouwen** van de bundel (PR B), zodat een tweede circuit in dezelfde kamer geen tweede bonus geeft en een verloren ACK nooit dubbel betaalt.
@@ -88,7 +88,7 @@ Review-eisen (Forge 2026-12-03): (1) `COLO_STATE` en `START_GAME.colo` pas na de
 
 ## Wacht op COMBAT / Dennis
 - COMBAT: Control/Tank-events → `MpColoDirector.note_seal`; baas-HP/fasen/aanvallen (stub `hp: null`); schade-factoren toepassen; doelregels interpreteren; `h_factor`-kalibratie; stub `status` → `ready`.
-- Dennis: PR C (Archive Gate-bord, circuitpaneel, `mpp7gatetest`-check "Colosseum-bord staat niet in de v1-hub"); definitieve unlock-regel (nu: host `best_floor`).
+- Dennis: PR C (Archive Gate-bord, circuitpaneel, `mpp7gatetest`-check "Colosseum-bord staat niet in de v1-hub"). Unlock-bron is besloten (Dennis 2026-12-03 10:56): host `best_floor`.
 
 ## Suite
 ```bash

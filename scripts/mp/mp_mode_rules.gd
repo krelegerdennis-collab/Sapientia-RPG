@@ -16,10 +16,10 @@ const MODE_HARD := "hard"
 const UNLOCK_AFTER := {"normal": ["easy", 10], "hard": ["normal", 10]}
 
 ## Wie beslist in een party?
-## TEMPORARY ASSUMPTION (Forge, 2026-12-03): het progress-record van de HOST beslist (RULE_HOST), zoals bij de
-## Colosseum-unlock. Forge legt dit samen met de Colosseum-unlock aan Dennis voor: zie docs/mp_split/PHASE10.md,
-## "Wacht op Dennis". RULE_ALL (elke mens moet het hebben) staat klaar; daarvoor moet elke gast zijn
-## best_floor meesturen (stat-sleutel "bf", nog niet op de lijn), anders is RULE_ALL voor gasten altijd dicht.
+## Dennis, 2026-12-03 10:56 (eigen ja): het progress-record van de HOST beslist (RULE_HOST) voor Normal, Hard
+## én de Colosseum, voor de hele party. Definitief. RULE_ALL (elke mens moet het hebben) blijft als ongebruikte
+## optie staan; daarvoor moet elke gast zijn best_floor meesturen (stat-sleutel "bf", nog niet op de lijn),
+## anders is RULE_ALL voor gasten altijd dicht.
 const RULE_HOST := "host"
 const RULE_ALL := "all"
 const PARTY_RULE := RULE_HOST

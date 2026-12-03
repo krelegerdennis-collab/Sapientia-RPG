@@ -57,6 +57,7 @@ func _run() -> void:
 	_start_floor()
 	_caps_and_lobby()
 	await _gate_plates()
+	await _hall_mode_buttons()
 	if await _start_relay():
 		await _relay_flow()
 	_stop_relay()
@@ -99,7 +100,7 @@ func _rows(guest_bf: Variant, guest_lv := 25) -> Array:
 
 func _party_rule() -> void:
 	var host_rec := {"best_floor": {"easy": 10, "normal": 10}}
-	check("TEMPORARY ASSUMPTION: PARTY_RULE = host", ModeC.PARTY_RULE == ModeC.RULE_HOST)
+	check("Dennis 2026-12-03: PARTY_RULE = host (definitief)", ModeC.PARTY_RULE == ModeC.RULE_HOST)
 	check("host-regel: host open -> party open, ook als de gast niets heeft", ModeC.party_unlocked("hard", _rows(null), host_rec))
 	check("host-regel: host dicht -> party dicht", not ModeC.party_unlocked("normal", _rows({"easy": 10}), MpProgressC.empty_record()))
 	check("(b) klaar: RULE_ALL zonder bf bij de gast = dicht", not ModeC.party_unlocked("hard", _rows(null), host_rec, ModeC.RULE_ALL))
@@ -226,19 +227,29 @@ func _gate_plates() -> void:
 	var panel = gate.get_node_or_null("HalHud/HudRoot/ModePanel")
 	var plate_n = null if panel == null else panel.get_node_or_null("ModeNormal")
 	var plate_h = null if panel == null else panel.get_node_or_null("ModeHard")
+	var plate_e = null if panel == null else panel.get_node_or_null("ModeEasy")
 	check("platen Normal/Hard aanklikbaar voor de host", plate_n != null and plate_h != null and not bool(plate_n.get("disabled"))
 			and not bool(plate_h.get("disabled")))
+	check("Dennis 2026-12-03: platen Easy/Normal/Hard zichtbaar en open voor de host",
+			plate_e != null and bool(plate_e.get("visible")) and bool(plate_n.get("visible")) and bool(plate_h.get("visible"))
+			and not bool(plate_e.get("disabled")) and not bool(plate_n.get("disabled")) and not bool(plate_h.get("disabled")))
 	check("try_select_mode(hard) zet sim_mode hard", gate.try_select_mode("hard") and lob.sim_mode == "hard")
 	_write_progress({"easy": 10})
 	gate.close_picker()
 	gate.open_picker()
 	check("host alleen Easy 10: Normal open, Hard dicht (plaat op slot)", not gate.mode_locked("normal") and gate.mode_locked("hard")
 			and plate_h != null and bool(plate_h.get("disabled")) and not gate.try_select_mode("hard"))
+	check("Hard dicht blijft zichtbaar (niet verborgen); Normal zichtbaar en open",
+			plate_n != null and bool(plate_n.get("visible")) and not bool(plate_n.get("disabled"))
+			and bool(plate_h.get("visible")) and bool(plate_h.get("disabled")))
 	_write_progress({})
 	gate.close_picker()
 	gate.open_picker()
 	check("lege voortgang: Normal en Hard dicht, zoals v1", gate.mode_locked("normal") and gate.mode_locked("hard")
 			and not gate.try_select_mode("normal"))
+	check("lege voortgang: Normal/Hard blijven zichtbaar en op slot (niet verborgen)",
+			plate_n != null and plate_h != null and bool(plate_n.get("visible")) and bool(plate_h.get("visible"))
+			and bool(plate_n.get("disabled")) and bool(plate_h.get("disabled")))
 	_write_progress({"easy": 10, "normal": 10})
 	gate._refresh_hud()
 	check("host publiceert zijn unlock-staat op de eigen rij (modes_open)", lob.host_modes_open() == ["normal", "hard"])
@@ -254,8 +265,14 @@ func _gate_plates() -> void:
 	var hard_region := Rect2()
 	if plate_h != null and plate_h.get("texture_disabled") is AtlasTexture:
 		hard_region = (plate_h.get("texture_disabled") as AtlasTexture).region
+	var normal_region := Rect2()
+	if plate_n != null and plate_n.get("texture_normal") is AtlasTexture:
+		normal_region = (plate_n.get("texture_normal") as AtlasTexture).region
 	check("gast: eigen save (Normal 10) telt niet, geen lokaal host-record; scherm = host (Normal open, Hard dicht)",
 			not gate.mode_locked("normal") and gate.mode_locked("hard") and hard_region.position.x == 2 * 64)
+	check("gast: Normal zichtbaar en open (geen lock-frame), Hard zichtbaar en op slot",
+			plate_n != null and plate_h != null and bool(plate_n.get("visible")) and bool(plate_h.get("visible"))
+			and normal_region.position.x != 2 * 64 and hard_region.position.x == 2 * 64)
 	_write_progress({"easy": 10, "normal": 10})
 	check("gast: ook een lokaal record van de host-uid telt niet; alleen het host-veld", gate.mode_locked("hard"))
 	lob.slots[0].erase(Protocol.MODES_OPEN_FIELD)
@@ -351,6 +368,61 @@ func _relay_flow() -> void:
 	remove_child(gate)
 	gate.free()
 	GameState.exit_mp()
+
+
+# --- online-hal modusknoppen (zichtbaar + op slot / open) -----------------------------------
+
+func _hall_mode_buttons() -> void:
+	_write_progress({})
+	var s: MpSession = MpSessionC.new()
+	s.set_seat_hero(0, BuilderC.build_hero(0, "warrior", "Host", BuilderC.starter_key("warrior")), true)
+	if GameState.in_mp():
+		GameState.exit_mp()
+	GameState.enter_mp(s, true)
+	var hall: OnlineHal = OnlineHal.new()
+	hall.auto_lobby = false
+	add_child(hall)
+	for _i in 3:
+		await get_tree().process_frame
+	var lob: LanLobby = Lobby.new()
+	lob.is_host = true
+	lob.local_slot = 0
+	lob.protocol_version = Protocol.VERSION_ONLINE
+	lob.phase = LanLobby.Phase.IN
+	lob.slots.assign([{"slot": 0, "seat": 0, "peer_id": Protocol.HOST_PEER_ID, "uid": HOST_UID, "wire_controller": "local", "stat": {"lv": 20, "eq": []}}])
+	add_child(lob)
+	hall.lobby = lob
+	hall.open_picker()
+	var btn_e := hall.mode_button("easy")
+	var btn_n := hall.mode_button("normal")
+	var btn_h := hall.mode_button("hard")
+	check("hal-host, lege voortgang: Easy/Normal/Hard-knoppen zichtbaar; Normal/Hard op slot",
+			btn_e != null and btn_n != null and btn_h != null
+			and bool(btn_e.get("visible")) and bool(btn_n.get("visible")) and bool(btn_h.get("visible"))
+			and not bool(btn_e.get("disabled")) and bool(btn_n.get("disabled")) and bool(btn_h.get("disabled"))
+			and hall.mode_locked("normal") and hall.mode_locked("hard") and not hall.mode_locked("easy"))
+	_write_progress({"easy": 10, "normal": 10})
+	hall._refresh_hud()
+	check("hal-host, Easy 10 + Normal 10: knoppen zichtbaar en Normal/Hard open",
+			bool(btn_n.get("visible")) and bool(btn_h.get("visible"))
+			and not bool(btn_n.get("disabled")) and not bool(btn_h.get("disabled"))
+			and not hall.mode_locked("normal") and not hall.mode_locked("hard"))
+	lob.is_host = false
+	lob.local_slot = 1
+	lob.slots.assign([
+		{"slot": 0, "seat": 0, "peer_id": 0, "uid": HOST_UID, "wire_controller": "local", Protocol.MODES_OPEN_FIELD: ["normal"]},
+		{"slot": 1, "seat": 1, "peer_id": 0, "uid": "eeee2222", "wire_controller": "remote"}])
+	hall._refresh_hud()
+	check("hal-gast: Normal zichtbaar en open (mode_locked uit), Hard zichtbaar en op slot; knoppen blijven staan",
+			bool(btn_n.get("visible")) and bool(btn_h.get("visible"))
+			and not hall.mode_locked("normal") and hall.mode_locked("hard")
+			and bool(btn_n.get("disabled")) and bool(btn_h.get("disabled")))
+	hall.lobby = null
+	remove_child(hall)
+	hall.free()
+	lob.queue_free()
+	GameState.exit_mp()
+	await get_tree().process_frame
 
 
 # --- solo / zonder MP -----------------------------------------------------------------------
