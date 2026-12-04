@@ -2972,6 +2972,10 @@ assets/ui/icons/mp/mp_licht_harnas_t2.png
 assets/ui/icons/mp/mp_licht_harnas_t3.png
 assets/ui/icons/mp/mp_licht_harnas_t4.png
 assets/ui/icons/mp/mp_licht_harnas_t5.png
+# Orion archer attack chain v2 (RPG ART, art_v2, 25-11): orion_attack / orion_attack2 / orion_finisher 288x192, 6x4 van 48x48, rijen down/left/right/up, frame 6 = walk-idle. 1-op-1 vervanging van de bestaande sheets. fx_arrow* niet meegenomen.
+assets/sprites/som/combat/orion_attack.png
+assets/sprites/som/combat/orion_attack2.png
+assets/sprites/som/combat/orion_finisher.png
 # MP-karakterscherm UI (RPG ART), voorstel fase 8
 assets/ui/mp_char/bag_cell.png
 assets/ui/mp_char/charscreen_panel.png
