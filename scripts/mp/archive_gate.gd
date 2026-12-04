@@ -75,6 +75,7 @@ var _colo_lock: Sprite2D
 var _merchant: Node
 var _character: Node
 var _menu_btn: Button
+var _panel_dismiss: Control
 
 
 func _ready() -> void:
@@ -85,8 +86,10 @@ func _ready() -> void:
 		_camera.position = CAMERA_CENTER
 	_style_mode_panel()
 	_style_colo_panel()
+	_build_panel_dismiss()
 	_fit_hud_touch()
 	_build_menu_button()
+	_sync_panel_hud()
 	MpHubResetC.apply_game_state()
 
 
@@ -96,7 +99,9 @@ func _process(delta: float) -> void:
 	if (merchant_open() or character_open()) and (lobby == null or lobby.phase != LanLobby.Phase.IN):
 		close_merchant()
 		close_character()
-	if Input.is_action_just_pressed("menu"):
+	if _hub_panel_open() and Input.is_action_just_pressed("cancel"):
+		close_picker()
+	elif Input.is_action_just_pressed("menu"):
 		open_character()
 	_sync_menu_button()
 
@@ -156,6 +161,10 @@ func interact_target(at: Vector2) -> String:
 func interact() -> void:
 	if merchant_open() or character_open():
 		return
+	# TEMPORARY ASSUMPTION: interact sluit een open circuit- of moduspaneel en zet de HUD terug.
+	if _hub_panel_open():
+		close_picker()
+		return
 	var body := local_body()
 	if body == null:
 		if near_board():
@@ -184,6 +193,7 @@ func open_picker() -> void:
 	if _picker != null:
 		_picker.visible = false
 	_refresh_plates()
+	_sync_panel_hud()
 
 
 func close_picker() -> void:
@@ -192,6 +202,7 @@ func close_picker() -> void:
 	if _colo_panel != null:
 		_colo_panel.visible = false
 	super.close_picker()
+	_sync_panel_hud()
 
 
 func picker_open() -> bool:
@@ -213,6 +224,7 @@ func open_colo_panel() -> void:
 		else:
 			_last_notice_kind = "colo_locked"
 			show_notice(MSG_COLO_LOCKED)
+	_sync_panel_hud()
 
 
 func colo_panel_open() -> bool:
@@ -234,6 +246,7 @@ func open_merchant() -> bool:
 		_mode_panel.visible = false
 	if _colo_panel != null:
 		_colo_panel.visible = false
+	_sync_panel_hud()
 	var shop = MerchantScreenC.new()
 	shop.name = "MerchantScreen"
 	shop.slot = {"uid": uid, "name": str(row.get("name", "")), "class": cls}
@@ -260,6 +273,7 @@ func open_character() -> bool:
 		_mode_panel.visible = false
 	if _colo_panel != null:
 		_colo_panel.visible = false
+	_sync_panel_hud()
 	var screen = CharacterScreenC.new()
 	screen.name = "CharacterScreen"
 	screen.slot = {"uid": uid, "name": str(row.get("name", "")), "class": cls}
@@ -283,6 +297,59 @@ func close_character() -> void:
 
 func menu_button() -> Button:
 	return _menu_btn
+
+
+## Circuitpaneel of dungeon-moduspaneel zichtbaar.
+func _hub_panel_open() -> bool:
+	return colo_panel_open() or (_mode_panel != null and _mode_panel.visible)
+
+
+## Verberg Ready/Start/Leave zolang een hub-paneel open is; herstel bij sluiten.
+## Menu volgt in _sync_menu_button. Het sluitvlak vangt tikken buiten het 214x96-paneel.
+func _sync_panel_hud() -> void:
+	var hide := _hub_panel_open()
+	if _row != null:
+		_row.visible = not hide
+	if _panel_dismiss != null:
+		_panel_dismiss.visible = hide
+
+
+## Volledig sluitvlak onder de panelen (boven de kamer). Onzichtbaar; vangt tikken.
+func _build_panel_dismiss() -> void:
+	var root := _hud.get_node_or_null("HudRoot") as Control if _hud != null else null
+	if root == null or _panel_dismiss != null:
+		return
+	_panel_dismiss = Control.new()
+	_panel_dismiss.name = "PanelDismiss"
+	_panel_dismiss.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panel_dismiss.mouse_filter = Control.MOUSE_FILTER_STOP
+	_panel_dismiss.visible = false
+	_panel_dismiss.gui_input.connect(_on_panel_dismiss_gui)
+	root.add_child(_panel_dismiss)
+	# Onder ModePanel/ColoPanel houden, zodat de platen tikbaar blijven.
+	var idx := root.get_child_count() - 1
+	for n in [_mode_panel, _colo_panel]:
+		if n != null and n.get_parent() == root:
+			idx = mini(idx, n.get_index())
+	root.move_child(_panel_dismiss, maxi(0, idx))
+
+
+## TEMPORARY ASSUMPTION: een tik buiten het 214x96-paneel sluit het en zet de HUD terug.
+func _on_panel_dismiss_gui(event: InputEvent) -> void:
+	if not _hub_panel_open():
+		return
+	var tap := false
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		tap = mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+	elif event is InputEventScreenTouch:
+		tap = (event as InputEventScreenTouch).pressed
+	if not tap:
+		return
+	close_picker()
+	var vp := _panel_dismiss.get_viewport() if _panel_dismiss != null else get_viewport()
+	if vp != null:
+		vp.set_input_as_handled()
 
 
 ## Archive Gate HUD: Ready/Start/Leave minstens TOUCH_MIN hoog. Emote-knoppen blijven 18.
@@ -344,7 +411,8 @@ func _sync_menu_button() -> void:
 	var row := _local_row()
 	var ready_ := lobby != null and lobby.phase == LanLobby.Phase.IN and str(row.get("uid", "")) != "" \
 			and str(row.get("class", row.get("class_id", ""))) != ""
-	_menu_btn.visible = ready_ and not merchant_open() and not character_open()
+	_menu_btn.visible = ready_ and not merchant_open() and not character_open() and not _hub_panel_open()
+	_sync_panel_hud()
 
 
 func merchant_open() -> bool:
@@ -394,13 +462,12 @@ func _on_start_game() -> void:
 func claims_touch(viewport_pos: Vector2) -> bool:
 	if merchant_open() or character_open():
 		return true
+	if _hub_panel_open():
+		# Verborgen HUD-knoppen claimen niet; het sluitvlak + paneel wel (tik sluit of kiest een circuit).
+		return true
 	if _menu_btn != null and _menu_btn.is_visible_in_tree() and _menu_btn.get_global_rect().has_point(viewport_pos):
 		return true
 	if super.claims_touch(viewport_pos):
-		return true
-	if _mode_panel != null and _mode_panel.visible and _mode_panel.get_global_rect().has_point(viewport_pos):
-		return true
-	if colo_panel_open() and _colo_panel.get_global_rect().has_point(viewport_pos):
 		return true
 	return false
 
