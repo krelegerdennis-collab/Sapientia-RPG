@@ -59,6 +59,8 @@ const STAT_DELTA_W := 30.0
 const STAT_VALUE_RIGHT := STAT_RIGHT - STAT_DELTA_W
 const BACK_RECT := Rect2(322, 9, 48, 26)
 const EQUIP_RECT := Rect2(318, 174, 48, 26)
+## Links van Equip, zelfde maat. TEMPORARY ASSUMPTION: nieuwe knop "Unequip".
+const UNEQUIP_RECT := Rect2(268, 174, 48, 26)
 const DETAIL_CELL := Vector2(18, 174)
 const GOLD4 := Color8(224, 176, 64)
 const GOLD2 := Color8(110, 62, 16)
@@ -100,6 +102,8 @@ var equip_frame: NinePatchRect
 var slot_buttons: Dictionary = {}
 var cell_buttons: Array[Button] = []
 var equip_button: Button
+var unequip_button: Button
+var unequip_frame: NinePatchRect
 var detail_icon: TextureRect
 var detail_name: Label
 var detail_stats: Label
@@ -454,7 +458,7 @@ func _build_detail() -> void:
 	detail_icon.size = Vector2(Icons.SIZE16, Icons.SIZE16)
 	detail_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(detail_icon)
-	var w := EQUIP_RECT.position.x - 51.0 - 6.0
+	var w := UNEQUIP_RECT.position.x - 51.0 - 6.0
 	detail_name = _text("", Vector2(51, 172), GOLD4, 8, w)
 	detail_name.name = "DetailName"
 	stage.add_child(detail_name)
@@ -464,6 +468,11 @@ func _build_detail() -> void:
 	_hint_label = _text(HINT_DEFAULT, Vector2(51, 192), MenuColors.TEXT_DIM, 7, w)
 	_hint_label.name = "DetailHint"
 	stage.add_child(_hint_label)
+	unequip_frame = _button_frame(UNEQUIP_RECT, "UnequipFrame")
+	unequip_button = _flat_button("Unequip", UNEQUIP_RECT)
+	unequip_button.name = "UnequipButton"
+	unequip_button.pressed.connect(press_unequip)
+	stage.add_child(unequip_button)
 	equip_frame = _button_frame(EQUIP_RECT, "EquipFrame")
 	equip_button = _flat_button("Equip", EQUIP_RECT)
 	equip_button.name = "EquipButton"
@@ -643,6 +652,10 @@ func _refresh_detail() -> void:
 	equip_button.disabled = not can
 	equip_button.focus_mode = Control.FOCUS_ALL if can else Control.FOCUS_NONE
 	equip_button.modulate = Color(1, 1, 1, 1.0 if can else 0.45)
+	var can_off := kind == "slot" and id != ""
+	unequip_button.disabled = not can_off
+	unequip_button.focus_mode = Control.FOCUS_ALL if can_off else Control.FOCUS_NONE
+	unequip_button.modulate = Color(1, 1, 1, 1.0 if can_off else 0.45)
 
 
 ## Equip-knop: het gekozen tas-stuk uitrusten.
@@ -650,6 +663,34 @@ func press_equip() -> Dictionary:
 	if str(selected["kind"]) != "bag":
 		return {"ok": false, "reason": "nothing_selected"}
 	return equip_item(str(selected["id"]))
+
+
+## Unequip-knop: het gekozen gedragen stuk terug in de tas, vak leeg. Geen goud. Via Rules.unequip + save_shop.
+func press_unequip() -> Dictionary:
+	if str(selected["kind"]) != "slot":
+		return {"ok": false, "reason": "nothing_selected"}
+	return unequip_slot(str(selected["slot"]))
+
+
+func unequip_slot(slot_id: String) -> Dictionary:
+	var r := Rules.unequip(c, slot_id)
+	if not bool(r["ok"]):
+		_say(str(REASONS.get(str(r["reason"]), "Can't do that.")), false)
+		return r
+	var taken := str(r.get("id", ""))
+	var label := str(Rules.item(taken).get("name", taken))
+	if _persist():
+		selected = {"kind": "slot", "slot": slot_id, "index": -1, "id": ""}
+		_refresh()
+		(slot_buttons[slot_id] as Button).grab_focus()
+		_say("Unequipped %s." % label, true)
+	else:
+		_say(MSG_SAVE_FAILED, false)
+		r = r.duplicate()
+		r["ok"] = false
+		r["reason"] = "save_failed"
+		_refresh()
+	return r
 
 
 ## Uitrusten uit de tas (alleen eigen stukken; niet-bezit/andere klasse/te laag level wordt geweigerd). Slaat bij succes

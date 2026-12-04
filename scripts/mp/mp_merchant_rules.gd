@@ -237,6 +237,32 @@ static func equip(c: MpCharacter, id: String) -> Dictionary:
 	return {"ok": true, "reason": OK}
 
 
+## Uittrekken naar een leeg vak: het gedragen stuk gaat terug in de tas als er plaats is
+## (max BAG_MAX_KINDS soorten; stapelen op een bestaande soort telt als plaats). Geen goud.
+## Tas vol = niets wijzigen. T1 mag uit (geen verkoop; T1 blijft onverkoopbaar).
+static func can_unequip(c: MpCharacter, slot: String) -> String:
+	if slot not in MpCharacterC.EQUIP_SLOTS:
+		return R_UNKNOWN
+	var id := str(c.equip.get(slot, ""))
+	if id == "":
+		return R_NOT_OWNED
+	if not c.bag.has(id) and c.bag.size() >= MpCharacterC.BAG_MAX_KINDS:
+		return R_BAG_FULL
+	return OK
+
+
+static func unequip(c: MpCharacter, slot: String) -> Dictionary:
+	var r := can_unequip(c, slot)
+	if r != OK:
+		return {"ok": false, "reason": r}
+	var id := str(c.equip[slot])
+	var gold := c.gold
+	c.equip[slot] = ""
+	c.bag_add(id, 1)
+	c.gold = gold
+	return {"ok": true, "reason": OK, "id": id}
+
+
 ## Personage voor de merchant: slot + opgeslagen voortgang (ook de volledige uitrusting, gecontroleerd op klasse en
 ## tier; een ongeldig vak valt terug op het startstuk). Over de lijn gaat MpProgress.with_progress: sinds fase 11
 ## PR B accepteert de host dezelfde T2-T5, dus beide geven nu dezelfde uitrusting.
@@ -248,8 +274,12 @@ static func load_character(slot: Dictionary) -> MpCharacter:
 	var eq_v: Variant = rec.get("equip", null)
 	if eq_v is Dictionary:
 		for s in MpCharacterC.EQUIP_SLOTS:
+			if not (eq_v as Dictionary).has(s):
+				continue
 			var id := str((eq_v as Dictionary).get(s, ""))
-			if id != "" and str(item(id).get("slot", "")) == s and can_wear(c.class_id, c.level, id):
+			if id == "":
+				c.equip[s] = ""
+			elif str(item(id).get("slot", "")) == s and can_wear(c.class_id, c.level, id):
 				c.equip[s] = id
 	return c
 
