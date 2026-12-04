@@ -10,6 +10,7 @@ extends OnlineHal
 
 const MpHubResetC := preload("res://scripts/mp/mp_hub_reset.gd")
 const MerchantScreenC := preload("res://scripts/mp/mp_merchant_screen.gd")
+const CharacterScreenC := preload("res://scripts/mp/mp_character_screen.gd")
 const MpCharacterC := preload("res://scripts/mp/mp_character.gd")
 const LAYOUT_PATH := "res://data/mp/archive_gate_A_layout.json"
 const WINDOW_TEX := preload("res://assets/ui/window.png")
@@ -29,6 +30,9 @@ const ARCHIVIST_POINT := Vector2(296, 116)
 const CAMERA_CENTER := Vector2(192, 112)
 ## Alleen als er (nog) geen eigen personage in de lobby is (geen uid/klasse): dan kan het scherm niet openen.
 const MSG_MERCHANT := "The merchant isn't open yet."
+## Fase 8: knop "Menu" (rechtsboven, onder de knoppenrij) en de menu-actie openen het personagescherm (geen bord).
+const MENU_BTN_SIZE := Vector2(44, 25)
+const MENU_BTN_POS := Vector2(2, 22)
 const MSG_ARCHIVIST := "The archivist has nothing for you yet."
 const COLO_BOARD_PATH := "res://assets/sprites/mp_hub/colosseum_board.png"
 const COLO_BOARD_FRAME := Vector2i(32, 32)
@@ -64,6 +68,8 @@ var _colo_views: Dictionary = {}
 var _colo_board: Sprite2D
 var _colo_lock: Sprite2D
 var _merchant: Node
+var _character: Node
+var _menu_btn: Button
 
 
 func _ready() -> void:
@@ -74,14 +80,19 @@ func _ready() -> void:
 		_camera.position = CAMERA_CENTER
 	_style_mode_panel()
 	_style_colo_panel()
+	_build_menu_button()
 	MpHubResetC.apply_game_state()
 
 
 func _process(delta: float) -> void:
 	super._process(delta)
 	_tick_anims(delta)
-	if merchant_open() and (lobby == null or lobby.phase != LanLobby.Phase.IN):
+	if (merchant_open() or character_open()) and (lobby == null or lobby.phase != LanLobby.Phase.IN):
 		close_merchant()
+		close_character()
+	if Input.is_action_just_pressed("menu"):
+		open_character()
+	_sync_menu_button()
 
 
 func spawn_position(seat: int) -> Vector2:
@@ -110,7 +121,7 @@ func _tile_solid(_at: Vector2) -> bool:
 
 
 func interact() -> void:
-	if merchant_open():
+	if merchant_open() or character_open():
 		return
 	var body := local_body()
 	if body == null:
@@ -183,6 +194,8 @@ func colo_panel_open() -> bool:
 func open_merchant() -> bool:
 	if merchant_open():
 		return true
+	if character_open():
+		return false
 	var row := _local_row()
 	var uid := str(row.get("uid", ""))
 	var cls := str(row.get("class", row.get("class_id", "")))
@@ -201,6 +214,74 @@ func open_merchant() -> bool:
 	shop.quiet()
 	_merchant = shop
 	return true
+
+
+## Fase 8: het personagescherm (stats, uitrusting, tas). Zelfde voorwaarde als de merchant: eigen personage in de lobby.
+func open_character() -> bool:
+	if character_open():
+		return true
+	if merchant_open() or lobby == null or lobby.phase != LanLobby.Phase.IN:
+		return false
+	var row := _local_row()
+	var uid := str(row.get("uid", ""))
+	var cls := str(row.get("class", row.get("class_id", "")))
+	if uid == "" or cls == "":
+		return false
+	if _mode_panel != null:
+		_mode_panel.visible = false
+	if _colo_panel != null:
+		_colo_panel.visible = false
+	var screen = CharacterScreenC.new()
+	screen.name = "CharacterScreen"
+	screen.slot = {"uid": uid, "name": str(row.get("name", "")), "class": cls}
+	screen.saved.connect(_on_merchant_saved)
+	screen.closed.connect(func() -> void: _character = null)
+	add_child(screen)
+	screen.quiet()
+	_character = screen
+	return true
+
+
+func character_open() -> bool:
+	return _character != null and is_instance_valid(_character) and not _character.is_queued_for_deletion()
+
+
+func close_character() -> void:
+	if character_open():
+		_character.close()
+	_character = null
+
+
+func menu_button() -> Button:
+	return _menu_btn
+
+
+## "Menu"-knop in de HUD, onder de knoppenrij rechtsboven (tikvlak >= UiTouch.TOUCH_MIN, binnen het veilige gebied).
+func _build_menu_button() -> void:
+	var root := _hud.get_node_or_null("HudRoot") as Control if _hud != null else null
+	if root == null:
+		return
+	var ins := UiTouch.insets(root.get_viewport())
+	_menu_btn = _text_button("Menu", "MenuButton")
+	_menu_btn.custom_minimum_size = MENU_BTN_SIZE
+	_menu_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_menu_btn.offset_left = -(MENU_BTN_SIZE.x + MENU_BTN_POS.x + ins.z)
+	_menu_btn.offset_right = -(MENU_BTN_POS.x + ins.z)
+	_menu_btn.offset_top = MENU_BTN_POS.y + ins.y
+	_menu_btn.offset_bottom = MENU_BTN_POS.y + MENU_BTN_SIZE.y + ins.y
+	_menu_btn.pressed.connect(open_character)
+	_menu_btn.visible = false
+	root.add_child(_menu_btn)
+
+
+## Alleen zichtbaar als er een eigen personage in de lobby is (zelfde voorwaarde als open_character), niet tijdens een scherm.
+func _sync_menu_button() -> void:
+	if _menu_btn == null:
+		return
+	var row := _local_row()
+	var ready_ := lobby != null and lobby.phase == LanLobby.Phase.IN and str(row.get("uid", "")) != "" \
+			and str(row.get("class", row.get("class_id", ""))) != ""
+	_menu_btn.visible = ready_ and not merchant_open() and not character_open()
 
 
 func merchant_open() -> bool:
@@ -236,18 +317,21 @@ func _on_merchant_saved(uid: String) -> void:
 
 
 func coop_poll_local_input() -> Dictionary:
-	if merchant_open():
+	if merchant_open() or character_open():
 		return {"stick": Vector2.ZERO, "buttons": 0, "lock_idx": -1}
 	return super.coop_poll_local_input()
 
 
 func _on_start_game() -> void:
 	close_merchant()
+	close_character()
 	super._on_start_game()
 
 
 func claims_touch(viewport_pos: Vector2) -> bool:
-	if merchant_open():
+	if merchant_open() or character_open():
+		return true
+	if _menu_btn != null and _menu_btn.is_visible_in_tree() and _menu_btn.get_global_rect().has_point(viewport_pos):
 		return true
 	if super.claims_touch(viewport_pos):
 		return true
