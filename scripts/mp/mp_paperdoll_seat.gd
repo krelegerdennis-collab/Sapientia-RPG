@@ -49,6 +49,21 @@ var _walk_dist := 0.0
 var _still := 0
 var _last_pos := Vector2.INF
 
+# --- MP fase 9c: animatiestaat voor de optionele snapshot-staart (NetCodec.ANIM_WIRE_BYTES) ---
+## Host: laatste actie (NetCodec.ANIM_ACT_*) + volgnummer mod 16; exacte treffers (mod 8) + of het guard_hit was.
+var act_kind := 0
+var act_seq := 0
+var hurt_seq := 0
+var hurt_guard := false
+## Gast: laatst geziene act-byte / hurt-volgnummer (-1 = nog niets gezien: de eerste staart start geen animatie).
+var tail_act := -1
+var tail_hurt := -1
+var tail_guard := false
+var tail_channel := false
+## Lussen (guard, revive_channel) op het huidige lichaam; null = uit.
+var guard_node: Node = null
+var channel_node: Node = null
+
 
 ## Zet look + klasse. Geeft true als de set veranderde (nieuwe look-sleutel). Start de async-bake als niet alles al in de
 ## baker-cache staat (de hub bakt walk/attack/hurt/dodge/ko al; de rest is meestal ook al warm na de eerste vloer).
@@ -161,7 +176,7 @@ static func frames_for(anim: String, dir: int) -> Dictionary:
 
 
 ## Per frame (via SomArena._pd_tick): wissel naar de gebakken loopsprite zodra die klaar is en kies de loopkolom uit het
-## positieverschil (host én gast; de gast krijgt geen animatiestaat over de draad, zie 9c). Geen allocaties.
+## positieverschil (host én gast; lopen zit niet in de anim-staart van 9c). Geen allocaties.
 func drive(sprite: Sprite2D, pos: Vector2, facing: Vector2i) -> bool:
 	if sprite == null:
 		return false
@@ -196,6 +211,18 @@ func walk_tick(pos: Vector2) -> int:
 	else:
 		walk_col = WALK_CYCLE[int(_walk_dist / WALK_STEP_PX) % WALK_CYCLE.size()]
 	return walk_col
+
+
+## Host (fase 9c): een nieuwe actie van deze stoel begint (slag, zware slag, dodge).
+func note_act(kind: int) -> void:
+	act_kind = kind
+	act_seq = (act_seq + 1) % 16
+
+
+## Host (fase 9c): exacte treffer op deze stoel (guard = Bulwark ving hem op: guard_hit).
+func note_hurt(guard: bool) -> void:
+	hurt_seq = (hurt_seq + 1) % 8
+	hurt_guard = guard
 
 
 ## Skill -> lichaamsanimatie (data/mp/skill_anims.json). Onbekende skill: "cast".
