@@ -3708,15 +3708,15 @@ func needs_target(spell_id: String) -> bool:
 func spell_targets(spell_id: String, caster_id: String) -> Array:
 	var sp: Dictionary = GameData.SPELLS.get(spell_id, {})
 	var out: Array = []
+	var from := body_of(caster_id)
+	# MP: caster zonder lichaam — geen doelen (ally of vijand) vanaf de lokale speler-positie (zelfde poort als cast_spell).
+	if from == Vector2.INF:
+		return []
 	if str(sp.get("target", "")) == "ally":
 		for h in GameState.alive_heroes():
 			out.append({"kind": "target", "id": str(h["id"]), "target": str(h["id"]),
 					"label": "%s %d/%d" % [h["name"], int(h["hp"]), int(h["max_hp"])], "name": str(h["name"])})
 		return out
-	var from := body_of(caster_id)
-	# MP: caster zonder lichaam — geen doelen vanaf de lokale speler-positie (zelfde poort als cast_spell).
-	if from == Vector2.INF:
-		return []
 	var list: Array = []
 	for m in enemies.keys():
 		if is_instance_valid(m) and center_of(m).distance_to(from) <= SomData.SPELL_RANGE:

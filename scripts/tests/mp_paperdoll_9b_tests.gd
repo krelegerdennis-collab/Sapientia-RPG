@@ -18,6 +18,7 @@ const SomData := preload("res://scripts/data/som_data.gd")
 const SomFx := preload("res://scripts/som/som_fx.gd")
 const SomChainData := preload("res://scripts/data/som_chain_data.gd")
 const SomSignatureData := preload("res://scripts/data/som_signature_data.gd")
+const SomSignatureC := preload("res://scripts/som/som_signature.gd")
 const CombatSimC := preload("res://scripts/som/combat_sim.gd")
 const AvatarBlob := preload("res://scripts/net/avatar_blob.gd")
 const Look := preload("res://scripts/mp/mp_paperdoll_look.gd")
@@ -803,6 +804,21 @@ func _missing_avatar_body_tests() -> void:
 	# spell_targets: zelfde INF-poort als cast_spell — geen vijand-doelen vanaf player.position.
 	check("ontbrekend lichaam: spell_targets(vuur, stoel zonder lichaam) is leeg",
 			arena.spell_targets("vuur", hid).is_empty())
+	# Ally-tak van spell_targets: dezelfde caster-INF-poort (niet de levende party als doelen).
+	check("ontbrekend lichaam: spell_targets(genees, stoel zonder lichaam) is leeg (ally-tak)",
+			arena.spell_targets("genees", hid).is_empty())
+	# Seren: _lowest_ally_within slaat stoelen zonder lichaam over, zodat heal-FX nooit op INF landt.
+	# body() is het lokale actieve lichaam (hero-id is base_hero, niet de klasse-naam).
+	var seren_from: Vector2 = arena.body()
+	check("ontbrekend lichaam: lokale caster heeft een lichaam voor Seren-scan", seren_from != Vector2.INF)
+	var seren_tgt: Dictionary = SomSignatureC._lowest_ally_within(arena, seren_from, 9999.0)
+	check("ontbrekend lichaam: _lowest_ally_within pikt geen stoel zonder lichaam",
+			str(seren_tgt.get("id", "")) != hid)
+	if not seren_tgt.is_empty():
+		check("ontbrekend lichaam: Seren-doel heeft een levend lichaam",
+				arena.body_of(str(seren_tgt.get("id", ""))) != Vector2.INF)
+	var seren_none: Dictionary = SomSignatureC._lowest_ally_within(arena, Vector2.INF, 9999.0)
+	check("ontbrekend lichaam: _lowest_ally_within(from=INF) is leeg", seren_none.is_empty())
 	# Challenge-taunt op een stoel zonder lichaam telt niet (zelfde poort als aggro).
 	arena.enemies[m]["mp_taunt"] = {"slot": 1, "until": arena._mp_tick + 9999}
 	check("ontbrekend lichaam: _mp_taunt_target vereist een levend lichaam", arena._mp_taunt_target(m) == "")
