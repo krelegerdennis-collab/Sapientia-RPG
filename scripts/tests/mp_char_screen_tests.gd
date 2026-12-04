@@ -20,6 +20,7 @@ const BuilderC := preload("res://scripts/mp/mp_party_builder.gd")
 const ScreenC := preload("res://scripts/mp/mp_character_screen.gd")
 const SheetC := preload("res://scripts/mp/mp_character_sheet.gd")
 const GameDataC := preload("res://scripts/data/game_data.gd")
+const MenuColors := preload("res://scripts/ui/menu_colors.gd")
 
 const GATE := "res://scenes/mp/archive_gate.tscn"
 const PROGRESS := "user://mp/progress.json"
@@ -166,8 +167,9 @@ func _stats_all_classes() -> void:
 	check("stats: HP/MP/ATK/DEF/MAG/MDEF/AGI = statgroei.json + gear uit de JSON, 5 klassen x lv 1/9/30; gold, level en klasse in de header", all_ok)
 	_write(UID, 9, 0, {}, null, 15 * 8 * 8)
 	var scr2 = await _screen("warrior")
-	check("stats lv 9: EXP '960/1215' en gear-bonus op ATK uit het T1-zwaard; level 9", scr2.stat_values["exp"].text == "960/1215"
-			and scr2.stat_values["atk"].text.contains("(+5)") and scr2.stat_values["level"].text == "9")
+	check("stats lv 9: EXP '960/1215', ATK is het huidige totaal (getal, zonder haakjes), level 9; geen preview-delta zolang een gedragen vak is gekozen",
+			scr2.stat_values["exp"].text == "960/1215" and scr2.stat_values["atk"].text.is_valid_int() and scr2.stat_values["level"].text == "9"
+			and not (scr2.stat_deltas["atk"] as Control).visible)
 	check("stats: negen rijen (Level, EXP, HP, MP, ATK, DEF, MAG, MDEF, AGI), geen SPD", scr2.stat_values.size() == 9
 			and ScreenC.STAT_ROWS.map(func(r): return str(r[1])) == ["Level", "EXP", "HP", "MP", "ATK", "DEF", "MAG", "MDEF", "AGI"])
 	_write(UID, 30, 0, {}, null, 99999)
@@ -183,6 +185,15 @@ func _shown_stats(scr) -> Dictionary:
 		var l := scr.stat_values[k] as Label
 		out[k] = int(l.text.split(" ")[0])
 	return out
+
+
+func _delta_of(scr, key: String) -> int:
+	var box: Control = scr.stat_deltas[key]
+	if not box.visible:
+		return 0
+	var n := int((box.get_node("Text") as Label).text)
+	var plus := (box.get_node("Sign/V") as ColorRect).visible
+	return n if plus else -n
 
 
 func _art_and_names() -> void:
@@ -230,6 +241,20 @@ func _gear_equip() -> void:
 	check("tas-cel kiezen: detailbalk vergelijkt (T2 Weapon ATK 20, equipped: ATK 5), Equip aan, cel in selected-frame",
 			scr.detail_name.text == "Gate Sword" and scr.detail_stats.text.contains("ATK 20") and scr.detail_stats.text.contains("(equipped: ATK 5)")
 			and not scr.equip_button.disabled and scr.message_text() == ScreenC.HINT_EQUIP and scr.cell_of(SWORD2).get_meta("frame") == ScreenC.CELL_SELECTED)
+	var d2: Dictionary = SheetC.slot_delta(scr.c, SWORD2)
+	var want2 := int(Rules.item(SWORD2).get("atk", 0)) - int(Rules.item(SWORD1).get("atk", 0))
+	check("preview-delta T2 vs T1: alleen ATK, en wel selected.atk - equipped.atk uit de JSON (geen eigen getallen)",
+			d2 == {"atk": want2} and want2 != 0 and _delta_of(scr, "atk") == want2 and not (scr.stat_deltas["def"] as Control).visible
+			and not (scr.stat_deltas["mdef"] as Control).visible and not (scr.stat_deltas["mag"] as Control).visible
+			and not (scr.stat_deltas["agi"] as Control).visible)
+	scr.cell_of(SWORD3).emit_signal("pressed")
+	var want3 := int(Rules.item(SWORD3).get("atk", 0)) - int(Rules.item(SWORD1).get("atk", 0))
+	check("preview-delta T3 (Rune Sword) vs T1: ATK = item-T3 - item-T1 uit de JSON, DEF/MDEF ongewijzigd (wapen heeft die stats niet)",
+			SheetC.slot_delta(scr.c, SWORD3) == {"atk": want3} and _delta_of(scr, "atk") == want3
+			and SheetC.delta_text(want3).begins_with("+") and not (scr.stat_deltas["def"] as Control).visible
+			and not (scr.stat_deltas["mdef"] as Control).visible
+			and (scr.stat_deltas["atk"].get_node("Text") as Label).get_theme_color("font_color") == MenuColors.BETTER)
+	scr.cell_of(SWORD2).emit_signal("pressed")
 	_saved_count = 0
 	scr.equip_button.emit_signal("pressed")
 	var rec: Dictionary = MpProgressC.record(UID)
@@ -238,6 +263,16 @@ func _gear_equip() -> void:
 			and (rec["equip"] as Dictionary)["wapen"] == SWORD2 and (rec["bag"] as Dictionary).has(SWORD1) and _saved_count == 1
 			and scr.slot_buttons["wapen"].get_meta("id") == SWORD2 and _slot_frame(scr, "wapen") == ScreenC.FR_SELECTED and scr.equip_button.disabled)
 	check("na het wisselen: T1 is een tas-cel, T2 niet meer", scr.cell_of(SWORD1) != null and scr.cell_of(SWORD2) == null)
+	check("na uitrusten: preview-delta weg (gedragen vak is gekozen), ATK is het nieuwe totaal",
+			not (scr.stat_deltas["atk"] as Control).visible and scr.stat_values["atk"].text.is_valid_int())
+	scr.cell_of(SWORD1).emit_signal("pressed")
+	var down := int(Rules.item(SWORD1).get("atk", 0)) - int(Rules.item(SWORD2).get("atk", 0))
+	check("preview-delta T1 vs gedragen T2: negatief, WORSE-kleur, liggend minteken (geen plus-stengel)",
+			_delta_of(scr, "atk") == down and down < 0 and SheetC.delta_text(down).begins_with("-")
+			and (scr.stat_deltas["atk"].get_node("Text") as Label).get_theme_color("font_color") == MenuColors.WORSE
+			and (scr.stat_deltas["atk"].get_node("Sign/H") as ColorRect).visible
+			and not (scr.stat_deltas["atk"].get_node("Sign/V") as ColorRect).visible)
+	scr.select_slot("wapen")
 	var key: Array = MpCharacterC.from_slot(MpProgressC.with_progress({"uid": UID, "class": "warrior"})).stat_key()["eq"]
 	check("stat-sleutel (wat host/gasten zien) bevat T2 en niet T1", key.has(SWORD2) and not key.has(SWORD1))
 	check("stats na T2: ATK = basis lv 30 + T2 (20), uit de JSON", int(_shown_stats(scr)["atk"]) == int(_expected("warrior", 30, [SWORD2, HELM1, "mp_zwaar_harnas_t1", SHIELD1])["atk"]))
@@ -391,6 +426,14 @@ func _touch_and_layout() -> void:
 	check("touch: Back en Equip zijn echte knoppen van minstens 48x26", scr.back_button is Button and scr.back_button.size.x >= 48.0 and scr.back_button.size.y >= 26.0
 			and scr.equip_button is Button and scr.equip_button.size.x >= 48.0 and scr.equip_button.size.y >= 26.0
 			and scr.back_button.custom_minimum_size.x >= 48.0 and scr.equip_button.custom_minimum_size.y >= 26.0)
+	check("Back heeft zichtbare knopstijl (niet alleen tekst): zelfde section-kader + gouden lijnen als Equip, minstens 48x26, zichtbaar",
+			scr.back_frame is NinePatchRect and scr.equip_frame is NinePatchRect
+			and scr.back_frame.texture == ScreenC.art("charscreen_section") and scr.equip_frame.texture == ScreenC.art("charscreen_section")
+			and scr.back_frame.visible and scr.back_frame.size.x >= 48.0 and scr.back_frame.size.y >= 26.0
+			and scr.back_frame.size == scr.back_button.size and scr.back_frame.position == scr.back_button.position
+			and scr.back_frame.get_child_count() >= 2
+			and scr.back_frame.get_child(0) is ColorRect and (scr.back_frame.get_child(0) as ColorRect).size.y == 1.0
+			and scr.equip_frame.get_child_count() >= 2)
 	check("opmaak volgens de SPEC: slots op 145,56 / 179,56 / 145,108 / 179,108; Back 322,9; Equip 318,174",
 			scr.slot_buttons["wapen"].position == Vector2(145, 56) and scr.slot_buttons["helm"].position == Vector2(179, 56)
 			and scr.slot_buttons["harnas"].position == Vector2(145, 108) and scr.slot_buttons["schild"].position == Vector2(179, 108)
@@ -431,8 +474,9 @@ func _layout_check(label: String, px: Vector2i, logical: Vector2i, tag: String) 
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 	var bag := {SWORD2: 1, SWORD3: 1, SWORD4: 2, SWORD5: 1, HELM2: 1, "mp_zwaar_harnas_t2": 1}
-	for i in 3:
-		bag["kind_%02d" % i] = 3
+	bag["mp_zwaar_schild_t2"] = 3
+	bag["mp_zwaar_helm_t3"] = 3
+	bag["mp_zwaar_harnas_t3"] = 3
 	_write(UID, 30, 800, bag, {"wapen": SWORD1})
 	var scr = ScreenC.new()
 	scr.slot = {"uid": UID, "name": "Hero", "class": "warrior"}
@@ -477,6 +521,9 @@ func _layout_check(label: String, px: Vector2i, logical: Vector2i, tag: String) 
 		for l in ids:
 			if (l as Label).position.x + (l as Label).size.x > (ScreenC.SECTIONS["stats"] as Rect2).end.x:
 				why = "%s statwaarde buiten de Stats-sectie" % label
+		for b in scr.stat_deltas.values():
+			if (b as Control).visible and not (ScreenC.SECTIONS["stats"] as Rect2).encloses((b as Control).get_rect()):
+				why = "%s preview-delta buiten de Stats-sectie" % label
 	await _shot_vp(vp, "charscreen_%s" % tag)
 	vp.queue_free()
 	await get_tree().process_frame

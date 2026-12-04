@@ -13,6 +13,10 @@ Opmaak volgens de ART-SPEC (`/workspace/art_mp/charscreen/SPEC.md`, 384x216, moc
   48x26), sectie **Stats** (Level, EXP, HP, MP, ATK, DEF, MAG, MDEF, AGI; gear-bonus tussen haakjes), sectie **Gear** (4 slots 28x28:
   Weapon, Helm, Armor, Shield), sectie **Bag** (5x4 cellen 26x26, max 20 soorten, x-aantal als badge) en een detailbalk met de **Equip**-knop
   (48x26). Slot of cel tikken toont het stuk (naam, tier, ATK/DEF, vergelijking met het gedragen stuk) en waarom iets niet kan.
+  De getallen in Stats zijn altijd het huidige totaal (gedragen gear). Kiest u een tas-stuk, dan verschijnt naast de stats van dát
+  vak een preview-delta = stat van het gekozen stuk minus stat van het gedragen stuk in hetzelfde vak, uit de item-data (geen eigen
+  getallen). Een wapen toont dus alleen ATK, geen DEF/MDEF. Het plusteken is getekend (ColorRect); het '+'-glyph van Dauwpixel op 8px
+  met 1 px-schaduw leek op een minteken. Back heeft hetzelfde section-kader + gouden lijnen als Equip (geen kale tekst).
   Uitrusten loopt via `MpMerchantRules.equip` (zelfde klasse- en tier-poort; het oude stuk gaat terug in de tas, dus T1 <-> T2-T5
   wisselt vrij) en slaat meteen op via `MpProgress.save_shop` (`equip`-sleutel). Niet-bezeten tiers zijn niet uit te rusten. Opslagfout:
   melding + personage terug van schijf (zoals de merchant). Signaal `saved(uid)`.
@@ -35,7 +39,7 @@ Opmaak volgens de ART-SPEC (`/workspace/art_mp/charscreen/SPEC.md`, 384x216, moc
 7. Bestandsnaam `mp_character_sheet.gd` en de namen `MpCharacterScreen`/`MpCharacterSheet` (preload, geen `class_name`).
 
 ## Touch
-Back en Equip: 48x26. Slots 28x28, tascellen 26x26 (>= TOUCH_MIN 25). Op 1280x720 is een cel 87 px, op een 411 dp-telefoon in portret
+Back en Equip: 48x26, beide met zichtbaar section-kader (niet alleen tekst). Slots 28x28, tascellen 26x26 (>= TOUCH_MIN 25). Op 1280x720 is een cel 87 px, op een 411 dp-telefoon in portret
 (schaal 411/216) ca. 49 dp. De suite controleert maten, posities en dat alles binnen de stage en het veilige gebied valt (landscape en portret).
 
 ## Art-wensen (niet gemaakt)

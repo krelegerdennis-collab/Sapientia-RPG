@@ -78,6 +78,9 @@ var class_label: Label
 var gold_label: Label
 var bag_label: Label
 var stat_values: Dictionary = {}
+var stat_deltas: Dictionary = {}
+var back_frame: NinePatchRect
+var equip_frame: NinePatchRect
 var slot_buttons: Dictionary = {}
 var cell_buttons: Array[Button] = []
 var equip_button: Button
@@ -164,6 +167,21 @@ func _patch(tex_name: String, margin: int, rect: Rect2) -> NinePatchRect:
 	return n
 
 
+## Zichtbaar knopkader (zelfde 9-slice + gouden lijnen als Equip), achter een platte knop.
+func _button_frame(rect: Rect2, node_name: String) -> NinePatchRect:
+	var frame := _patch("charscreen_section", 3, rect)
+	frame.name = node_name
+	stage.add_child(frame)
+	for yy in [rect.position.y + 2.0, rect.end.y - 3.0]:
+		var gl := ColorRect.new()
+		gl.color = GOLD2
+		gl.position = Vector2(3, yy - rect.position.y)
+		gl.size = Vector2(rect.size.x - 6.0, 1)
+		gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(gl)
+	return frame
+
+
 func _text(text: String, pos: Vector2, color: Color, size: int, width := 0.0) -> Label:
 	var l := UiMenu.label(text, color, size)
 	l.position = pos
@@ -187,7 +205,7 @@ func _build_frames() -> void:
 	line.name = "HeaderLine"
 	line.color = GOLD2
 	line.position = Vector2(16, 34)
-	line.size = Vector2(352, 1)
+	line.size = Vector2(BACK_RECT.position.x - 18.0, 1)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(line)
 	for k in SECTION_TITLES:
@@ -209,6 +227,7 @@ func _build_header() -> void:
 	bag_label = _text("", Vector2(240, 17), MenuColors.TEXT_DIM, 8)
 	bag_label.name = "BagCount"
 	stage.add_child(bag_label)
+	back_frame = _button_frame(BACK_RECT, "BackFrame")
 	back_button = _flat_button("Back", BACK_RECT)
 	back_button.name = "BackButton"
 	back_button.pressed.connect(back)
@@ -242,14 +261,47 @@ func _flat_button(text: String, rect: Rect2) -> Button:
 func _build_stats() -> void:
 	var y := STAT_ORIGIN.y
 	for row in STAT_ROWS:
+		var key := str(row[0])
 		var lab := _text(str(row[1]), Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT_DIM, 8)
 		stage.add_child(lab)
-		var val := _text("", Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT, 8, STAT_RIGHT - STAT_ORIGIN.x)
-		val.name = "Stat_" + str(row[0])
+		var val_w := (96.0 if key in Sheet.STAT_ORDER else STAT_RIGHT) - STAT_ORIGIN.x
+		var val := _text("", Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT, 8, val_w)
+		val.name = "Stat_" + key
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		stage.add_child(val)
-		stat_values[str(row[0])] = val
+		stat_values[key] = val
+		if key in Sheet.STAT_ORDER:
+			var box := Control.new()
+			box.name = "StatDelta_" + key
+			box.position = Vector2(98, y)
+			box.size = Vector2(STAT_RIGHT - 98.0, 10)
+			box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var sign := Control.new()
+			sign.name = "Sign"
+			sign.position = Vector2(0, 1)
+			sign.size = Vector2(5, 7)
+			sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sign.add_child(_bar("H", Vector2(0, 3), Vector2(5, 1), MenuColors.BETTER))
+			sign.add_child(_bar("V", Vector2(2, 1), Vector2(1, 5), MenuColors.BETTER))
+			box.add_child(sign)
+			var dlab := _text("", Vector2(6, 0), MenuColors.BETTER, 8, 22)
+			dlab.name = "Text"
+			dlab.add_theme_constant_override("shadow_offset_x", 0)
+			dlab.add_theme_constant_override("shadow_offset_y", 0)
+			box.add_child(dlab)
+			stage.add_child(box)
+			stat_deltas[key] = box
 		y += STAT_PITCH
+
+
+func _bar(name: String, pos: Vector2, size: Vector2, color: Color) -> ColorRect:
+	var r := ColorRect.new()
+	r.name = name
+	r.position = pos
+	r.size = size
+	r.color = color
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
 
 
 func _build_gear() -> void:
@@ -334,16 +386,7 @@ func _build_detail() -> void:
 	_hint_label = _text(HINT_DEFAULT, Vector2(51, 192), MenuColors.TEXT_DIM, 7, w)
 	_hint_label.name = "DetailHint"
 	stage.add_child(_hint_label)
-	var frame := _patch("charscreen_section", 3, EQUIP_RECT)
-	frame.name = "EquipFrame"
-	stage.add_child(frame)
-	for yy in [EQUIP_RECT.position.y + 2.0, EQUIP_RECT.end.y - 3.0]:
-		var gl := ColorRect.new()
-		gl.color = GOLD2
-		gl.position = Vector2(EQUIP_RECT.position.x + 3.0, yy)
-		gl.size = Vector2(EQUIP_RECT.size.x - 6.0, 1)
-		gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		stage.add_child(gl)
+	equip_frame = _button_frame(EQUIP_RECT, "EquipFrame")
 	equip_button = _flat_button("Equip", EQUIP_RECT)
 	equip_button.name = "EquipButton"
 	equip_button.pressed.connect(press_equip)
@@ -406,7 +449,7 @@ func _refresh() -> void:
 	(stat_values["exp"] as Label).text = Sheet.exp_value(c)
 	for k in ["max_hp", "max_mp", "atk", "def", "mag", "mdef", "agi"]:
 		var line: Dictionary = lines.get(k, {})
-		(stat_values[k] as Label).text = "" if line.is_empty() else Sheet.stat_value_text(line)
+		(stat_values[k] as Label).text = "" if line.is_empty() else str(int(line["value"]))
 	_refresh_selection()
 
 
@@ -455,7 +498,33 @@ func _refresh_selection() -> void:
 				ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			if int(rows[i]["count"]) > 1:
 				badge.text = "x%d" % int(rows[i]["count"])
+	_refresh_deltas()
 	_refresh_detail()
+
+
+func _refresh_deltas() -> void:
+	var d: Dictionary = {}
+	if str(selected["kind"]) == "bag":
+		d = Sheet.slot_delta(c, str(selected["id"]))
+	for k in Sheet.STAT_ORDER:
+		var box: Control = stat_deltas[k]
+		var n := int(d.get(k, 0))
+		var col := MenuColors.BETTER if n > 0 else MenuColors.WORSE
+		box.visible = n != 0
+		(box.get_node("Text") as Label).text = str(absi(n)) if n != 0 else ""
+		(box.get_node("Text") as Label).add_theme_color_override("font_color", col)
+		var sign := box.get_node("Sign") as Control
+		sign.visible = n > 0
+		for ch in sign.get_children():
+			(ch as ColorRect).color = col
+		# bij een daling: het minteken is een liggende balk (het plus-glyph is bij 8px + schaduw onleesbaar)
+		if n < 0:
+			sign.visible = true
+			(sign.get_node("H") as ColorRect).visible = true
+			(sign.get_node("V") as ColorRect).visible = false
+		else:
+			(sign.get_node("H") as ColorRect).visible = n > 0
+			(sign.get_node("V") as ColorRect).visible = n > 0
 
 
 func _refresh_detail() -> void:
