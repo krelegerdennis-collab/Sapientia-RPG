@@ -93,10 +93,12 @@ static func unpack_input(raw: PackedByteArray) -> Dictionary:
 	return out
 
 
-static func pack_snapshot(tick: int, players: Array, enemies: Array, zones: Array = [], roots: Array = [], mp_seats: Array = []) -> PackedByteArray:
+static func pack_snapshot(tick: int, players: Array, enemies: Array, zones: Array = [], roots: Array = [], mp_seats: Array = [], anim_seats: Array = []) -> PackedByteArray:
 	var buf := _pack_snapshot_version(tick, players, enemies, CODEC_VERSION, zones, roots)
-	if mp_seats.is_empty():
+	if mp_seats.is_empty() and anim_seats.is_empty():
 		return buf
+	# MP fase 9c: met een anim-staart komt het [n]-blok van mp_seats er altijd vóór (ook n = 0), zodat een oude
+	# decoder de anim-staart nooit als mp_seats leest.
 	# 5b-2 (D-3 B1): optionele MP-staart na de roots: [n] + n × [slot, meter_ticks, spell_cd]. Alleen in MP;
 	# zonder MP-stoelen geen enkel extra byte. Oudere decoders lezen na de roots niets meer en negeren hem.
 	var n := mini(mp_seats.size(), Protocol.MAX_PLAYERS)
@@ -110,11 +112,102 @@ static func pack_snapshot(tick: int, players: Array, enemies: Array, zones: Arra
 		buf[off + 1] = clampi(int(r.get("meter", 0)), 0, 255)
 		buf[off + 2] = clampi(int(r.get("spell_cd", 0)), 0, 255)
 		off += MP_SEAT_WIRE_BYTES
+	var anim_rows := anim_seats if not anim_seats.is_empty() else anim_rows_of(mp_seats)
+	if anim_rows.is_empty():
+		return buf
+	_pack_anim_tail(buf, anim_rows)
 	return buf
 
 
 ## 5b-2: bytes per MP-stoel in de optionele snapshot-staart.
 const MP_SEAT_WIRE_BYTES := 3
+
+# --- MP fase 9c: optionele anim-staart ná het mp_seats-blok (P9_INTEGRATIE.md §1.5) --------------------------------
+# Additief, zelfde patroon als HELLO-caps: VERSION_ONLINE en SNAPSHOT_CODEC_VERSION blijven 2. Decoders van vóór 9c
+# lezen na mp_seats niets meer (unpack_snapshot keerde daar terug) en negeren de staart. Zonder MP-stoelen (solo, LAN,
+# Classic) wordt hij nooit geschreven: geen enkel extra byte.
+#
+# Layout: [n] + n × [slot, act, st]   (n <= MAX_PLAYERS, ANIM_WIRE_BYTES = 3 per stoel; 4 stoelen = 13 bytes)
+#   slot  u8   0..3
+#   act   u8   bits 0-3 = actie-soort (ANIM_ACT_*; 6..15 gereserveerd = geen), bits 4-7 = volgnummer mod 16.
+#              Het volgnummer telt op bij elke nieuwe actie van de stoel (ook dezelfde soort), zodat de gast de start
+#              ziet als flank; een gemist pakket verliest niets zolang er < 16 acties tussen twee snapshots zitten.
+#   st    u8   bits 0-1 = opladen (0 = niet, 1..3 = heavy-niveau 0..2), bit 2 = Bulwark-guard actief,
+#              bit 3 = revive_channel (deze stoel kanaliseert), bits 4-6 = hurt-volgnummer mod 8 (exacte treffer),
+#              bit 7 = de laatste treffer was guard_hit (Bulwark).
+# Uitbreiden: niet de recordgrootte wijzigen (dan verschuift een 9c-decoder), maar weer een staart erachter.
+const ANIM_WIRE_BYTES := 3
+const ANIM_ACT_NONE := 0
+const ANIM_ACT_HIT1 := 1
+const ANIM_ACT_HIT2 := 2
+const ANIM_ACT_FINISHER := 3
+const ANIM_ACT_HEAVY_RELEASE := 4
+const ANIM_ACT_DODGE := 5
+const ANIM_ACT_MAX := 5
+const ANIM_SEQ_MOD := 16
+const ANIM_HURT_SEQ_MOD := 8
+const ANIM_ST_GUARD := 4
+const ANIM_ST_CHANNEL := 8
+const ANIM_ST_GUARD_HIT := 128
+
+
+## Eén anim-record als 2 bytes (act, st) uit een rij {kind, seq, charge, guard, channel, hurt_seq, guard_hit}.
+static func pack_anim_bytes(r: Dictionary) -> Vector2i:
+	var kind := int(r.get("kind", ANIM_ACT_NONE))
+	if kind < 0 or kind > ANIM_ACT_MAX:
+		kind = ANIM_ACT_NONE
+	var act := (kind & 0x0F) | ((posmod(int(r.get("seq", 0)), ANIM_SEQ_MOD) & 0x0F) << 4)
+	var st := clampi(int(r.get("charge", 0)), 0, 3)
+	if bool(r.get("guard", false)):
+		st |= ANIM_ST_GUARD
+	if bool(r.get("channel", false)):
+		st |= ANIM_ST_CHANNEL
+	st |= (posmod(int(r.get("hurt_seq", 0)), ANIM_HURT_SEQ_MOD) & 0x07) << 4
+	if bool(r.get("guard_hit", false)):
+		st |= ANIM_ST_GUARD_HIT
+	return Vector2i(act, st)
+
+
+static func unpack_anim_bytes(slot: int, act: int, st: int) -> Dictionary:
+	var kind := act & 0x0F
+	return {
+		"slot": slot,
+		"kind": kind if kind <= ANIM_ACT_MAX else ANIM_ACT_NONE,
+		"seq": (act >> 4) & 0x0F,
+		"act": act & 0xFF,
+		"charge": st & 0x03,
+		"guard": (st & ANIM_ST_GUARD) != 0,
+		"channel": (st & ANIM_ST_CHANNEL) != 0,
+		"hurt_seq": (st >> 4) & 0x07,
+		"guard_hit": (st & ANIM_ST_GUARD_HIT) != 0,
+	}
+
+
+## Host-pad: de anim-staat rijdt mee op de mp_seats-rij als optionele sleutel "anim" (SomArena._mp_wire_seats). Leeg als
+## geen enkele rij hem heeft: dan geen staart (pre-9c byte-gelijk).
+static func anim_rows_of(mp_seats: Array) -> Array:
+	var out: Array = []
+	for r in mp_seats:
+		if r is Dictionary and (r as Dictionary).has("anim"):
+			var a: Dictionary = (r["anim"] as Dictionary).duplicate()
+			a["slot"] = int(r.get("slot", 0))
+			out.append(a)
+	return out
+
+
+static func _pack_anim_tail(buf: PackedByteArray, anim_seats: Array) -> void:
+	var n := mini(anim_seats.size(), Protocol.MAX_PLAYERS)
+	var off := buf.size()
+	buf.resize(off + 1 + n * ANIM_WIRE_BYTES)
+	buf[off] = n
+	off += 1
+	for i in n:
+		var r: Dictionary = anim_seats[i]
+		var b := pack_anim_bytes(r)
+		buf[off] = clampi(int(r.get("slot", 0)), 0, Protocol.MAX_PLAYERS - 1)
+		buf[off + 1] = b.x
+		buf[off + 2] = b.y
+		off += ANIM_WIRE_BYTES
 
 
 static func pack_snapshot_v0(tick: int, players: Array, enemies: Array) -> PackedByteArray:
@@ -208,6 +301,18 @@ static func unpack_snapshot(raw: PackedByteArray) -> Dictionary:
 			mp_seats.append({"slot": int(raw[off]), "meter": int(raw[off + 1]), "spell_cd": int(raw[off + 2])})
 			off += MP_SEAT_WIRE_BYTES
 		out["mp_seats"] = mp_seats
+		# MP fase 9c: optionele anim-staart (zie ANIM_WIRE_BYTES). Alleen na een volledig mp_seats-blok; de sleutel
+		# "anim_seats" bestaat alleen als de host hem stuurde (oude host: geen sleutel = 9b-gedrag op de gast).
+		if mp_seats.size() == mc and raw.size() > off:
+			var ac := mini(int(raw[off]), Protocol.MAX_PLAYERS)
+			off += 1
+			var anim_seats: Array = []
+			for i in ac:
+				if raw.size() < off + ANIM_WIRE_BYTES:
+					break
+				anim_seats.append(unpack_anim_bytes(int(raw[off]), int(raw[off + 1]), int(raw[off + 2])))
+				off += ANIM_WIRE_BYTES
+			out["anim_seats"] = anim_seats
 	return out
 
 

@@ -61,6 +61,10 @@ const MODES_OPEN_FIELD := "modes_open"
 ## de host voor deze party kan starten (host-record + elke mens heeft "colo"). Optioneel/additief; oude clients
 ## negeren het; ontbreekt het veld (oude host), dan zijn alle Colosseum-platen op de gast dicht.
 const COLO_OPEN_FIELD := "colo_open"
+## MP fase 9c: zelfde additieve patroon in de binaire snapshot: optionele anim-staart ná het mp_seats-blok
+## ([n] + n × 3 bytes, NetCodec.ANIM_WIRE_BYTES). VERSION_ONLINE en SNAPSHOT_CODEC_VERSION blijven 2; oude decoders
+## stoppen na mp_seats en negeren hem. Alleen met MP-stoelen. Plafond per snapshot:
+const SNAPSHOT_ANIM_TAIL_MAX_BYTES := 1 + 3 * MAX_PLAYERS
 
 const JOIN_TIMEOUT_SEC := 5.0
 const JOIN_TICK_CAP_SEC := 0.1
