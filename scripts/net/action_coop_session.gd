@@ -41,6 +41,8 @@ var _peer_to_slot: Dictionary = {}
 var _tick := 0
 var _skip_arena_poll := false
 var _result_sent := false
+## Na shutdown(): geen ticks meer, ook niet in de rest van een lopende inhaal-lus of in dit frame.
+var _stopped := false
 ## M6: alleen aan als de arena een stoel-controller heeft. Anders blijft drop = stoel vrij (v1).
 var seats: RefCounted = null
 var seat_takeover := false
@@ -145,6 +147,11 @@ func set_local_cast(cast_idx: int) -> void:
 
 
 func shutdown(keep_peer: bool = true) -> void:
+	# queue_free() haalt de sessie pas aan het einde van het frame weg; de scènewissel (deferred) haalt de arena
+	# in datzelfde frame al uit de boom. Zonder dit tikte _host_frame nog een losse arena
+	# ("create_timer on null", som_enemy_read.gd begin_telegraph).
+	_stopped = true
+	set_process(false)
 	if lobby_feed and _lobby != null:
 		_lobby.unbind_gameplay()
 		_lobby = null
@@ -160,6 +167,8 @@ func shutdown(keep_peer: bool = true) -> void:
 
 
 func _process(delta: float) -> void:
+	if _stopped:
+		return
 	if _peer != null and not lobby_feed:
 		_peer.poll()
 	if not lobby_feed:
@@ -208,6 +217,9 @@ func _host_frame(delta: float) -> void:
 				_broadcast_snapshot(sim.encode_snapshot())
 		_inputs.clear()
 		poll_result()
+		# run_result (wipe) kan de sessie stoppen: de rest van de inhaal-lus tikt dan niet meer.
+		if _stopped:
+			return
 
 
 func _guest_frame(delta: float) -> void:
