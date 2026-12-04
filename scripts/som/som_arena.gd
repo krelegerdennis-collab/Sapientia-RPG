@@ -4927,8 +4927,10 @@ func apply_coop_snapshot(snap: Dictionary) -> void:
 	_coop_snap = snap
 	if coop_sim_host:
 		return
-	# MP fase 9c: host met anim-staart -> exacte hurt uit de staart; zonder (oude host) het 9b-gedrag (HP-daling).
-	var anim_tail := snap.has("anim_seats")
+	# MP fase 9c: host met anim-staart -> exacte hurt uit de staart; zonder (oude host) of met een lege
+	# anim_seats-lijst (gefilterde staart, [n=0]) het 9b-gedrag (HP-daling). Alleen een niet-lege staart
+	# zet de heuristiek uit.
+	var anim_tail := not (snap.get("anim_seats", []) as Array).is_empty()
 	_pd_tail_live = anim_tail
 	for row in snap.get("players", []):
 		var slot := int(row.get("slot", Protocol.NO_SLOT))
@@ -6084,7 +6086,7 @@ func _pd_guest_act(slot: int, body: Node2D, kind: int) -> void:
 		step = SomChainData.STEP_HIT2
 	elif kind == Codec.ANIM_ACT_FINISHER or heavy > 0:
 		step = SomChainData.STEP_FINISHER
-	var def := _attack_def(hid, step)
+	var def := _swing_anim_def(hid, step, heavy)
 	var tex := _pd_attack_tex(body, step if heavy == 0 else -1, heavy)
 	if tex == null and attack_texs.has(hid):
 		tex = attack_tex_for(hid, def)

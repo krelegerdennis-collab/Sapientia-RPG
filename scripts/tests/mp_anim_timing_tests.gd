@@ -3,6 +3,7 @@ extends Node
 ## Runner-only:  godot --path . -- --mpanimtimingtest
 ## Bestaande suites / tests.yml worden niet gewijzigd. Na de 9b-merge ook het in-run-pad:
 ## _pd_skill(bolwerk) loopt met loop_from, heavy via _swing_anim_def is 740 ms op de paper-doll-sheet.
+## Na 9c: gast-_pd_guest_act gebruikt ook 740 ms; lege anim_seats is geen staart (hurt-heuristiek blijft aan).
 
 const SomArena := preload("res://scripts/som/som_arena.gd")
 const SomChainData := preload("res://scripts/data/som_chain_data.gd")
@@ -17,6 +18,7 @@ const BuilderC := preload("res://scripts/mp/mp_party_builder.gd")
 const Session := preload("res://scripts/net/action_coop_session.gd")
 const AvatarBlob := preload("res://scripts/net/avatar_blob.gd")
 const SomSignatureData := preload("res://scripts/data/som_signature_data.gd")
+const Codec := preload("res://scripts/net/net_codec.gd")
 
 const HEAVY_MS := 740.0
 const FINISHER_MS := 890.0
@@ -50,7 +52,9 @@ func _run() -> void:
 	_loop_with_loop_from_tests()
 	_pd_anim_api_tests()
 	_pd_path_tests()
+	_pd_guest_and_tail_tests()
 	check("VERSION_ONLINE blijft 2", Protocol.VERSION_ONLINE == 2)
+	check("SNAPSHOT_CODEC_VERSION blijft 2", Protocol.SNAPSHOT_CODEC_VERSION == 2)
 	if is_instance_valid(_arena):
 		_arena.free()
 	print("RESULT %s (%d goed, %d fouten)" % ["OK" if failures == 0 else "FAIL", passes, failures])
@@ -341,7 +345,92 @@ func _pd_path_tests() -> void:
 	SomSignatureData.force_active = null
 
 
-func _pd_boot() -> Dictionary:
+func _pd_guest_and_tail_tests() -> void:
+	Settings.set_value("battle_style", Settings.BATTLE_STYLE_ACTION)
+	SomSignatureData.force_active = true
+	MpPaperdollSeatC.hold_async = true
+
+	# codec: alle rijen weggefilterd -> geen [n=0]-staart (geen anim_seats-sleutel)
+	var only_bad := Codec.pack_snapshot(1, [{"slot": 0, "x": 0, "y": 0, "face": 0, "hp": 10, "mp": 10, "flags": 0}],
+			[], [], [], [], [{"slot": 9, "kind": 1, "seq": 1}, {"slot": -3, "kind": 1, "seq": 1}])
+	var d_bad := Codec.unpack_snapshot(only_bad)
+	check("pack: alleen ongeldige slots -> geen anim_seats-sleutel (geen [n=0])", not d_bad.has("anim_seats"))
+	var no_anim := Codec.pack_snapshot(1, [{"slot": 0, "x": 0, "y": 0, "face": 0, "hp": 10, "mp": 10, "flags": 0}],
+			[], [], [], [], [])
+	check("pack: alleen ongeldige slots byte-gelijk aan geen staart", only_bad == no_anim)
+
+	var pack := _pd_boot(false)
+	var arena: SomArena = pack["arena"]
+	var av: Node2D = pack["avatar"]
+	if av == null or arena._pd_of(av) == null or arena.coop_sim_host:
+		check("9c-pad: gast-arena met paper-doll-set", false)
+		_pd_drop(pack)
+		return
+	for slot in arena._pd_seats:
+		(arena._pd_seats[slot] as MpPaperdollSeatC).force_bake()
+	arena._pd_tick()
+	var seat: MpPaperdollSeatC = arena._pd_of(av)
+	var pos := Vector2(200, 200)
+
+	# gast heavy via de staart-actie: 740 ms, paper-doll-sheet
+	_pd_clear(av)
+	arena._pd_guest_act(1, av, Codec.ANIM_ACT_HEAVY_RELEASE)
+	var hv := av.get_node_or_null("SomAttackAnim") as SomFx.Anim
+	check("9c _pd_guest_act(heavy): paper-doll heavy_release, 740 ms, hit_index 3",
+			hv != null and seat != null and hv.texture == seat.tex("heavy_release")
+			and is_equal_approx(hv.total_ms(), HEAVY_MS) and hv.hit_index == 3)
+	if hv != null:
+		hv.sim_driven = true
+		hv.step(HEAVY_MS / 1000.0 - 0.001)
+		check("9c gast-heavy: loopt nog net voor 740 ms", not hv._done)
+		hv.step(0.002)
+		check("9c gast-heavy: klaar rond 740 ms", hv._done)
+
+	_pd_clear(av)
+	arena._pd_guest_act(1, av, Codec.ANIM_ACT_FINISHER)
+	var fin := av.get_node_or_null("SomAttackAnim") as SomFx.Anim
+	check("9c _pd_guest_act(finisher): 890 ms ongewijzigd",
+			fin != null and seat != null and fin.texture == seat.tex("finisher")
+			and is_equal_approx(fin.total_ms(), FINISHER_MS) and fin.hit_index == 3)
+
+	# lege anim_seats-sleutel is geen staart: HP-daling speelt nog 9b-hurt
+	_pd_clear(av)
+	var face := SomArena._coop_face_bits(Vector2i.DOWN)
+	var row0 := {"slot": 1, "x": int(pos.x), "y": int(pos.y), "face": face, "hp": 150, "mp": 10, "flags": 200 << 8}
+	arena.apply_coop_snapshot({"players": [row0]})
+	_pd_clear(av)
+	var row1 := row0.duplicate()
+	row1["hp"] = 120
+	arena.apply_coop_snapshot({"players": [row1], "anim_seats": []})
+	var hu := av.get_node_or_null("SomHurtAnim") as SomFx.Anim
+	check("gast: lege anim_seats -> 9b hurt-heuristiek blijft aan (HP-daling)",
+			hu != null and seat != null and hu.texture == seat.tex("hurt"))
+
+	# niet-lege staart zonder hurt-volgnummer: heuristiek uit
+	_pd_clear(av)
+	var row2 := row1.duplicate()
+	row2["hp"] = 90
+	arena.apply_coop_snapshot({"players": [row2], "anim_seats": [
+			{"slot": 1, "kind": Codec.ANIM_ACT_HIT1, "seq": 1, "act": 1, "charge": 0,
+			"guard": false, "channel": false, "hurt_seq": 0, "guard_hit": false}]})
+	# eerste staart zet alleen de stand
+	arena.apply_coop_snapshot({"players": [row2], "anim_seats": [
+			{"slot": 1, "kind": Codec.ANIM_ACT_HIT1, "seq": 1, "act": 1, "charge": 0,
+			"guard": false, "channel": false, "hurt_seq": 0, "guard_hit": false}]})
+	var row3 := row2.duplicate()
+	row3["hp"] = 60
+	arena.apply_coop_snapshot({"players": [row3], "anim_seats": [
+			{"slot": 1, "kind": Codec.ANIM_ACT_HIT1, "seq": 1, "act": 1, "charge": 0,
+			"guard": false, "channel": false, "hurt_seq": 0, "guard_hit": false}]})
+	check("gast: niet-lege staart zonder hurt-seq -> geen 9b-hurt bij HP-daling",
+			av.get_node_or_null("SomHurtAnim") == null)
+
+	_pd_drop(pack)
+	MpPaperdollSeatC.hold_async = false
+	SomSignatureData.force_active = null
+
+
+func _pd_boot(host := true) -> Dictionary:
 	if GameState.in_mp():
 		GameState.exit_mp()
 	var s: MpSession = MpSessionC.new()
@@ -366,7 +455,7 @@ func _pd_boot() -> Dictionary:
 	arena.set_process(false)
 	arena.seed_rng(20261204)
 	var sess := Session.new()
-	sess.is_host = true
+	sess.is_host = host
 	add_child(sess)
 	sess.set_process(false)
 	var roster: Array = []
