@@ -1116,7 +1116,7 @@ func _heavy_release(id: String, n: Node2D, base_mult: float, lv: int) -> void:
 	last_heavy_level = lv
 	var mult := base_mult * SomHeavyData.damage_mult(lv)
 	if id == active_id:
-		swing_lock = _anim_seconds_def(id, _attack_def(id, SomChainData.STEP_FINISHER))
+		swing_lock = _anim_seconds_def(id, _swing_anim_def(id, -1, lv))
 	_swing(id, n, mult, -1, lv)
 
 
@@ -1186,6 +1186,22 @@ func _attack_def(id: String, step: int) -> Dictionary:
 	return SomChainData.anim_def(base, step, id)
 
 
+## Definitie voor _swing / swing_lock. Zware slag houdt het finisher-sheet (placeholder-textuur
+## en hit_frame 4) maar neemt het heavy_release-tempo uit MpPaperdollLook.FRAMES (740 ms, niet
+## de 890 ms van de finisher). Lege def (geen held-sheet): ongewijzigd, _anim_seconds_def valt
+## terug op SomData.ATTACK_MS.
+func _swing_anim_def(id: String, step: int, heavy := 0) -> Dictionary:
+	var def := _attack_def(id, SomChainData.STEP_FINISHER if heavy > 0 else step)
+	if heavy <= 0 or def.is_empty():
+		return def
+	var ms: Array = MpPaperdollLook.FRAMES.get("heavy_release", {}).get("ms", [])
+	if ms.is_empty():
+		return def
+	def = def.duplicate()
+	def["ms"] = ms.duplicate()
+	return def
+
+
 ## T26: laad de eigen hit2/finisher-sheets van held 'id' (SomChainData.STEP_SHEETS); ontbreekt er een: terugval.
 func _laad_step_sheets(id: String) -> void:
 	for step in [SomChainData.STEP_HIT2, SomChainData.STEP_FINISHER]:
@@ -1244,8 +1260,9 @@ func _swing(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
 	if not attack_texs.has(id) and (coop_mode or not _held_ids_nodig().has(id)):
 		_ensure_attack_sheets(id)
 	if attack_texs.has(id):
-		# zware slag: placeholder = de finisher-placeholder (TODO RPG ART: <held>_heavy.png)
-		var def := _attack_def(id, SomChainData.STEP_FINISHER if heavy > 0 else step)
+		# zware slag: textuur blijft de finisher-placeholder (TODO RPG ART: <held>_heavy.png);
+		# tempo = heavy_release (740 ms), zie _swing_anim_def.
+		var def := _swing_anim_def(id, step, heavy)
 		var tex: Texture2D = attack_tex_for(id, def)
 		if tex == null:
 			return _land(id, n, mult, step, heavy)

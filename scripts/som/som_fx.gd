@@ -549,6 +549,9 @@ class Anim extends Sprite2D:
 	var _done := false
 	## Lus (castcirkel): na het laatste frame weer van voren.
 	var loop := false
+	## Index in seq waar de lus herstart; 0 of kleiner = vanaf frame 0 (oud gedrag).
+	## Guard (loop_from 1): wind-up speelt één keer, daarna frames 1..eind.
+	var loop_from := 0
 	## true = SomArena stuurt de tijd via step() op de vaste 60 Hz-stap (treffer niet op frametijd).
 	var sim_driven := false
 
@@ -585,12 +588,34 @@ class Anim extends Sprite2D:
 				_hit()
 		if elapsed_ms >= total_ms():
 			if loop:
-				elapsed_ms = fmod(elapsed_ms, maxf(1.0, total_ms()))
-				index = 0
-				frame = int(seq[0])
+				_restart_loop()
 				return
 			finish_now()
 			queue_free()
+
+	## loop_from <= 0: exact het oude wrap (elapsed = fmod, index 0, geen extra advance).
+	func _restart_loop() -> void:
+		var from := 0
+		if loop_from > 0 and seq.size() > 0:
+			from = clampi(loop_from, 0, seq.size() - 1)
+		if from <= 0:
+			elapsed_ms = fmod(elapsed_ms, maxf(1.0, total_ms()))
+			index = 0
+			frame = int(seq[0])
+			return
+		var prefix := start_of(from)
+		var cycle := total_ms() - prefix
+		if cycle <= 0.0:
+			elapsed_ms = fmod(elapsed_ms, maxf(1.0, total_ms()))
+			index = 0
+			frame = int(seq[0])
+			return
+		elapsed_ms = prefix + fmod(elapsed_ms - prefix, cycle)
+		index = from
+		frame = int(seq[index])
+		while index < seq.size() - 1 and elapsed_ms >= start_of(index + 1):
+			index += 1
+			frame = int(seq[index])
 
 	func _andere_pose_actief() -> bool:
 		var p := get_parent()
