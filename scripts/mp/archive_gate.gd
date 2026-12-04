@@ -32,6 +32,7 @@ const CAMERA_CENTER := Vector2(192, 112)
 const MSG_MERCHANT := "The merchant isn't open yet."
 ## Fase 8: knop "Menu" (rechtsboven, onder de knoppenrij) en de menu-actie openen het personagescherm (geen bord).
 const MENU_BTN_SIZE := Vector2(44, 25)
+## Onder de knoppenrij (x-marge 2). y wordt in _build_menu_button van de rij-onderkant genomen.
 const MENU_BTN_POS := Vector2(2, 22)
 const MSG_ARCHIVIST := "The archivist has nothing for you yet."
 const COLO_BOARD_PATH := "res://assets/sprites/mp_hub/colosseum_board.png"
@@ -80,6 +81,7 @@ func _ready() -> void:
 		_camera.position = CAMERA_CENTER
 	_style_mode_panel()
 	_style_colo_panel()
+	_fit_hud_touch()
 	_build_menu_button()
 	MpHubResetC.apply_game_state()
 
@@ -256,19 +258,35 @@ func menu_button() -> Button:
 	return _menu_btn
 
 
+## Archive Gate HUD: Ready/Start/Leave minstens TOUCH_MIN hoog. Emote-knoppen blijven 18.
+## De knoppenrij groeit naar beneden; de Menu-knop schuift mee (geen overlap, bestaande suite).
+func _fit_hud_touch() -> void:
+	var h := UiTouch.TOUCH_MIN
+	for btn in [_ready_btn, _start_btn, _leave_btn]:
+		if btn != null:
+			var m: Vector2 = btn.custom_minimum_size
+			btn.custom_minimum_size = Vector2(m.x, maxf(m.y, h))
+	if _row != null:
+		_row.offset_top = 2.0
+		_row.offset_bottom = 2.0 + h
+
+
 ## "Menu"-knop in de HUD, onder de knoppenrij rechtsboven (tikvlak >= UiTouch.TOUCH_MIN, binnen het veilige gebied).
 func _build_menu_button() -> void:
 	var root := _hud.get_node_or_null("HudRoot") as Control if _hud != null else null
 	if root == null:
 		return
 	var ins := UiTouch.insets(root.get_viewport())
+	var pos := MENU_BTN_POS
+	if _row != null:
+		pos = Vector2(MENU_BTN_POS.x, _row.offset_bottom)
 	_menu_btn = _text_button("Menu", "MenuButton")
 	_menu_btn.custom_minimum_size = MENU_BTN_SIZE
 	_menu_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_menu_btn.offset_left = -(MENU_BTN_SIZE.x + MENU_BTN_POS.x + ins.z)
-	_menu_btn.offset_right = -(MENU_BTN_POS.x + ins.z)
-	_menu_btn.offset_top = MENU_BTN_POS.y + ins.y
-	_menu_btn.offset_bottom = MENU_BTN_POS.y + MENU_BTN_SIZE.y + ins.y
+	_menu_btn.offset_left = -(MENU_BTN_SIZE.x + pos.x + ins.z)
+	_menu_btn.offset_right = -(pos.x + ins.z)
+	_menu_btn.offset_top = pos.y + ins.y
+	_menu_btn.offset_bottom = pos.y + MENU_BTN_SIZE.y + ins.y
 	_menu_btn.pressed.connect(open_character)
 	_menu_btn.visible = false
 	var ic := TextureRect.new()
