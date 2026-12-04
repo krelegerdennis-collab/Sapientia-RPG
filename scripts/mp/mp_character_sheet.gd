@@ -40,6 +40,12 @@ static func stat_lines(c: MpCharacter) -> Array[Dictionary]:
 	return out
 
 
+## Alleen de waarde voor de statrij: "146 (+5)" (gear-bonus tussen haakjes) of "146".
+static func stat_value_text(line: Dictionary) -> String:
+	var b := int(line["bonus"])
+	return "%d%s" % [int(line["value"]), " (%s%d)" % ["+" if b > 0 else "", b] if b != 0 else ""]
+
+
 static func stat_text(line: Dictionary) -> String:
 	var b := int(line["bonus"])
 	return "%s %d%s" % [str(line["label"]), int(line["value"]), " (%s%d)" % ["+" if b > 0 else "", b] if b != 0 else ""]
@@ -50,6 +56,13 @@ static func exp_text(c: MpCharacter) -> String:
 	if c.level >= MpCharacterC.LEVEL_CAP:
 		return "EXP MAX"
 	return "EXP %d / %d" % [c.exp_total, GameDataC.exp_for_level(c.level + 1)]
+
+
+## "EXP-waarde" voor de statrij: "120/960" tot level 30, daarna "MAX".
+static func exp_value(c: MpCharacter) -> String:
+	if c.level >= MpCharacterC.LEVEL_CAP:
+		return "MAX"
+	return "%d/%d" % [c.exp_total, GameDataC.exp_for_level(c.level + 1)]
 
 
 ## Vakken die deze klasse gebruikt (uit de startset: Warrior heeft een schild, de rest niet), in vakvolgorde.
@@ -74,40 +87,6 @@ static func gear_stats(id: String) -> String:
 	return "  ".join(parts)
 
 
-## Uitrustingsrijen voor één vak: eerst het gedragen stuk, dan elk stuk van dit vak in de tas dat de klasse mag dragen,
-## op tier. {id, name, tier, slot, worn, can_equip}. can_equip = klasse + level-poort (Rules.can_wear); gedragen = false.
-static func gear_rows(c: MpCharacter, slot: String) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var worn := str(c.equip.get(slot, ""))
-	if worn != "":
-		out.append(_row(c, worn, true))
-	var ids: Array[String] = []
-	for k in c.bag.keys():
-		var id := str(k)
-		var it := Rules.item(id)
-		if it.is_empty() or str(it.get("slot", "")) != slot or not (c.class_id in (it["wie"] as Array)):
-			continue
-		ids.append(id)
-	ids.sort_custom(func(a, b): return _gear_less(a, b))
-	for id in ids:
-		out.append(_row(c, id, false))
-	return out
-
-
-static func _row(c: MpCharacter, id: String, worn: bool) -> Dictionary:
-	var it := Rules.item(id)
-	return {"id": id, "name": str(it.get("name", id)), "tier": int(it.get("tier", 0)), "slot": str(it.get("slot", "")),
-			"worn": worn, "can_equip": not worn and Rules.can_wear(c.class_id, c.level, id)}
-
-
-static func _gear_less(a: String, b: String) -> bool:
-	var ta := Rules.tier_of(a)
-	var tb := Rules.tier_of(b)
-	if ta != tb:
-		return ta < tb
-	return a < b
-
-
 ## Tasregels: [{id, name, count, gear, tier, slot}], gear eerst (op tier), dan de rest op id. Gedragen stukken staan niet in de tas.
 static func bag_rows(c: MpCharacter) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -126,4 +105,4 @@ static func bag_rows(c: MpCharacter) -> Array[Dictionary]:
 
 
 static func bag_text(c: MpCharacter) -> String:
-	return "Bag %d / %d kinds" % [c.bag_kinds(), MpCharacterC.BAG_MAX_KINDS]
+	return "Bag %d/%d" % [c.bag_kinds(), MpCharacterC.BAG_MAX_KINDS]

@@ -2972,3 +2972,11 @@ assets/ui/icons/mp/mp_licht_harnas_t2.png
 assets/ui/icons/mp/mp_licht_harnas_t3.png
 assets/ui/icons/mp/mp_licht_harnas_t4.png
 assets/ui/icons/mp/mp_licht_harnas_t5.png
+# MP-karakterscherm UI (RPG ART), voorstel fase 8
+assets/ui/mp_char/bag_cell.png
+assets/ui/mp_char/charscreen_panel.png
+assets/ui/mp_char/charscreen_section.png
+assets/ui/mp_char/slot_armor.png
+assets/ui/mp_char/slot_helm.png
+assets/ui/mp_char/slot_shield.png
+assets/ui/mp_char/slot_weapon.png

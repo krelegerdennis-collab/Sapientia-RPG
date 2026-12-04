@@ -1,11 +1,11 @@
 extends Node
-## MP-split fase 8: MP-personagescherm via de Menu-knop in de Archive Gate (stats, uitrusten T1 <-> T2-T5, tas <= 20 soorten).
-## Runner-only:
+## MP-split fase 8: MP-personagescherm via de Menu-knop in de Archive Gate (stats, uitrusten T1 <-> T2-T5, tas <= 20 soorten, ART-frames).
+## Runner-only (ART-SPEC assets/ui/mp_char/, 384x216):
 ##   godot --path . -- --mpcharscreentest [--shots=<map>]
 ## Dekt: Menu-knop (verborgen zonder lobby/personage, opent het scherm, geen bord, geen tweede scherm, merchant en panelen dicht,
 ## lopen stil, touch geclaimd, sluit met de lobby) + de menu-actie; de getoonde stats = P2/P3-tabel + gear uit de JSON-bestanden
 ## (onafhankelijk geparsed) voor alle klassen; uitrusten T1 <-> T2-T5 (alleen eigen stukken, andere klasse/level/volle tas/
-## opslagfout geweigerd), opslag in MpProgress, stat-sleutel en host-roster; tas 0/3/20 soorten; tikmaten; passen in
+## opslagfout geweigerd), opslag in MpProgress, stat-sleutel en host-roster; tas 0/3/20 soorten; tikmaten (Back/Equip >= 48x26, slots/cellen >= TOUCH_MIN); geen story-namen; schild uit voor niet-krijgers; ART-pngs laden; passen in
 ## 1280x720 (384x216) en portret 720x1280 (384x683); Engelse teksten; geen eigen getallen in de nieuwe scripts; solo onaangetast.
 ## Schrijft een eigen user://mp/progress.json en zet het oude bestand daarna terug. Zie docs/mp_split/PHASE8.md.
 
@@ -19,6 +19,7 @@ const MpSessionC := preload("res://scripts/mp/mp_session.gd")
 const BuilderC := preload("res://scripts/mp/mp_party_builder.gd")
 const ScreenC := preload("res://scripts/mp/mp_character_screen.gd")
 const SheetC := preload("res://scripts/mp/mp_character_sheet.gd")
+const GameDataC := preload("res://scripts/data/game_data.gd")
 
 const GATE := "res://scenes/mp/archive_gate.tscn"
 const PROGRESS := "user://mp/progress.json"
@@ -70,7 +71,9 @@ func _run() -> void:
 	_backup_progress()
 	_load_gear_json()
 	_data_and_slots()
+	_art_and_names()
 	await _stats_all_classes()
+	await _story_names()
 	await _gear_equip()
 	await _gear_edge_cases()
 	await _bag_tab()
@@ -130,7 +133,7 @@ func _data_and_slots() -> void:
 			SheetC.class_slots("warrior") == ["wapen", "schild", "helm", "harnas"]
 			and ["mage", "priest", "psytech", "archer"].all(func(k): return SheetC.class_slots(k) == ["wapen", "helm", "harnas"]))
 	check("tas: maximaal 20 soorten komt uit MpCharacter (D7)", MpCharacterC.BAG_MAX_KINDS == 20
-			and SheetC.bag_text(MpCharacterC.new()) == "Bag 0 / 20 kinds")
+			and SheetC.bag_text(MpCharacterC.new()) == "Bag 0/20")
 	check("EXP-tekst: lv 1 'EXP 0 / 15', lv 30 'EXP MAX'", SheetC.exp_text(_char("warrior", 1)) == "EXP 0 / 15"
 			and SheetC.exp_text(_char("warrior", 30)) == "EXP MAX")
 	check("label AGI (zoals de merchant), geen eigen stats-tabel in het model", SheetC.STAT_NAMES["agi"] == "AGI"
@@ -153,35 +156,60 @@ func _stats_all_classes() -> void:
 				if int(shown.get(k, -1)) != int(want[k]):
 					all_ok = false
 					bad = "%s lv%d %s: %s != %s" % [cls, lv, k, str(shown.get(k, -1)), str(want[k])]
-			var texts := _label_texts(scr)
-			if not texts.any(func(t): return t == "Gold 123g") or not scr.header.text.contains("Lv %d" % lv):
+			if scr.gold_label.text != "123g" or scr.stat_values["level"].text != str(lv) \
+					or scr.class_label.text != "%s  Lv %d" % [str(MpClassDataC.UI_CLASS[cls]), lv]:
 				all_ok = false
-				bad = "%s lv%d header/gold" % [cls, lv]
-			if not texts.any(func(t): return t.begins_with("%s  " % str(MpClassDataC.UI_CLASS[cls]))):
-				all_ok = false
-				bad = "%s lv%d class/role line" % [cls, lv]
+				bad = "%s lv%d header/gold/level" % [cls, lv]
 			_free(scr)
 	if not all_ok:
 		print("INFO  " + bad)
-	check("stats: HP/MP/ATK/DEF/MAG/MDEF/AGI = statgroei.json + gear uit de JSON, 5 klassen x lv 1/9/30; gold, level, klasse en rol", all_ok)
+	check("stats: HP/MP/ATK/DEF/MAG/MDEF/AGI = statgroei.json + gear uit de JSON, 5 klassen x lv 1/9/30; gold, level en klasse in de header", all_ok)
 	_write(UID, 9, 0, {}, null, 15 * 8 * 8)
 	var scr2 = await _screen("warrior")
-	var texts2 := _label_texts(scr2)
-	var shown2 := _shown_stats(scr2)
-	check("stats lv 9: EXP-regel '960 / 1215' en gear-bonus op ATK uit het T1-zwaard", texts2.any(func(t): return t == "Lv 9   EXP 960 / 1215")
-			and str(scr2.content.find_child("Stat_atk", true, false).text).contains("(+5)"))
-	check("stats: tabs Stats / Gear / Bag, begint op Stats", scr2.tab == ScreenC.TAB_STATS and ScreenC.TABS == ["stats", "gear", "bag"]
-			and scr2.tab_buttons.size() == 3 and shown2.size() == 7)
+	check("stats lv 9: EXP '960/1215' en gear-bonus op ATK uit het T1-zwaard; level 9", scr2.stat_values["exp"].text == "960/1215"
+			and scr2.stat_values["atk"].text.contains("(+5)") and scr2.stat_values["level"].text == "9")
+	check("stats: negen rijen (Level, EXP, HP, MP, ATK, DEF, MAG, MDEF, AGI), geen SPD", scr2.stat_values.size() == 9
+			and ScreenC.STAT_ROWS.map(func(r): return str(r[1])) == ["Level", "EXP", "HP", "MP", "ATK", "DEF", "MAG", "MDEF", "AGI"])
+	_write(UID, 30, 0, {}, null, 99999)
+	var scr3 = await _screen("warrior")
+	check("stats lv 30: EXP MAX", scr3.stat_values["exp"].text == "MAX")
+	_free(scr3)
 	_free(scr2)
 
 
 func _shown_stats(scr) -> Dictionary:
 	var out := {}
 	for k in ["max_hp", "max_mp", "atk", "def", "mag", "mdef", "agi"]:
-		var l := scr.content.find_child("Stat_" + k, true, false) as Label
-		if l != null:
-			out[k] = int(l.text.split(" ")[1])
+		var l := scr.stat_values[k] as Label
+		out[k] = int(l.text.split(" ")[0])
 	return out
+
+
+func _art_and_names() -> void:
+	var loaded := ScreenC.ART_FILES.all(func(n): return ResourceLoader.exists(ScreenC.ART % n) and ScreenC.art(n) != null)
+	check("art: alle zeven ART-bestanden (assets/ui/mp_char/) laden", loaded and ScreenC.ART_FILES.size() == 7)
+	var sizes_ok: bool = ScreenC.art("charscreen_panel").get_size() == Vector2(16, 16) and ScreenC.art("charscreen_section").get_size() == Vector2(12, 12) \
+			and ScreenC.art("bag_cell").get_size() == Vector2(78, 26) and ["slot_weapon", "slot_helm", "slot_armor", "slot_shield"].all(
+			func(n): return ScreenC.art(n).get_size() == Vector2(140, 28))
+	check("art: maten volgens de SPEC (paneel 16x16, sectie 12x12, slots 140x28 = 5 frames, tascel 78x26 = 3 frames)", sizes_ok)
+
+
+func _story_names() -> void:
+	_write(UID, 14, 800, {}, null)
+	var scr = await _screen("warrior")
+	var story: Array[String] = []
+	for h in GameDataC.HEROES:
+		story.append(str((h as Dictionary).get("name", "")))
+	check("MP-naam in de header (geen story-naam, D1): de naam is die van het personage", scr.name_label.text == "Hero" and not story.has(scr.name_label.text)
+			and not story.any(func(n): return n != "" and scr.class_label.text.contains(n)))
+	_free(scr)
+	var scr2 = ScreenC.new()
+	scr2.slot = {"uid": UID, "name": "", "class": "mage"}
+	add_child(scr2)
+	for _i in 3:
+		await get_tree().process_frame
+	check("zonder naam: klassenaam als terugval, nooit een story-naam", scr2.name_label.text == "Mage" and not story.has(scr2.name_label.text))
+	_free(scr2)
 
 
 # --- scherm: uitrusten ----------------------------------------------------------------------------
@@ -190,39 +218,38 @@ func _gear_equip() -> void:
 	_write(UID, 30, 0, {SWORD2: 1, SWORD3: 1, SWORD5: 1, "mp_mage_wapen_t2": 1}, {"wapen": SWORD1})
 	var scr = await _screen("warrior")
 	scr.saved.connect(func(_u: String) -> void: _saved_count += 1)
-	scr.show_gear()
-	await get_tree().process_frame
-	check("gear: gedragen T1 staat bovenaan (worn), eigen T2/T3/T5 uit de tas te kiezen, geen T4 (niet in bezit), geen ander-klasse stuk",
-			scr.row(SWORD1, "worn") != null and scr.row(SWORD2, "equip") != null and scr.row(SWORD3, "equip") != null
-			and scr.row(SWORD5, "equip") != null and scr.row(SWORD4) == null and scr.row("mp_mage_wapen_t2") == null)
-	check("gear: alle vier de vakken staan er (Warrior) met een koptekst",
-			["Weapon", "Shield", "Helm", "Armor"].all(func(s): return _label_texts(scr).has(s)))
-	check("gear: de rij toont naam, tier en stats uit de data", scr.row(SWORD2).text.contains("Gate Sword") and scr.row(SWORD2).text.contains("T2")
-			and scr.row(SWORD2).text.contains("ATK 20") and scr.row(SWORD1).text.contains("(worn)"))
+	check("start: weapon-slot gekozen (selected-frame), helm/armor/shield gevuld (filled)", _slot_frame(scr, "wapen") == ScreenC.FR_SELECTED
+			and _slot_frame(scr, "helm") == ScreenC.FR_FILLED and _slot_frame(scr, "harnas") == ScreenC.FR_FILLED and _slot_frame(scr, "schild") == ScreenC.FR_FILLED)
+	check("gear: gedragen T1 in het wapenslot; Equip uit (al uitgerust), detailbalk toont het stuk",
+			scr.slot_buttons["wapen"].get_meta("id") == SWORD1 and scr.equip_button.disabled and scr.detail_name.text == "Recruit Sword"
+			and scr.detail_stats.text.contains("T1") and scr.detail_stats.text.contains("ATK 5") and scr.message_text() == "Already equipped.")
+	check("bag: eigen T2/T3/T5 + het ander-klasse stuk als cellen (gear op tier, dan id), geen T4 (niet in bezit)",
+			scr.cell_of(SWORD2) != null and scr.cell_of(SWORD3) != null and scr.cell_of(SWORD5) != null and scr.cell_of(SWORD4) == null
+			and scr.cell_of("mp_mage_wapen_t2") != null and scr.cell_buttons[1].get_meta("id") == SWORD2 and scr.cell_buttons[0].get_meta("id") == "mp_mage_wapen_t2")
+	scr.cell_of(SWORD2).emit_signal("pressed")
+	check("tas-cel kiezen: detailbalk vergelijkt (T2 Weapon ATK 20, equipped: ATK 5), Equip aan, cel in selected-frame",
+			scr.detail_name.text == "Gate Sword" and scr.detail_stats.text.contains("ATK 20") and scr.detail_stats.text.contains("(equipped: ATK 5)")
+			and not scr.equip_button.disabled and scr.message_text() == ScreenC.HINT_EQUIP and scr.cell_of(SWORD2).get_meta("frame") == ScreenC.CELL_SELECTED)
 	_saved_count = 0
-	scr.row(SWORD2).emit_signal("pressed")
-	await get_tree().process_frame
+	scr.equip_button.emit_signal("pressed")
 	var rec: Dictionary = MpProgressC.record(UID)
-	check("equip T1 -> T2: uitgerust, T1 terug in de tas, melding, opgeslagen (MpProgress.equip), saved-signaal",
+	check("Equip T1 -> T2: uitgerust, T1 terug in de tas, melding, opgeslagen (MpProgress.equip), saved-signaal, wapenslot gekozen",
 			scr.c.equip["wapen"] == SWORD2 and scr.c.bag.has(SWORD1) and not scr.c.bag.has(SWORD2) and scr.last_text == "Equipped Gate Sword."
-			and (rec["equip"] as Dictionary)["wapen"] == SWORD2 and (rec["bag"] as Dictionary).has(SWORD1) and _saved_count == 1)
-	check("na het wisselen: rijen verversen (T2 worn, T1 equip-baar)", scr.row(SWORD2, "worn") != null and scr.row(SWORD1, "equip") != null)
-	check("stat-sleutel (wat host/gasten zien) bevat T2 en niet T1",
-			(MpCharacterC.from_slot(MpProgressC.with_progress({"uid": UID, "class": "warrior"})).stat_key()["eq"] as Array).has(SWORD2)
-			and not (MpCharacterC.from_slot(MpProgressC.with_progress({"uid": UID, "class": "warrior"})).stat_key()["eq"] as Array).has(SWORD1))
-	scr.show_stats()
-	await get_tree().process_frame
+			and (rec["equip"] as Dictionary)["wapen"] == SWORD2 and (rec["bag"] as Dictionary).has(SWORD1) and _saved_count == 1
+			and scr.slot_buttons["wapen"].get_meta("id") == SWORD2 and _slot_frame(scr, "wapen") == ScreenC.FR_SELECTED and scr.equip_button.disabled)
+	check("na het wisselen: T1 is een tas-cel, T2 niet meer", scr.cell_of(SWORD1) != null and scr.cell_of(SWORD2) == null)
+	var key: Array = MpCharacterC.from_slot(MpProgressC.with_progress({"uid": UID, "class": "warrior"})).stat_key()["eq"]
+	check("stat-sleutel (wat host/gasten zien) bevat T2 en niet T1", key.has(SWORD2) and not key.has(SWORD1))
 	check("stats na T2: ATK = basis lv 30 + T2 (20), uit de JSON", int(_shown_stats(scr)["atk"]) == int(_expected("warrior", 30, [SWORD2, HELM1, "mp_zwaar_harnas_t1", SHIELD1])["atk"]))
-	scr.show_gear()
 	_saved_count = 0
-	scr.row(SWORD1).emit_signal("pressed")
-	check("equip T2 -> T1 kan weer (T2 terug in de tas)", scr.c.equip["wapen"] == SWORD1 and scr.c.bag.has(SWORD2) and _saved_count == 1
+	scr.select_cell(scr.cell_buttons.find(scr.cell_of(SWORD1)))
+	scr.press_equip()
+	check("Equip T2 -> T1 kan weer (T2 terug in de tas)", scr.c.equip["wapen"] == SWORD1 and scr.c.bag.has(SWORD2) and _saved_count == 1
 			and (MpProgressC.record(UID)["equip"] as Dictionary)["wapen"] == SWORD1)
 	var chain_ok := true
 	for t in [SWORD2, SWORD3, SWORD5]:
 		scr.equip_item(t)
-		chain_ok = chain_ok and scr.c.equip["wapen"] == t and (MpProgressC.record(UID)["equip"] as Dictionary)["wapen"] == t \
-				and scr.c.bag.has(SWORD1)
+		chain_ok = chain_ok and scr.c.equip["wapen"] == t and (MpProgressC.record(UID)["equip"] as Dictionary)["wapen"] == t and scr.c.bag.has(SWORD1)
 	check("T1 <-> elke bezeten T2-T5 (T2, T3, T5): uitgerust en bewaard, T1 blijft in de tas", chain_ok)
 	_free(scr)
 	var reopened = await _screen("warrior")
@@ -231,10 +258,13 @@ func _gear_equip() -> void:
 	_free(reopened)
 
 
+func _slot_frame(scr, s: String) -> int:
+	return int(scr.slot_buttons[s].get_meta("frame"))
+
+
 func _gear_edge_cases() -> void:
 	_write(UID, 9, 0, {SWORD2: 1, SWORD3: 1, "mp_mage_wapen_t2": 1}, {"wapen": SWORD1})
 	var scr = await _screen("warrior")
-	scr.show_gear()
 	var before := FileAccess.get_file_as_string(PROGRESS)
 	var r: Dictionary = scr.equip_item(SWORD4)
 	check("niet in bezit (T4): niet uit te rusten, melding, niets gewijzigd", not bool(r["ok"]) and scr.last_text == "You don't have that."
@@ -242,12 +272,13 @@ func _gear_edge_cases() -> void:
 	r = scr.equip_item("mp_mage_wapen_t2")
 	check("ander-klasse stuk in de tas: geweigerd (Not for your class)", not bool(r["ok"]) and scr.last_text == "Not for your class."
 			and scr.c.equip["wapen"] == SWORD1 and FileAccess.get_file_as_string(PROGRESS) == before)
-	check("T3 in de tas maar lv 9 (poort lv 14): rij grijs", scr.row(SWORD3, "equip") != null and bool(scr.row(SWORD3, "equip").get_meta("greyed", false)))
-	r = scr.equip_item(SWORD3)
-	check("T3 op lv 9: geweigerd (Not at your level yet), niets gewijzigd", not bool(r["ok"]) and scr.last_text == "Not at your level yet."
+	scr.cell_of("mp_mage_wapen_t2").emit_signal("pressed")
+	check("ander-klasse cel gekozen: Equip uit, hint 'Not for your class.'", scr.equip_button.disabled and scr.message_text() == "Not for your class.")
+	scr.cell_of(SWORD3).emit_signal("pressed")
+	check("T3 in de tas maar lv 9 (poort lv 14): Equip uit, hint 'Not at your level yet.'", scr.equip_button.disabled and scr.message_text() == "Not at your level yet.")
+	r = scr.press_equip()
+	check("press_equip bij een niet-uit-te-rusten cel doet niets bij de regels: geweigerd, niets gewijzigd", not bool(r["ok"]) and scr.last_text == "Not at your level yet."
 			and scr.c.equip["wapen"] == SWORD1 and FileAccess.get_file_as_string(PROGRESS) == before)
-	scr.row(SWORD1, "worn").emit_signal("pressed")
-	check("tikken op het gedragen stuk: 'Already equipped.', niets gewijzigd", scr.message_text() == "Already equipped." and FileAccess.get_file_as_string(PROGRESS) == before)
 	r = scr.equip_item("mp_zwaar_helm_t9")
 	check("onbekend id: geweigerd", not bool(r["ok"]) and scr.c.equip["wapen"] == SWORD1)
 	_free(scr)
@@ -257,7 +288,6 @@ func _gear_edge_cases() -> void:
 		bag["fill_%02d" % i] = 1
 	_write(UID, 9, 0, bag, {"wapen": SWORD1})
 	scr = await _screen("warrior")
-	scr.show_gear()
 	var full_before := FileAccess.get_file_as_string(PROGRESS)
 	r = scr.equip_item(SWORD2)
 	check("volle tas (20 soorten, T1 zou de 21e zijn): geweigerd (Your bag is full), niets gewijzigd", not bool(r["ok"]) and scr.last_text == "Your bag is full."
@@ -266,7 +296,6 @@ func _gear_edge_cases() -> void:
 	# opslagfout: corrupt bestand -> melding, geheugen terug van schijf
 	_write(UID, 9, 0, {SWORD2: 1}, {"wapen": SWORD1})
 	scr = await _screen("warrior")
-	scr.show_gear()
 	var f := FileAccess.open(PROGRESS, FileAccess.WRITE)
 	f.store_string("{ kapot")
 	f.close()
@@ -276,16 +305,40 @@ func _gear_edge_cases() -> void:
 			not bool(r["ok"]) and str(r["reason"]) == "save_failed" and scr.last_text == "Could not save. Try again."
 			and _saved_count == saved_before and scr.c.equip["wapen"] != SWORD2)
 	_free(scr)
-	# klasse zonder schild: Mage heeft geen Shield-sectie
+	# klasse zonder schild: het schildslot blijft zichtbaar maar uit (stabiele opmaak)
 	_write(UID, 9, 0, {"mp_mage_wapen_t2": 1}, null)
 	scr = await _screen("mage")
-	scr.show_gear()
-	check("Mage: geen Shield-sectie; T2-staf in de tas uit te rusten", not _label_texts(scr).has("Shield") and _label_texts(scr).has("Helm")
-			and scr.row("mp_mage_wapen_t2", "equip") != null)
-	scr.equip_item("mp_mage_wapen_t2")
+	var shield: Button = scr.slot_buttons["schild"]
+	check("Mage: schildslot zichtbaar maar uitgeschakeld (disabled-frame), niet te kiezen, geen focus", shield.visible and shield.disabled
+			and _slot_frame(scr, "schild") == ScreenC.FR_DISABLED and shield.focus_mode == Control.FOCUS_NONE)
+	shield.emit_signal("pressed")
+	scr.select_slot("schild")
+	check("Mage: schild kiezen doet niets (selectie blijft op het wapen)", str(scr.selected["slot"]) == "wapen")
+	check("Mage: de andere drie slots zijn gewoon actief", ["wapen", "helm", "harnas"].all(func(s): return not scr.slot_buttons[s].disabled))
+	scr.cell_of("mp_mage_wapen_t2").emit_signal("pressed")
+	scr.equip_button.emit_signal("pressed")
 	check("Mage: T2 uitgerust en opgeslagen", scr.c.equip["wapen"] == "mp_mage_wapen_t2"
 			and (MpProgressC.record(UID)["equip"] as Dictionary)["wapen"] == "mp_mage_wapen_t2")
 	_free(scr)
+	var wscr = await _screen("warrior")
+	check("Warrior: schildslot actief (niet disabled)", not wscr.slot_buttons["schild"].disabled and _slot_frame(wscr, "schild") != ScreenC.FR_DISABLED)
+	_free(wscr)
+	# leeg wapenslot: generiek zwaard-silhouet (frame 0/3 van slot_weapon) voor elke klasse
+	var empties_ok := true
+	for cls in CLASSES:
+		_write(UID, 9, 0, {}, {"wapen": ""})
+		var es = ScreenC.new()
+		es.slot = {"uid": UID, "name": "E", "class": cls}
+		es.c = MpCharacterC.from_slot({"uid": UID, "class": cls, "level": 9})
+		es.c.equip["wapen"] = ""
+		add_child(es)
+		for _i in 3:
+			await get_tree().process_frame
+		var tex: AtlasTexture = (es.slot_buttons["wapen"].get_node("Frame") as TextureRect).texture
+		empties_ok = empties_ok and tex.atlas == ScreenC.art("slot_weapon") and int(tex.region.position.x) == ScreenC.FR_SELECTED_EMPTY * ScreenC.SLOT \
+				and es.detail_name.text == "Empty" and es.message_text() == ScreenC.HINT_EMPTY and es.equip_button.disabled
+		_free(es)
+	check("leeg wapenslot: voor elke klasse hetzelfde slot_weapon-silhouet (selected_empty), detailbalk 'Empty'", empties_ok)
 
 
 # --- scherm: tas ----------------------------------------------------------------------------------
@@ -293,31 +346,29 @@ func _gear_edge_cases() -> void:
 func _bag_tab() -> void:
 	_write(UID, 9, 0, {}, null)
 	var scr = await _screen("warrior")
-	scr.show_bag()
-	check("tas leeg: 'Bag 0 / 20 kinds' en 'Your bag is empty.'", _label_texts(scr).has("Bag 0 / 20 kinds") and _label_texts(scr).has("Your bag is empty.")
-			and scr.rows().is_empty())
+	check("tas leeg: 'Bag 0/20', 20 lege cellen (empty-frame), geen focus", scr.bag_label.text == "Bag 0/20" and scr.cell_buttons.size() == 20
+			and scr.cell_buttons.all(func(b): return int(b.get_meta("frame")) == ScreenC.CELL_EMPTY and b.disabled and b.focus_mode == Control.FOCUS_NONE))
 	_free(scr)
 	_write(UID, 9, 0, {SWORD2: 1, HELM2: 2, "potion_x": 5}, null)
 	scr = await _screen("warrior")
-	scr.show_bag()
-	check("tas 3 soorten: telling, rijen met aantal, gear (op tier) vóór de rest",
-			_label_texts(scr).has("Bag 3 / 20 kinds") and scr.rows().size() == 3 and scr.rows()[0].text.contains("Gate Sword x1")
-			and scr.rows()[1].text.contains("Gate Helm x2") and scr.rows()[2].text.contains("potion_x x5"))
-	scr.row(SWORD2).emit_signal("pressed")
-	check("tas: tik op gear = uitleg (tier, vak, stats, Gear-tab), niets gewijzigd", scr.message_text().contains("T2 Weapon") and scr.message_text().contains("ATK 20")
-			and scr.message_text().contains("Gear tab") and scr.c.bag.has(SWORD2))
-	scr.row("potion_x").emit_signal("pressed")
-	check("tas: een niet-gear stuk meldt 'Not equipment.'", scr.message_text() == "Not equipment.")
-	_free(scr)
+	check("tas 3 soorten: 'Bag 3/20', cellen (gear op tier eerst), x2-badge bij aantal > 1, overige cellen leeg",
+			scr.bag_label.text == "Bag 3/20" and scr.cell_buttons[0].get_meta("id") == SWORD2 and scr.cell_buttons[1].get_meta("id") == HELM2
+			and scr.cell_buttons[2].get_meta("id") == "potion_x" and scr.cell_buttons[1].get_node("Badge").text == "x2"
+			and scr.cell_buttons[0].get_node("Badge").text == "" and scr.cell_buttons[3].get_meta("frame") == ScreenC.CELL_EMPTY)
+	scr.cell_of("potion_x").emit_signal("pressed")
+	check("tas: een niet-gear stuk meldt 'Not equipment.' en Equip is uit", scr.message_text() == "Not equipment." and scr.equip_button.disabled
+			and scr.c.bag.has("potion_x"))
 	var many := {}
 	for i in 22:
 		many["kind_%02d" % i] = 1
+	_free(scr)
 	_write(UID, 9, 0, many, null)
 	scr = await _screen("warrior")
-	scr.show_bag()
-	check("tas: opgeslagen 22 soorten wordt op 20 afgekapt; scherm toont 20 rijen en 'Bag 20 / 20 kinds  (full)'", scr.c.bag_kinds() == 20
-			and scr.rows().size() == 20 and _label_texts(scr).any(func(t): return t == "Bag 20 / 20 kinds  (full)"))
+	check("tas: opgeslagen 22 soorten wordt op 20 afgekapt; 20 gevulde cellen en 'Bag 20/20'", scr.c.bag_kinds() == 20 and scr.bag_label.text == "Bag 20/20"
+			and scr.cell_buttons.all(func(b): return int(b.get_meta("frame")) != ScreenC.CELL_EMPTY))
 	check("tas: een 21e soort is niet mogelijk (model)", not scr.c.bag_add("kind_extra", 1) and scr.c.bag_kinds() == 20)
+	check("tas: raster 5 kolommen x 4 rijen, cellen op de SPEC-posities (oorsprong 226,51, pitch 28)", ScreenC.BAG_COLS * 4 == 20
+			and scr.cell_buttons[0].position == Vector2(226, 51) and scr.cell_buttons[7].position == Vector2(226 + 2 * 28, 51 + 28) and scr.cell_buttons[19].position == Vector2(226 + 4 * 28, 51 + 3 * 28))
 	_free(scr)
 
 
@@ -330,32 +381,48 @@ func _touch_and_layout() -> void:
 	_write(UID, 30, 999, bag, {"wapen": SWORD1})
 	UiTouch.insets_override = Vector4(10, 6, 12, 8)
 	var scr = await _screen("warrior")
-	var touch_ok := true
-	for t in ScreenC.TABS:
-		scr._show_tab(t)
-		await get_tree().process_frame
-		for b in scr.rows():
-			touch_ok = touch_ok and b.custom_minimum_size.y >= UiTouch.ROW_TOUCH
-	check("touch: alle rijen (Gear en Bag) >= ROW_TOUCH", touch_ok)
-	var tabs_ok := true
-	for t in ScreenC.TABS:
-		var tb: Button = scr.tab_buttons[t]
-		tabs_ok = tabs_ok and tb.is_in_group("touch_row") and UiTouch.big_enough(tb.hit_rect_global())
-	check("touch: tabs hebben een tikvlak >= TOUCH_MIN; Back-tikvlak >= TOUCH_MIN",
-			tabs_ok and scr.back_zone.size.y >= UiTouch.TOUCH_MIN and scr.back_zone.size.x >= UiTouch.TOUCH_MIN)
-	check("veilig gebied: venster en inhoud binnen de inset", is_equal_approx(scr._outer.offset_left, ScreenC.PAD_X + 10.0)
-			and is_equal_approx(scr._outer.offset_right, -(ScreenC.PAD_X + 12.0)))
-	_free(scr)
+	var slots_ok: bool = SLOT_BTNS.all(func(s): return UiTouch.big_enough(Rect2(Vector2.ZERO, scr.slot_buttons[s].size)))
+	var cells_ok: bool = scr.cell_buttons.all(func(b): return UiTouch.big_enough(Rect2(Vector2.ZERO, b.size)))
+	check("touch: slots 28x28 en tascellen 26x26 zijn >= TOUCH_MIN (25); de hele rechthoek is het raakvlak", slots_ok and cells_ok
+			and scr.slot_buttons["wapen"].size == Vector2(28, 28) and scr.cell_buttons[0].size == Vector2(26, 26))
+	var scale_ok := 26.0 * (720.0 / 216.0) >= 78.0 and 26.0 * 3.0 >= 78.0
+	check("touch: een tascel (26 eenheden) is bij schaal 3 (1152x648) 78 px en op 1280x720 87 px (>= 48 dp op een 411 dp-telefoon: 26 x 1,9 = 49 dp)", scale_ok
+			and 26.0 * (411.0 / 216.0) >= 48.0)
+	check("touch: Back en Equip zijn echte knoppen van minstens 48x26", scr.back_button is Button and scr.back_button.size.x >= 48.0 and scr.back_button.size.y >= 26.0
+			and scr.equip_button is Button and scr.equip_button.size.x >= 48.0 and scr.equip_button.size.y >= 26.0
+			and scr.back_button.custom_minimum_size.x >= 48.0 and scr.equip_button.custom_minimum_size.y >= 26.0)
+	check("opmaak volgens de SPEC: slots op 145,56 / 179,56 / 145,108 / 179,108; Back 322,9; Equip 318,174",
+			scr.slot_buttons["wapen"].position == Vector2(145, 56) and scr.slot_buttons["helm"].position == Vector2(179, 56)
+			and scr.slot_buttons["harnas"].position == Vector2(145, 108) and scr.slot_buttons["schild"].position == Vector2(179, 108)
+			and scr.back_button.position == Vector2(322, 9) and scr.equip_button.position == Vector2(318, 174))
+	var safe := Rect2(10, 6, 384 - 22, 216 - 14)
+	var inside := true
+	for b in _interactive(scr):
+		inside = inside and safe.grow(0.01).encloses(b.get_global_rect())
+	check("veilig gebied (inset 10/6/12/8): elke knop ligt binnen het veilige gebied", inside)
+	scr.back_button.emit_signal("pressed")
+	await get_tree().process_frame
+	check("Back is een knop: sluit het scherm", not is_instance_valid(scr))
 	UiTouch.insets_override = null
 	for stage in [["landscape 1280x720", Vector2i(1280, 720), LANDSCAPE, "landscape"], ["portrait 720x1280", Vector2i(720, 1280), PORTRAIT, "portrait"]]:
-		for t in ScreenC.TABS:
-			var res: Dictionary = await _layout_check(str(stage[0]), stage[1], stage[2], t, str(stage[3]))
-			check("layout %s, tab %s: header, lijst en hint binnen het scherm, geen overlap, geen horizontale overflow" % [str(stage[0]), t], bool(res["ok"]))
-			if not bool(res["ok"]):
-				print("INFO  " + str(res["why"]))
+		var res: Dictionary = await _layout_check(str(stage[0]), stage[1], stage[2], str(stage[3]))
+		check("layout %s: panel, knoppen, slots, cellen en detailbalk binnen het scherm, geen overlap tussen de vakken" % str(stage[0]), bool(res["ok"]))
+		if not bool(res["ok"]):
+			print("INFO  " + str(res["why"]))
 
 
-func _layout_check(label: String, px: Vector2i, logical: Vector2i, tab: String, tag: String) -> Dictionary:
+const SLOT_BTNS: Array[String] = ["wapen", "helm", "harnas", "schild"]
+
+
+func _interactive(scr) -> Array:
+	var out: Array = [scr.back_button, scr.equip_button]
+	for s in SLOT_BTNS:
+		out.append(scr.slot_buttons[s])
+	out.append_array(scr.cell_buttons)
+	return out
+
+
+func _layout_check(label: String, px: Vector2i, logical: Vector2i, tag: String) -> Dictionary:
 	var vp := SubViewport.new()
 	vp.size = px
 	vp.size_2d_override = logical
@@ -363,34 +430,54 @@ func _layout_check(label: String, px: Vector2i, logical: Vector2i, tab: String, 
 	vp.transparent_bg = false
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
+	var bag := {SWORD2: 1, SWORD3: 1, SWORD4: 2, SWORD5: 1, HELM2: 1, "mp_zwaar_harnas_t2": 1}
+	for i in 3:
+		bag["kind_%02d" % i] = 3
+	_write(UID, 30, 800, bag, {"wapen": SWORD1})
 	var scr = ScreenC.new()
 	scr.slot = {"uid": UID, "name": "Hero", "class": "warrior"}
 	vp.add_child(scr)
-	for _i in 4:
+	for _i in 5:
 		await get_tree().process_frame
-	scr._show_tab(tab)
+	scr.cell_of(SWORD3).emit_signal("pressed")
 	for _i in 3:
 		await get_tree().process_frame
 	var view := Rect2(Vector2.ZERO, Vector2(logical))
+	var st: Rect2 = scr.stage.get_global_rect()
 	var why := ""
-	var hr: Rect2 = scr.header_row.get_global_rect()
-	var sr: Rect2 = scr._scroll.get_global_rect()
-	var hn: Rect2 = scr.hint.get_global_rect()
-	if not view.grow(0.5).encloses(hr):
-		why = "%s header %s buiten %s" % [label, str(hr), str(view)]
-	elif not view.grow(0.5).encloses(sr):
-		why = "%s lijst %s buiten %s" % [label, str(sr), str(view)]
-	elif not view.grow(0.5).encloses(hn):
-		why = "%s hint %s buiten %s" % [label, str(hn), str(view)]
-	elif hr.end.y > sr.position.y + 1.0 or sr.end.y > hn.position.y + 1.0:
-		why = "%s overlap header/lijst/hint" % label
-	elif scr.content.get_combined_minimum_size().x > sr.size.x + 1.0:
-		why = "%s inhoud breder dan de lijst (%s > %s)" % [label, str(scr.content.get_combined_minimum_size().x), str(sr.size.x)]
+	if st.size != Vector2(384, 216):
+		why = "%s stage %s is niet 384x216" % [label, str(st)]
+	elif not view.grow(0.5).encloses(st):
+		why = "%s stage %s buiten %s" % [label, str(st), str(view)]
+	elif st.position != st.position.floor():
+		why = "%s stage niet op hele pixels: %s" % [label, str(st.position)]
 	if why == "":
-		for b in scr.tab_buttons.values():
-			if not view.grow(0.5).encloses((b as Button).get_global_rect()):
-				why = "%s tabknop buiten beeld" % label
-	await _shot_vp(vp, "charscreen_%s_%s" % [tag, tab])
+		for b in _interactive(scr):
+			if not st.grow(0.5).encloses((b as Control).get_global_rect()):
+				why = "%s knop %s buiten de stage" % [label, str(b.name)]
+	if why == "":
+		var rects: Array = []
+		for k in ScreenC.SECTIONS:
+			rects.append(ScreenC.SECTIONS[k])
+		for i in rects.size():
+			for j in range(i + 1, rects.size()):
+				if (rects[i] as Rect2).intersects(rects[j]):
+					why = "%s secties overlappen" % label
+		for s in SLOT_BTNS:
+			if not (ScreenC.SECTIONS["gear"] as Rect2).encloses(Rect2(scr.slot_buttons[s].position, scr.slot_buttons[s].size)):
+				why = "%s slot %s buiten de Gear-sectie" % [label, s]
+		for b in scr.cell_buttons:
+			if not (ScreenC.SECTIONS["bag"] as Rect2).encloses(Rect2(b.position, b.size)):
+				why = "%s cel buiten de Bag-sectie" % label
+		for s in ["detail_name", "detail_stats"]:
+			var l: Label = scr.get(s)
+			if l.position.x + l.size.x > ScreenC.EQUIP_RECT.position.x:
+				why = "%s detailtekst raakt de Equip-knop" % label
+		var ids: Array = scr.stat_values.values()
+		for l in ids:
+			if (l as Label).position.x + (l as Label).size.x > (ScreenC.SECTIONS["stats"] as Rect2).end.x:
+				why = "%s statwaarde buiten de Stats-sectie" % label
+	await _shot_vp(vp, "charscreen_%s" % tag)
 	vp.queue_free()
 	await get_tree().process_frame
 	return {"ok": why == "", "why": why}
@@ -510,7 +597,6 @@ func _gate_equip_roster() -> void:
 	gate.show_rows(lob.slots)
 	check("host-roster vooraf zonder T2", not _row_eq(lob).has(SWORD2))
 	gate.open_character()
-	gate._character.show_gear()
 	gate._character.equip_item(SWORD2)
 	check("uitrusten via het scherm: de host zet de eigen roster-stat bij (eq bevat T2, lv 9)", _row_eq(lob).has(SWORD2)
 			and int((lob.host_party_row()["stat"] as Dictionary)["lv"]) == 9)
@@ -565,19 +651,6 @@ func _texts_and_numbers() -> void:
 
 
 # --- hulpjes --------------------------------------------------------------------------------------
-
-func _label_texts(scr) -> Array:
-	var out: Array = []
-	_collect_labels(scr.content, out)
-	return out
-
-
-func _collect_labels(n: Node, out: Array) -> void:
-	for ch in n.get_children():
-		if ch is Label:
-			out.append((ch as Label).text)
-		_collect_labels(ch, out)
-
 
 func _char(class_id: String, level: int) -> MpCharacter:
 	return MpCharacterC.from_slot({"uid": UID, "class": class_id, "level": level})

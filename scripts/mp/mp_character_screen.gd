@@ -1,9 +1,12 @@
 extends "res://scripts/ui/menu_screen.gd"
-## MP-split fase 8: MP-personagescherm in de Archive Gate (touch-first, Engelse teksten). Opent via de Menu-knop, geen bord.
-## Tabs: Stats | Gear | Bag. Alleen weergave + uitrusten: de regels zitten in MpMerchantRules.equip (zelfde klasse-/tier-poort
-## als de merchant), de opslag in MpProgress.save_shop, de getallen in MpCharacterSheet (P2/P3/P4-data, geen eigen waarden).
-## Na elk geslaagd uitrusten wordt meteen opgeslagen en komt `saved(uid)`; de Archive Gate zet daarop de roster-stat bij
-## (zelfde pad als na een merchant-actie). Solo (EquipmentScreen/ItemsScreen) blijft onaangeroerd. Zie docs/mp_split/PHASE8.md.
+## MP-split fase 8: MP-personagescherm in de Archive Gate (touch-first, Engelse teksten), gebouwd op de ART-SPEC
+## (assets/ui/mp_char/, 384x216, alles op hele pixels). Opent via de Menu-knop, geen bord. Eén scherm: Stats | Gear (4 vakken) |
+## Bag (5x4 = 20 soorten), onderaan een detailbalk met Equip. In portret blijft de 384x216-opmaak in het midden staan.
+## Alleen weergave + uitrusten: de regels zitten in MpMerchantRules.equip (zelfde klasse-/tier-poort als de merchant), de opslag
+## in MpProgress.save_shop, de getallen in MpCharacterSheet (P2/P3/P4-data, geen eigen waarden). Naam = de MP-naam (geen story-naam, D1).
+## Na elk geslaagd uitrusten wordt meteen opgeslagen en komt `saved(uid)`; de Archive Gate zet daarop de roster-stat bij.
+## Tikken of focus op een vak/cel kiest het (detailbalk); Equip wisselt het gekozen tas-stuk met het gedragen stuk.
+## Solo (EquipmentScreen/ItemsScreen) blijft onaangeroerd. Zie docs/mp_split/PHASE8.md.
 
 signal saved(uid: String)
 
@@ -14,17 +17,43 @@ const MpCharacterC := preload("res://scripts/mp/mp_character.gd")
 const MpClassDataC := preload("res://scripts/mp/mp_class_data.gd")
 const Icons := preload("res://scripts/mp/mp_item_icons.gd")
 
-const TAB_STATS := "stats"
-const TAB_GEAR := "gear"
-const TAB_BAG := "bag"
-const TABS: Array[String] = [TAB_STATS, TAB_GEAR, TAB_BAG]
-const TAB_NAMES := {"stats": "Stats", "gear": "Gear", "bag": "Bag"}
-const HINTS := {
-	"stats": "Your hero as the run builds it. Back to leave.",
-	"gear": "Tap a piece to equip it. Buy more at the merchant.",
-	"bag": "Gear in your bag is equipped on the Gear tab.",
-}
-const TAB_W := 40
+const ART := "res://assets/ui/mp_char/%s.png"
+const ART_FILES: Array[String] = ["charscreen_panel", "charscreen_section", "slot_weapon", "slot_helm", "slot_armor", "slot_shield", "bag_cell"]
+## Slot-frames (x = index * SLOT) en tascel-frames (x = index * CELL) uit de ART-SPEC.
+const SLOT := 28
+const FR_EMPTY := 0
+const FR_FILLED := 1
+const FR_SELECTED := 2
+const FR_SELECTED_EMPTY := 3
+const FR_DISABLED := 4
+const CELL := 26
+const CELL_NORMAL := 0
+const CELL_EMPTY := 1
+const CELL_SELECTED := 2
+const STAGE := Vector2(384, 216)
+const PANEL := Rect2(8, 4, 368, 208)
+const SECTIONS := {"stats": Rect2(13, 37, 120, 129), "gear": Rect2(137, 37, 78, 129), "bag": Rect2(219, 37, 152, 129), "detail": Rect2(13, 168, 358, 38)}
+const SECTION_TITLES := {"stats": Vector2(20, 41), "gear": Vector2(144, 41), "bag": Vector2(226, 41)}
+const SLOT_POS := {"wapen": Vector2(145, 56), "helm": Vector2(179, 56), "harnas": Vector2(145, 108), "schild": Vector2(179, 108)}
+const SLOT_ART := {"wapen": "slot_weapon", "helm": "slot_helm", "harnas": "slot_armor", "schild": "slot_shield"}
+const SLOT_ORDER: Array[String] = ["wapen", "helm", "harnas", "schild"]
+const BAG_ORIGIN := Vector2(226, 51)
+const BAG_COLS := 5
+const BAG_PITCH := 28
+const STAT_ORIGIN := Vector2(20, 53)
+const STAT_PITCH := 12
+const STAT_RIGHT := 127.0
+const BACK_RECT := Rect2(322, 9, 48, 26)
+const EQUIP_RECT := Rect2(318, 174, 48, 26)
+const DETAIL_CELL := Vector2(18, 174)
+const GOLD4 := Color8(224, 176, 64)
+const GOLD2 := Color8(110, 62, 16)
+const INK2 := Color8(24, 20, 32)
+const HINT_EQUIP := "Tap Equip to swap. Old piece returns to bag."
+const HINT_WORN := "Already equipped."
+const HINT_EMPTY := "Empty slot. Pick a piece from your bag."
+const HINT_NO_SLOT := "Your class has no shield."
+const HINT_DEFAULT := "Tap a slot or a bag piece."
 const MSG_SAVE_FAILED := "Could not save. Try again."
 const REASONS := {
 	Rules.R_NOT_OWNED: "You don't have that.",
@@ -33,167 +62,445 @@ const REASONS := {
 	Rules.R_BAG_FULL: "Your bag is full.",
 	Rules.R_UNKNOWN: "Can't equip that.",
 }
+const STAT_ROWS := [["level", "Level"], ["exp", "EXP"], ["max_hp", "HP"], ["max_mp", "MP"], ["atk", "ATK"], ["def", "DEF"],
+		["mag", "MAG"], ["mdef", "MDEF"], ["agi", "AGI"]]
+
+static var _tex_cache: Dictionary = {}
 
 ## Slot (uid, name, class, look) van het eigen personage. Vóór add_child zetten.
 var slot: Dictionary = {}
 ## Het personage zoals de merchant het ziet (MpMerchantRules.load_character). Tests mogen het vooraf zetten.
 var c: MpCharacter = null
-var tab := TAB_STATS
 var last_text := ""
-var tab_buttons: Dictionary = {}
-var _scroll: ScrollContainer
+var stage: Control
+var name_label: Label
+var class_label: Label
+var gold_label: Label
+var bag_label: Label
+var stat_values: Dictionary = {}
+var slot_buttons: Dictionary = {}
+var cell_buttons: Array[Button] = []
+var equip_button: Button
+var detail_icon: TextureRect
+var detail_name: Label
+var detail_stats: Label
+## Gekozen: {"kind": "slot"|"bag"|"", "slot": vak, "index": cel, "id": item-id}
+var selected: Dictionary = {"kind": "", "slot": "", "index": -1, "id": ""}
+var _dim: ColorRect
 
 
 func _build() -> void:
 	if c == null:
 		c = Rules.load_character(slot)
-	_build_tabs()
-	_wrap_scroll()
-	_show_tab(TAB_STATS)
-
-
-func _build_tabs() -> void:
-	var at := back_button.get_index()
-	for t in TABS:
-		var tb := touch_row(UiMenu.button(str(TAB_NAMES[t])))
-		tb.name = "Tab_" + t
-		tb.custom_minimum_size = Vector2(TAB_W, ROW_H)
-		tb.focus_mode = Control.FOCUS_NONE
-		tb.pressed.connect(_show_tab.bind(t))
-		header_row.add_child(tb)
-		header_row.move_child(tb, at)
-		at += 1
-		tab_buttons[t] = tb
-
-
-func _wrap_scroll() -> void:
-	var outer := content.get_parent()
-	var at := content.get_index()
-	_scroll = ScrollContainer.new()
-	_scroll.name = "CharacterScroll"
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.scroll_deadzone = 6
-	_scroll.follow_focus = true
-	outer.remove_child(content)
-	content.size_flags_vertical = Control.SIZE_FILL
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(content)
-	outer.add_child(_scroll)
-	outer.move_child(_scroll, at)
-
-
-# --- tabs ------------------------------------------------------------------------------------
-
-func _show_tab(t: String) -> void:
-	tab = t
-	set_hint(str(HINTS[t]))
+	_bg.visible = false
+	_outer.visible = false
+	back_zone.visible = false
+	_dim = ColorRect.new()
+	_dim.name = "Dim"
+	_dim.color = Color(INK2.r, INK2.g, INK2.b, 0.97)
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(_dim)
+	stage = Control.new()
+	stage.name = "Stage"
+	stage.size = STAGE
+	stage.custom_minimum_size = STAGE
+	stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	root.add_child(stage)
+	root.resized.connect(_center_stage)
+	_build_frames()
+	_build_header()
+	_build_stats()
+	_build_gear()
+	_build_bag()
+	_build_detail()
+	hint = _hint_label
+	hint_text = HINT_DEFAULT
+	_center_stage()
+	_select_slot("wapen")
 	_refresh()
+	if slot_buttons["wapen"] != null:
+		(slot_buttons["wapen"] as Button).grab_focus()
 
 
-func show_stats() -> void:
-	_show_tab(TAB_STATS)
+## Het 384x216-vlak midden in het veilige gebied (portret/breed: lege rand eromheen, nooit geschaald).
+func _center_stage() -> void:
+	if stage == null:
+		return
+	var ins := UiTouchC.insets(root.get_viewport())
+	var avail := root.size - Vector2(ins.x + ins.z, ins.y + ins.w)
+	stage.position = (Vector2(ins.x, ins.y) + (avail - STAGE) / 2.0).floor()
 
 
-func show_gear() -> void:
-	_show_tab(TAB_GEAR)
+func _apply_safe_area() -> void:
+	super._apply_safe_area()
+	_center_stage()
 
 
-func show_bag() -> void:
-	_show_tab(TAB_BAG)
+static func art(name: String) -> Texture2D:
+	var p := ART % name
+	if not _tex_cache.has(p):
+		_tex_cache[p] = load(p) if ResourceLoader.exists(p) else null
+	return _tex_cache[p] as Texture2D
 
+
+static func _atlas(sheet: String, frame_w: int, frame: int) -> AtlasTexture:
+	var at := AtlasTexture.new()
+	at.atlas = art(sheet)
+	at.region = Rect2(frame * frame_w, 0, frame_w, art(sheet).get_height() if art(sheet) != null else frame_w)
+	return at
+
+
+func _patch(tex_name: String, margin: int, rect: Rect2) -> NinePatchRect:
+	var n := NinePatchRect.new()
+	n.texture = art(tex_name)
+	n.patch_margin_left = margin
+	n.patch_margin_top = margin
+	n.patch_margin_right = margin
+	n.patch_margin_bottom = margin
+	n.position = rect.position
+	n.size = rect.size
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return n
+
+
+func _text(text: String, pos: Vector2, color: Color, size: int, width := 0.0) -> Label:
+	var l := UiMenu.label(text, color, size)
+	l.position = pos
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if width > 0.0:
+		l.custom_minimum_size.x = width
+		l.size.x = width
+		l.clip_text = true
+	return l
+
+
+func _build_frames() -> void:
+	var panel := _patch("charscreen_panel", 5, PANEL)
+	panel.name = "Panel"
+	stage.add_child(panel)
+	for k in SECTIONS:
+		var s := _patch("charscreen_section", 3, SECTIONS[k])
+		s.name = "Section_" + str(k)
+		stage.add_child(s)
+	var line := ColorRect.new()
+	line.name = "HeaderLine"
+	line.color = GOLD2
+	line.position = Vector2(16, 34)
+	line.size = Vector2(352, 1)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(line)
+	for k in SECTION_TITLES:
+		var t := _text(str(k).capitalize(), SECTION_TITLES[k], GOLD4, 7)
+		t.name = "Title_" + str(k)
+		stage.add_child(t)
+
+
+func _build_header() -> void:
+	name_label = _text("", Vector2(20, 17), GOLD4, 8)
+	name_label.name = "CharName"
+	stage.add_child(name_label)
+	class_label = _text("", Vector2(20, 17), MenuColors.TEXT, 8)
+	class_label.name = "CharClass"
+	stage.add_child(class_label)
+	gold_label = _text("", Vector2(190, 17), GOLD4, 8)
+	gold_label.name = "Gold"
+	stage.add_child(gold_label)
+	bag_label = _text("", Vector2(240, 17), MenuColors.TEXT_DIM, 8)
+	bag_label.name = "BagCount"
+	stage.add_child(bag_label)
+	back_button = _flat_button("Back", BACK_RECT)
+	back_button.name = "BackButton"
+	back_button.pressed.connect(back)
+	UiSfx.tag(back_button, UiSfx.CANCEL)
+	stage.add_child(back_button)
+
+
+## Knop zonder eigen tekening: de tekst staat als Label erop, het raakvlak is de hele rechthoek.
+func _flat_button(text: String, rect: Rect2) -> Button:
+	var b := Button.new()
+	b.flat = true
+	b.position = rect.position
+	b.size = rect.size
+	b.custom_minimum_size = rect.size
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	if text != "":
+		var l := UiMenu.label(text, MenuColors.TEXT, 8)
+		l.name = "Text"
+		l.set_anchors_preset(Control.PRESET_FULL_RECT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(l)
+		b.focus_entered.connect(func() -> void: l.add_theme_color_override("font_color", GOLD4))
+		b.focus_exited.connect(func() -> void: l.add_theme_color_override("font_color", MenuColors.TEXT))
+	return b
+
+
+func _build_stats() -> void:
+	var y := STAT_ORIGIN.y
+	for row in STAT_ROWS:
+		var lab := _text(str(row[1]), Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT_DIM, 8)
+		stage.add_child(lab)
+		var val := _text("", Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT, 8, STAT_RIGHT - STAT_ORIGIN.x)
+		val.name = "Stat_" + str(row[0])
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		stage.add_child(val)
+		stat_values[str(row[0])] = val
+		y += STAT_PITCH
+
+
+func _build_gear() -> void:
+	for s in SLOT_ORDER:
+		var b := _flat_button("", Rect2(SLOT_POS[s], Vector2(SLOT, SLOT)))
+		b.name = "Slot_" + s
+		b.set_meta("slot", s)
+		var fr := TextureRect.new()
+		fr.name = "Frame"
+		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fr.size = Vector2(SLOT, SLOT)
+		b.add_child(fr)
+		var ic := TextureRect.new()
+		ic.name = "Icon"
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.position = Vector2(6, 6)
+		ic.size = Vector2(Icons.SIZE16, Icons.SIZE16)
+		b.add_child(ic)
+		var cap := _text(str(Sheet.SLOT_NAMES[s]), Vector2(-8, SLOT + 3), MenuColors.TEXT_DIM, 7, SLOT + 16)
+		cap.name = "Caption"
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_child(cap)
+		b.pressed.connect(_select_slot.bind(s))
+		b.focus_entered.connect(_select_slot.bind(s))
+		stage.add_child(b)
+		slot_buttons[s] = b
+
+
+func _build_bag() -> void:
+	for i in MpCharacterC.BAG_MAX_KINDS:
+		var pos := BAG_ORIGIN + Vector2((i % BAG_COLS) * BAG_PITCH, (i / BAG_COLS) * BAG_PITCH)
+		var b := _flat_button("", Rect2(pos, Vector2(CELL, CELL)))
+		b.name = "Cell_%d" % i
+		b.set_meta("index", i)
+		var fr := TextureRect.new()
+		fr.name = "Frame"
+		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fr.size = Vector2(CELL, CELL)
+		b.add_child(fr)
+		var ic := TextureRect.new()
+		ic.name = "Icon"
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.position = Vector2(5, 5)
+		ic.size = Vector2(Icons.SIZE16, Icons.SIZE16)
+		b.add_child(ic)
+		var badge := _text("", Vector2(CELL - 14, CELL - 10), MenuColors.TEXT, 7, 13)
+		badge.name = "Badge"
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		badge.add_theme_constant_override("outline_size", 1)
+		badge.add_theme_color_override("font_outline_color", INK2)
+		b.add_child(badge)
+		b.pressed.connect(_select_cell.bind(i))
+		b.focus_entered.connect(_select_cell.bind(i))
+		stage.add_child(b)
+		cell_buttons.append(b)
+
+
+var _hint_label: Label
+
+
+func _build_detail() -> void:
+	var cell := TextureRect.new()
+	cell.name = "DetailCell"
+	cell.texture = _atlas("bag_cell", CELL, CELL_NORMAL)
+	cell.position = DETAIL_CELL
+	cell.size = Vector2(CELL, CELL)
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(cell)
+	detail_icon = TextureRect.new()
+	detail_icon.name = "DetailIcon"
+	detail_icon.position = DETAIL_CELL + Vector2(5, 5)
+	detail_icon.size = Vector2(Icons.SIZE16, Icons.SIZE16)
+	detail_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(detail_icon)
+	var w := EQUIP_RECT.position.x - 51.0 - 6.0
+	detail_name = _text("", Vector2(51, 172), GOLD4, 8, w)
+	detail_name.name = "DetailName"
+	stage.add_child(detail_name)
+	detail_stats = _text("", Vector2(51, 182), MenuColors.TEXT, 8, w)
+	detail_stats.name = "DetailStats"
+	stage.add_child(detail_stats)
+	_hint_label = _text(HINT_DEFAULT, Vector2(51, 192), MenuColors.TEXT_DIM, 7, w)
+	_hint_label.name = "DetailHint"
+	stage.add_child(_hint_label)
+	var frame := _patch("charscreen_section", 3, EQUIP_RECT)
+	frame.name = "EquipFrame"
+	stage.add_child(frame)
+	for yy in [EQUIP_RECT.position.y + 2.0, EQUIP_RECT.end.y - 3.0]:
+		var gl := ColorRect.new()
+		gl.color = GOLD2
+		gl.position = Vector2(EQUIP_RECT.position.x + 3.0, yy)
+		gl.size = Vector2(EQUIP_RECT.size.x - 6.0, 1)
+		gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stage.add_child(gl)
+	equip_button = _flat_button("Equip", EQUIP_RECT)
+	equip_button.name = "EquipButton"
+	equip_button.pressed.connect(press_equip)
+	stage.add_child(equip_button)
+
+
+# --- selectie --------------------------------------------------------------------------------
+
+func _select_slot(s: String) -> void:
+	var b := slot_buttons.get(s) as Button
+	if b != null and b.disabled:
+		return
+	selected = {"kind": "slot", "slot": s, "index": -1, "id": str(c.equip.get(s, ""))}
+	_refresh_selection()
+
+
+func _select_cell(i: int) -> void:
+	var rows := Sheet.bag_rows(c)
+	if i < 0 or i >= rows.size():
+		return
+	selected = {"kind": "bag", "slot": str(rows[i]["slot"]), "index": i, "id": str(rows[i]["id"])}
+	_refresh_selection()
+
+
+func select_slot(s: String) -> void:
+	_select_slot(s)
+
+
+func select_cell(i: int) -> void:
+	_select_cell(i)
+
+
+## Cel (Button) van een tas-item; null als het niet in de tas ligt.
+func cell_of(id: String) -> Button:
+	var rows := Sheet.bag_rows(c)
+	for i in rows.size():
+		if str(rows[i]["id"]) == id:
+			return cell_buttons[i]
+	return null
+
+
+func _slot_for_class(s: String) -> bool:
+	return s in Sheet.class_slots(c.class_id)
+
+
+# --- verversen -------------------------------------------------------------------------------
 
 func _refresh() -> void:
-	var sv := _scroll.scroll_vertical if _scroll != null else 0
-	for t in tab_buttons:
-		var tb: Button = tab_buttons[t]
-		tb.add_theme_color_override("font_color", MenuColors.TITLE if t == tab else MenuColors.TEXT_DIM)
-		UiMenu.set_label(tb, ("[%s]" if t == tab else "%s") % str(TAB_NAMES[t]))
 	var who := c.name if c.name != "" else Sheet.class_name_of(c.class_id)
-	header.text = "%s  Lv %d" % [who, c.level]
-	for ch in content.get_children():
-		content.remove_child(ch)
-		ch.queue_free()
-	match tab:
-		TAB_GEAR:
-			_fill_gear()
-		TAB_BAG:
-			_fill_bag()
-		_:
-			_fill_stats()
-	_focus_first()
-	_restore_scroll.call_deferred(sv)
+	name_label.text = who
+	class_label.text = "%s  Lv %d" % [Sheet.class_name_of(c.class_id), c.level]
+	class_label.position.x = name_label.position.x + _text_width(name_label) + 8.0
+	gold_label.text = "%dg" % c.gold
+	bag_label.text = Sheet.bag_text(c)
+	header.text = who
+	var lines: Dictionary = {}
+	for l in Sheet.stat_lines(c):
+		lines[str(l["key"])] = l
+	(stat_values["level"] as Label).text = str(c.level)
+	(stat_values["exp"] as Label).text = Sheet.exp_value(c)
+	for k in ["max_hp", "max_mp", "atk", "def", "mag", "mdef", "agi"]:
+		var line: Dictionary = lines.get(k, {})
+		(stat_values[k] as Label).text = "" if line.is_empty() else Sheet.stat_value_text(line)
+	_refresh_selection()
 
 
-func _restore_scroll(sv: int) -> void:
-	if not is_inside_tree():
-		return
-	# Verbonden aan een methode van dit scherm: wordt het scherm ondertussen vrijgegeven, dan vervalt de verbinding vanzelf.
-	get_tree().process_frame.connect(_apply_scroll.bind(sv), CONNECT_ONE_SHOT)
+func _text_width(l: Label) -> float:
+	return l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
 
 
-func _apply_scroll(sv: int) -> void:
-	if _scroll != null and is_instance_valid(_scroll):
-		_scroll.scroll_vertical = sv
+func _refresh_selection() -> void:
+	var rows := Sheet.bag_rows(c)
+	if str(selected["kind"]) == "bag" and (int(selected["index"]) >= rows.size() or str(rows[int(selected["index"])]["id"]) != str(selected["id"])):
+		selected = {"kind": "slot", "slot": str(selected["slot"]), "index": -1, "id": str(c.equip.get(str(selected["slot"]), ""))}
+	for s in SLOT_ORDER:
+		var b: Button = slot_buttons[s]
+		var has_slot := _slot_for_class(s)
+		var id := str(c.equip.get(s, "")) if has_slot else ""
+		var sel := str(selected["kind"]) == "slot" and str(selected["slot"]) == s
+		var fr := FR_DISABLED
+		if has_slot:
+			fr = (FR_SELECTED if id != "" else FR_SELECTED_EMPTY) if sel else (FR_FILLED if id != "" else FR_EMPTY)
+		b.disabled = not has_slot
+		b.focus_mode = Control.FOCUS_ALL if has_slot else Control.FOCUS_NONE
+		b.set_meta("frame", fr)
+		b.set_meta("id", id)
+		(b.get_node("Frame") as TextureRect).texture = _atlas(str(SLOT_ART[s]), SLOT, fr)
+		var ic := b.get_node("Icon") as TextureRect
+		ic.texture = Icons.tex16(id, s) if id != "" else null
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	for i in cell_buttons.size():
+		var b: Button = cell_buttons[i]
+		var filled := i < rows.size()
+		var sel := str(selected["kind"]) == "bag" and int(selected["index"]) == i
+		var fr := CELL_SELECTED if sel else (CELL_NORMAL if filled else CELL_EMPTY)
+		b.set_meta("frame", fr)
+		b.set_meta("id", str(rows[i]["id"]) if filled else "")
+		b.disabled = not filled
+		b.focus_mode = Control.FOCUS_ALL if filled else Control.FOCUS_NONE
+		(b.get_node("Frame") as TextureRect).texture = _atlas("bag_cell", CELL, fr)
+		var ic := b.get_node("Icon") as TextureRect
+		var badge := b.get_node("Badge") as Label
+		ic.texture = null
+		badge.text = ""
+		if filled:
+			var id := str(rows[i]["id"])
+			if bool(rows[i]["gear"]):
+				ic.texture = Icons.tex16(id, str(rows[i]["slot"]))
+				ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			if int(rows[i]["count"]) > 1:
+				badge.text = "x%d" % int(rows[i]["count"])
+	_refresh_detail()
 
 
-func _focus_first() -> void:
-	for ch in content.get_children():
-		if ch is Button and (ch as Button).focus_mode != Control.FOCUS_NONE:
-			(ch as Button).grab_focus()
-			return
-
-
-# --- Stats -----------------------------------------------------------------------------------
-
-func _fill_stats() -> void:
-	var role := MpClassDataC.role(c.class_id)
-	content.add_child(UiMenu.label("%s  %s" % [Sheet.class_name_of(c.class_id), role], MenuColors.TITLE))
-	content.add_child(UiMenu.label("Lv %d   %s" % [c.level, Sheet.exp_text(c)], MenuColors.TEXT))
-	content.add_child(UiMenu.label("Gold %dg" % c.gold, MenuColors.TEXT))
-	var grid := GridContainer.new()
-	grid.name = "StatGrid"
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 3)
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for line in Sheet.stat_lines(c):
-		var l := UiMenu.label(Sheet.stat_text(line), MenuColors.TEXT)
-		l.name = "Stat_" + str(line["key"])
-		l.set_meta("stat", str(line["key"]))
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(l)
-	content.add_child(grid)
-
-
-# --- Gear ------------------------------------------------------------------------------------
-
-func _fill_gear() -> void:
-	for s in Sheet.class_slots(c.class_id):
-		content.add_child(UiMenu.label(str(Sheet.SLOT_NAMES.get(s, s)), MenuColors.TEXT_DIM))
-		var rows := Sheet.gear_rows(c, s)
-		if rows.is_empty():
-			content.add_child(UiMenu.label("  Empty", MenuColors.TEXT_DIM))
-			continue
-		for r in rows:
-			var id := str(r["id"])
-			var text := "%s  T%d  %s" % [str(r["name"]), int(r["tier"]), Sheet.gear_stats(id)]
-			var worn := bool(r["worn"])
-			if worn:
-				text += "  (worn)"
-			var b := _row(text, id, "worn" if worn else "equip")
-			if worn:
-				b.pressed.connect(func() -> void: show_message("Already equipped.", MenuColors.INFO))
-				_grey(b)
+func _refresh_detail() -> void:
+	clear_message()
+	var id := str(selected["id"])
+	var kind := str(selected["kind"])
+	var can := false
+	detail_icon.texture = null
+	if kind == "":
+		detail_name.text = ""
+		detail_stats.text = ""
+		set_hint(HINT_DEFAULT)
+	elif id == "":
+		detail_name.text = "Empty"
+		detail_stats.text = str(Sheet.SLOT_NAMES.get(str(selected["slot"]), ""))
+		set_hint(HINT_EMPTY)
+	else:
+		var it := Rules.item(id)
+		if it.is_empty():
+			detail_name.text = id
+			detail_stats.text = "Not equipment"
+			set_hint("Not equipment.")
+		else:
+			detail_icon.texture = Icons.tex16(id, str(it["slot"]))
+			detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			detail_name.text = str(it["name"])
+			var txt := "T%d %s  %s" % [int(it["tier"]), str(Sheet.SLOT_NAMES.get(str(it["slot"]), "")), Sheet.gear_stats(id)]
+			if kind == "bag":
+				var worn := str(c.equip.get(str(it["slot"]), ""))
+				txt += "  (equipped: %s)" % (Sheet.gear_stats(worn) if worn != "" else "none")
+				can = Rules.can_wear(c.class_id, c.level, id)
+				set_hint(HINT_EQUIP if can else str(REASONS[Rules.R_CLASS if not (c.class_id in (it["wie"] as Array)) else Rules.R_LEVEL]))
 			else:
-				b.pressed.connect(_on_equip.bind(id))
-				if not bool(r["can_equip"]):
-					_grey(b)
-			content.add_child(b)
+				set_hint(HINT_WORN)
+			detail_stats.text = txt
+	equip_button.disabled = not can
+	equip_button.focus_mode = Control.FOCUS_ALL if can else Control.FOCUS_NONE
+	equip_button.modulate = Color(1, 1, 1, 1.0 if can else 0.45)
 
 
-func _on_equip(id: String) -> void:
-	equip_item(id)
+## Equip-knop: het gekozen tas-stuk uitrusten.
+func press_equip() -> Dictionary:
+	if str(selected["kind"]) != "bag":
+		return {"ok": false, "reason": "nothing_selected"}
+	return equip_item(str(selected["id"]))
 
 
 ## Uitrusten uit de tas (alleen eigen stukken; niet-bezit/andere klasse/te laag level wordt geweigerd). Slaat bij succes
@@ -203,45 +510,20 @@ func equip_item(id: String) -> Dictionary:
 	if not bool(r["ok"]):
 		_say(str(REASONS.get(str(r["reason"]), "Can't do that.")), false)
 		return r
+	var slot_id := str(Rules.item(id).get("slot", ""))
 	if _persist():
+		selected = {"kind": "slot", "slot": slot_id, "index": -1, "id": id}
+		_refresh()
+		(slot_buttons[slot_id] as Button).grab_focus()
 		_say("Equipped %s." % str(Rules.item(id).get("name", id)), true)
 	else:
 		_say(MSG_SAVE_FAILED, false)
 		r = r.duplicate()
 		r["ok"] = false
 		r["reason"] = "save_failed"
-	_refresh()
+		_refresh()
 	return r
 
-
-# --- Bag -------------------------------------------------------------------------------------
-
-func _fill_bag() -> void:
-	var full := c.bag_kinds() >= MpCharacterC.BAG_MAX_KINDS
-	var l := UiMenu.label(Sheet.bag_text(c) + ("  (full)" if full else ""), MenuColors.WORSE if full else MenuColors.TEXT_DIM)
-	l.name = "BagCount"
-	content.add_child(l)
-	var rows := Sheet.bag_rows(c)
-	if rows.is_empty():
-		content.add_child(UiMenu.label("Your bag is empty.", MenuColors.TEXT_DIM))
-		return
-	for r in rows:
-		var id := str(r["id"])
-		var b := _row("%s x%d" % [str(r["name"]), int(r["count"])], id, "bag")
-		b.pressed.connect(_on_bag_row.bind(id))
-		content.add_child(b)
-
-
-func _on_bag_row(id: String) -> void:
-	var it := Rules.item(id)
-	if it.is_empty():
-		show_message("Not equipment.", MenuColors.INFO)
-		return
-	show_message("T%d %s  %s. Equip it on the Gear tab." % [int(it["tier"]), str(Sheet.SLOT_NAMES.get(str(it["slot"]), "")),
-			Sheet.gear_stats(id)], MenuColors.INFO)
-
-
-# --- opslaan en meldingen --------------------------------------------------------------------
 
 ## Zelfde opslag als de merchant: MpProgress.save_shop. Lukt dat niet, dan wordt het personage terug van schijf gelezen
 ## (de regels hadden het in het geheugen al gewijzigd).
@@ -258,36 +540,3 @@ func _say(text: String, good: bool) -> void:
 	last_text = text
 	show_message(text, MenuColors.INFO if good else MenuColors.WORSE)
 	UiSfx.play(UiSfx.COINS if good else UiSfx.ERROR)
-
-
-## Regel op tikmaat (ROW_TOUCH), 16px-icoon (categorie-icoon als het item geen eigen icoon heeft).
-func _row(text: String, id: String, kind: String) -> Button:
-	var b := UiMenu.button(text)
-	b.custom_minimum_size.y = UiTouchC.ROW_TOUCH
-	b.clip_text = true
-	b.set_meta("id", id)
-	b.set_meta("kind", kind)
-	var it := Rules.item(id)
-	var tex: Texture2D = Icons.tex16(id, str(it.get("slot", ""))) if not it.is_empty() else null
-	if tex != null:
-		b.icon = tex
-		b.expand_icon = false
-		b.add_theme_constant_override("icon_max_width", Icons.SIZE16)
-		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	return b
-
-
-## Voor tests: de rijen van het huidige tabblad.
-func rows() -> Array[Button]:
-	var out: Array[Button] = []
-	for ch in content.get_children():
-		if ch is Button and ch.has_meta("id"):
-			out.append(ch)
-	return out
-
-
-func row(id: String, kind: String = "") -> Button:
-	for b in rows():
-		if str(b.get_meta("id")) == id and (kind == "" or str(b.get_meta("kind")) == kind):
-			return b
-	return null
