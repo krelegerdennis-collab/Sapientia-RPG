@@ -291,6 +291,22 @@
       "ch": 48,
       "cols": 5,
       "rows": 1
+    },
+    "cast_swing": {
+      "w": 288,
+      "h": 192,
+      "cw": 48,
+      "ch": 48,
+      "cols": 6,
+      "rows": 4
+    },
+    "cast_bow": {
+      "w": 288,
+      "h": 192,
+      "cw": 48,
+      "ch": 48,
+      "cols": 6,
+      "rows": 4
     }
   },
   "layers": {
@@ -334,7 +350,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/schaduw.png",
           "downed": "res://assets/sprites/paperdoll/downed/schaduw.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/schaduw.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/schaduw.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/schaduw.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/schaduw.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/schaduw.png"
         }
       }
     },
@@ -379,7 +397,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/lichaam.png",
           "downed": "res://assets/sprites/paperdoll/downed/lichaam.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/lichaam.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/lichaam.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/lichaam.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/lichaam.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/lichaam.png"
         }
       }
     },
@@ -427,7 +447,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/onder_broek.png",
           "downed": "res://assets/sprites/paperdoll/downed/onder_broek.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/onder_broek.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/onder_broek.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/onder_broek.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/onder_broek.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/onder_broek.png"
         },
         "rok": {
           "walk": "res://assets/sprites/paperdoll/kaart/onder_rok.png",
@@ -461,7 +483,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/onder_rok.png",
           "downed": "res://assets/sprites/paperdoll/downed/onder_rok.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/onder_rok.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/onder_rok.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/onder_rok.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/onder_rok.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/onder_rok.png"
         },
         "korte_broek": {
           "walk": "res://assets/sprites/paperdoll/kaart/onder_korte_broek.png",
@@ -495,7 +519,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/onder_korte_broek.png",
           "downed": "res://assets/sprites/paperdoll/downed/onder_korte_broek.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/onder_korte_broek.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/onder_korte_broek.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/onder_korte_broek.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/onder_korte_broek.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/onder_korte_broek.png"
         }
       }
     },
@@ -544,7 +570,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/boven_tuniek.png",
           "downed": "res://assets/sprites/paperdoll/downed/boven_tuniek.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/boven_tuniek.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/boven_tuniek.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/boven_tuniek.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/boven_tuniek.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/boven_tuniek.png"
         },
         "mantel": {
           "walk": "res://assets/sprites/paperdoll/kaart/boven_mantel.png",
@@ -578,7 +606,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/boven_mantel.png",
           "downed": "res://assets/sprites/paperdoll/downed/boven_mantel.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/boven_mantel.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/boven_mantel.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/boven_mantel.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/boven_mantel.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/boven_mantel.png"
         },
         "harnas": {
           "walk": "res://assets/sprites/paperdoll/kaart/boven_harnas.png",
@@ -612,7 +642,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/boven_harnas.png",
           "downed": "res://assets/sprites/paperdoll/downed/boven_harnas.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/boven_harnas.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/boven_harnas.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/boven_harnas.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/boven_harnas.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/boven_harnas.png"
         },
         "gewaad": {
           "walk": "res://assets/sprites/paperdoll/kaart/boven_gewaad.png",
@@ -646,7 +678,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/boven_gewaad.png",
           "downed": "res://assets/sprites/paperdoll/downed/boven_gewaad.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/boven_gewaad.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/boven_gewaad.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/boven_gewaad.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/boven_gewaad.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/boven_gewaad.png"
         }
       }
     },
@@ -692,7 +726,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/cape.png",
           "downed": "res://assets/sprites/paperdoll/downed/cape.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/cape.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/cape.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/cape.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/cape.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/cape.png"
         }
       }
     },
@@ -743,7 +779,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_kort_achter.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_kort_achter.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_kort_achter.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_kort_achter.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_kort_achter.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_kort_achter.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_kort_achter.png"
         },
         "lang": {
           "walk": "res://assets/sprites/paperdoll/kaart/haar_lang_achter.png",
@@ -777,7 +815,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_lang_achter.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_lang_achter.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_lang_achter.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_lang_achter.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_lang_achter.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_lang_achter.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_lang_achter.png"
         },
         "staart": {
           "walk": "res://assets/sprites/paperdoll/kaart/haar_staart_achter.png",
@@ -811,7 +851,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_staart_achter.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_staart_achter.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_staart_achter.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_staart_achter.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_staart_achter.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_staart_achter.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_staart_achter.png"
         },
         "knot": {
           "walk": "res://assets/sprites/paperdoll/kaart/haar_knot_achter.png",
@@ -845,7 +887,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_knot_achter.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_knot_achter.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_knot_achter.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_knot_achter.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_knot_achter.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_knot_achter.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_knot_achter.png"
         },
         "stekel": {
           "walk": "res://assets/sprites/paperdoll/kaart/haar_stekel_achter.png",
@@ -879,7 +923,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_stekel_achter.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_stekel_achter.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_stekel_achter.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_stekel_achter.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_stekel_achter.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_stekel_achter.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_stekel_achter.png"
         },
         "krul": {
           "walk": "res://assets/sprites/paperdoll/kaart/haar_krul_achter.png",
@@ -913,7 +959,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_krul_achter.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_krul_achter.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_krul_achter.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_krul_achter.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_krul_achter.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_krul_achter.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_krul_achter.png"
         }
       }
     },
@@ -958,7 +1006,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/gezicht.png",
           "downed": "res://assets/sprites/paperdoll/downed/gezicht.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/gezicht.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/gezicht.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/gezicht.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/gezicht.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/gezicht.png"
         }
       }
     },
@@ -1009,7 +1059,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_kort_voor.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_kort_voor.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_kort_voor.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_kort_voor.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_kort_voor.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_kort_voor.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_kort_voor.png"
         },
         "lang": {
           "walk": "res://assets/sprites/paperdoll/kaart/haar_lang_voor.png",
@@ -1043,7 +1095,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_lang_voor.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_lang_voor.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_lang_voor.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_lang_voor.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_lang_voor.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_lang_voor.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_lang_voor.png"
         },
         "staart": {
           "walk": "res://assets/sprites/paperdoll/kaart/haar_staart_voor.png",
@@ -1077,7 +1131,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_staart_voor.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_staart_voor.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_staart_voor.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_staart_voor.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_staart_voor.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_staart_voor.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_staart_voor.png"
         },
         "knot": {
           "walk": "res://assets/sprites/paperdoll/kaart/haar_knot_voor.png",
@@ -1111,7 +1167,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_knot_voor.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_knot_voor.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_knot_voor.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_knot_voor.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_knot_voor.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_knot_voor.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_knot_voor.png"
         },
         "stekel": {
           "walk": "res://assets/sprites/paperdoll/kaart/haar_stekel_voor.png",
@@ -1145,7 +1203,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_stekel_voor.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_stekel_voor.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_stekel_voor.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_stekel_voor.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_stekel_voor.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_stekel_voor.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_stekel_voor.png"
         },
         "krul": {
           "walk": "res://assets/sprites/paperdoll/kaart/haar_krul_voor.png",
@@ -1179,7 +1239,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/haar_krul_voor.png",
           "downed": "res://assets/sprites/paperdoll/downed/haar_krul_voor.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/haar_krul_voor.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_krul_voor.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/haar_krul_voor.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/haar_krul_voor.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/haar_krul_voor.png"
         }
       }
     },
@@ -1227,7 +1289,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/hoofd_kap.png",
           "downed": "res://assets/sprites/paperdoll/downed/hoofd_kap.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/hoofd_kap.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/hoofd_kap.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/hoofd_kap.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/hoofd_kap.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/hoofd_kap.png"
         },
         "hoed": {
           "walk": "res://assets/sprites/paperdoll/kaart/hoofd_hoed.png",
@@ -1261,7 +1325,9 @@
           "cast_caster": "res://assets/sprites/paperdoll/cast_caster/hoofd_hoed.png",
           "downed": "res://assets/sprites/paperdoll/downed/hoofd_hoed.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/hoofd_hoed.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/hoofd_hoed.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/hoofd_hoed.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/hoofd_hoed.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/hoofd_hoed.png"
         }
       }
     },
@@ -1293,7 +1359,8 @@
           "victory_swing": "res://assets/sprites/paperdoll/victory_swing/wapen_zwaard.png",
           "downed": "res://assets/sprites/paperdoll/downed/wapen_zwaard.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/wapen_zwaard.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/wapen_zwaard.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/wapen_zwaard.png",
+          "cast_swing": "res://assets/sprites/paperdoll/cast_swing/wapen_zwaard.png"
         },
         "staf": {
           "walk": "res://assets/sprites/paperdoll/kaart/wapen_staf.png",
@@ -1367,7 +1434,8 @@
           "victory_bow": "res://assets/sprites/paperdoll/victory_bow/wapen_boog.png",
           "downed": "res://assets/sprites/paperdoll/downed/wapen_boog.png",
           "revive_channel": "res://assets/sprites/paperdoll/revive_channel/wapen_boog.png",
-          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/wapen_boog.png"
+          "revive_getup": "res://assets/sprites/paperdoll/revive_getup/wapen_boog.png",
+          "cast_bow": "res://assets/sprites/paperdoll/cast_bow/wapen_boog.png"
         }
       }
     }
