@@ -2976,3 +2976,11 @@ assets/ui/icons/mp/mp_licht_harnas_t5.png
 assets/sprites/som/combat/orion_attack.png
 assets/sprites/som/combat/orion_attack2.png
 assets/sprites/som/combat/orion_finisher.png
+# MP-karakterscherm UI (RPG ART), voorstel fase 8
+assets/ui/mp_char/bag_cell.png
+assets/ui/mp_char/charscreen_panel.png
+assets/ui/mp_char/charscreen_section.png
+assets/ui/mp_char/slot_armor.png
+assets/ui/mp_char/slot_helm.png
+assets/ui/mp_char/slot_shield.png
+assets/ui/mp_char/slot_weapon.png
