@@ -40,12 +40,6 @@ static func stat_lines(c: MpCharacter) -> Array[Dictionary]:
 	return out
 
 
-## Alleen de waarde voor de statrij: "146" of "146 (+5)" (bonus tussen haakjes).
-static func stat_value_text(line: Dictionary) -> String:
-	var b := int(line["bonus"])
-	return "%d%s" % [int(line["value"]), " (%s%d)" % ["+" if b > 0 else "", b] if b != 0 else ""]
-
-
 ## Preview-delta bij een gekozen tas-stuk: {stat: nieuw - gedragen} voor hetzelfde vak, alleen stats
 ## die in de item-data van een van beide stukken niet-nul zijn. Leeg als het geen gear is.
 ## Getallen komen uit MpMerchantRules.item (startwapens.json / merchant_gear.json), geen eigen waarden.
@@ -67,11 +61,6 @@ static func delta_text(d: int) -> String:
 	if d == 0:
 		return ""
 	return "%s%d" % ["+" if d > 0 else "", d]
-
-
-static func stat_text(line: Dictionary) -> String:
-	var b := int(line["bonus"])
-	return "%s %d%s" % [str(line["label"]), int(line["value"]), " (%s%d)" % ["+" if b > 0 else "", b] if b != 0 else ""]
 
 
 ## EXP-regel: "EXP 120 / 240" tot level 30, daarna "EXP MAX" (EXP boven de cap vervalt, P2/D15).
