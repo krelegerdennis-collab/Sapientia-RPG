@@ -3001,3 +3001,7 @@ assets/ui/mp_char/stat_level.png
 assets/ui/mp_char/stat_mag.png
 assets/ui/mp_char/stat_mdef.png
 assets/ui/mp_char/stat_mp.png
+# MP hub interact-cue (RPG ART, RAAD-19 option B): floor pad + corner brackets
+assets/ui/mp_hub/interact_pad_active.png
+assets/ui/mp_hub/interact_pad_range.png
+assets/ui/mp_hub/interact_brackets.png

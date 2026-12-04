@@ -47,6 +47,27 @@ const COLO_POINT := Vector2(340, 64)
 ## het dichtstbijzijnde doel. Bij gelijke afstand geldt deze volgorde (de
 ## oude first-match-keten).
 const INTERACT_TARGETS: Array[String] = ["gate", "colo", "merchant", "archivist"]
+## RAAD-19 option B: floor pads + corner brackets for Colosseum and archivist only.
+const CUE_PAD_ACTIVE_PATH := "res://assets/ui/mp_hub/interact_pad_active.png"
+const CUE_PAD_RANGE_PATH := "res://assets/ui/mp_hub/interact_pad_range.png"
+const CUE_BRACKET_PATH := "res://assets/ui/mp_hub/interact_brackets.png"
+const CUE_PAD_SIZE := Vector2(24, 12)
+const CUE_PAD_FRAMES := 4
+const CUE_PAD_FRAME_MS := 160
+## Top-left of the 24x12 pad. Archivaris: default formula anchor-(12,6). Colosseum: SPEC offset (12,0) so the pad sits on the wood at (328, 64), not on the platform lip.
+const CUE_PAD_POS := {
+	"colo": Vector2(328, 64),
+	"archivist": Vector2(284, 110),
+}
+## Target boxes [x0,y0,x1,y1) exclusive, room px. Brackets use inset 2.
+const CUE_BOX := {
+	"colo": Rect2(320, 16, 32, 32),
+	"archivist": Rect2(272, 58, 48, 48),
+}
+const CUE_BRACKET_CELL := 12
+const CUE_BRACKET_INSET := 2
+const CUE_BRACKET_CORNERS: Array[String] = ["tl", "tr", "bl", "br"]
+const CUE_KINDS: Array[String] = ["colo", "archivist"]
 const COLO_MODES: Array[String] = ["easy", "normal", "hard"]
 const MSG_COLO_LOCKED := "The Colosseum is locked."
 const MSG_COLO_GUEST := "The host picks the circuit."
@@ -75,6 +96,11 @@ var _colo_lock: Sprite2D
 var _merchant: Node
 var _character: Node
 var _menu_btn: Button
+var _cue_pads: Dictionary = {}
+var _cue_brackets: Dictionary = {}
+var _cue_prev: Dictionary = {}
+var _pad_pulse_acc := 0.0
+var _pad_pulse_frame := 0
 
 
 func _ready() -> void:
@@ -93,6 +119,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_tick_anims(delta)
+	_sync_interact_cues(delta)
 	if (merchant_open() or character_open()) and (lobby == null or lobby.phase != LanLobby.Phase.IN):
 		close_merchant()
 		close_character()
@@ -446,6 +473,7 @@ func _build_room() -> void:
 	_place_props()
 	_place_colo_board()
 	_place_npcs()
+	_place_interact_cues()
 	var board := get_node_or_null("Objects/BordWarp") as Node2D
 	if board != null:
 		board.position = GATE_POINT
@@ -883,3 +911,176 @@ func _on_colo_pressed(mode: String) -> void:
 	if not press_start_colo(mode):
 		_last_notice_kind = "colo_wait"
 		show_notice(MSG_COLO_WAIT)
+
+
+# --- Interact-cues (RAAD-19 option B) ----------------------------------------
+
+## "none" / "in_range" / "active" for Colosseum or archivist. Uses interact_target; does not change it.
+func cue_state(kind: String, at: Vector2 = Vector2.INF) -> String:
+	if at == Vector2.INF:
+		var body := local_body()
+		if body == null:
+			return "none"
+		at = body.position
+	var active := interact_target(at)
+	return _cue_state_for(kind, at, active)
+
+
+func cue_pad_pos(kind: String) -> Vector2:
+	return CUE_PAD_POS[kind] if CUE_PAD_POS.has(kind) else Vector2.INF
+
+
+func cue_box(kind: String) -> Rect2:
+	return CUE_BOX[kind] if CUE_BOX.has(kind) else Rect2()
+
+
+func cue_bracket_corner_pos(kind: String, corner: String) -> Vector2:
+	if not CUE_BOX.has(kind):
+		return Vector2.INF
+	var box: Rect2 = CUE_BOX[kind]
+	var x0 := box.position.x
+	var y0 := box.position.y
+	var x1 := box.end.x
+	var y1 := box.end.y
+	var cell := float(CUE_BRACKET_CELL)
+	var inset := float(CUE_BRACKET_INSET)
+	match corner:
+		"tl":
+			return Vector2(x0 - inset, y0 - inset)
+		"tr":
+			return Vector2(x1 - cell + inset, y0 - inset)
+		"bl":
+			return Vector2(x0 - inset, y1 - cell + inset)
+		"br":
+			return Vector2(x1 - cell + inset, y1 - cell + inset)
+		_:
+			return Vector2.INF
+
+
+func cue_pad(kind: String) -> Sprite2D:
+	return _cue_pads.get(kind) as Sprite2D
+
+
+func cue_bracket(kind: String, corner: String) -> Sprite2D:
+	return _cue_brackets.get("%s_%s" % [kind, corner]) as Sprite2D
+
+
+func sync_interact_cues(delta: float = 0.0) -> void:
+	_sync_interact_cues(delta)
+
+
+func _cue_state_for(kind: String, at: Vector2, active: String) -> String:
+	if not (kind in CUE_KINDS) or at == Vector2.INF:
+		return "none"
+	if at.distance_to(interact_anchor(kind)) > BOARD_REACH:
+		return "none"
+	if active == kind:
+		return "active"
+	return "in_range"
+
+
+func _place_interact_cues() -> void:
+	if not _cue_pads.is_empty():
+		return
+	var floor := get_node_or_null("FloorCues") as Node2D
+	if floor == null:
+		floor = Node2D.new()
+		floor.name = "FloorCues"
+		add_child(floor)
+		var objects_ref := get_node_or_null("Objects")
+		if objects_ref != null:
+			move_child(floor, objects_ref.get_index())
+	var pad_active := _load_tex(CUE_PAD_ACTIVE_PATH)
+	var pad_range := _load_tex(CUE_PAD_RANGE_PATH)
+	var brackets := _load_tex(CUE_BRACKET_PATH)
+	for kind in CUE_KINDS:
+		var pad := Sprite2D.new()
+		pad.name = "CuePad_%s" % kind
+		pad.centered = false
+		pad.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pad.position = cue_pad_pos(kind)
+		pad.visible = false
+		pad.set_meta("tex_active", pad_active)
+		pad.set_meta("tex_range", pad_range)
+		floor.add_child(pad)
+		_cue_pads[kind] = pad
+		var i := 0
+		for corner in CUE_BRACKET_CORNERS:
+			var top_left := cue_bracket_corner_pos(kind, corner)
+			var spr := Sprite2D.new()
+			spr.name = "CueBracket_%s_%s" % [kind, corner]
+			spr.centered = false
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.texture = brackets
+			spr.hframes = CUE_BRACKET_CORNERS.size()
+			spr.vframes = 1
+			spr.frame = i
+			# position.y is the corner bottom so y-sort uses sort_y = corner.y + 12
+			spr.position = Vector2(top_left.x, top_left.y + float(CUE_BRACKET_CELL))
+			spr.offset = Vector2(0, -float(CUE_BRACKET_CELL))
+			spr.visible = false
+			var objects := get_node_or_null("Objects") as Node2D
+			if objects != null:
+				objects.add_child(spr)
+			else:
+				floor.add_child(spr)
+			_cue_brackets["%s_%s" % [kind, corner]] = spr
+			i += 1
+	_sync_interact_cues(0.0)
+
+
+func _apply_cue(kind: String, state: String, entered: bool) -> void:
+	var pad := cue_pad(kind)
+	if pad == null:
+		return
+	var show_pad := state != "none"
+	pad.visible = show_pad
+	if state == "active":
+		var tex: Texture2D = pad.get_meta("tex_active")
+		pad.texture = tex
+		pad.hframes = CUE_PAD_FRAMES
+		pad.vframes = 1
+		if entered:
+			pad.frame = 0
+		else:
+			pad.frame = _pad_pulse_frame
+	elif state == "in_range":
+		pad.frame = 0
+		pad.hframes = 1
+		pad.vframes = 1
+		pad.texture = pad.get_meta("tex_range")
+	var show_brackets := state == "active"
+	for corner in CUE_BRACKET_CORNERS:
+		var spr := cue_bracket(kind, corner)
+		if spr != null:
+			spr.visible = show_brackets
+
+
+func _sync_interact_cues(delta: float) -> void:
+	var body := local_body()
+	var at := body.position if body != null else Vector2.INF
+	var active := "" if at == Vector2.INF else interact_target(at)
+	var any_active := false
+	for kind in CUE_KINDS:
+		var state := _cue_state_for(kind, at, active)
+		var prev := str(_cue_prev.get(kind, ""))
+		if state == "active" and prev != "active":
+			_pad_pulse_acc = 0.0
+			_pad_pulse_frame = 0
+		_apply_cue(kind, state, prev != state)
+		if state == "active":
+			any_active = true
+		_cue_prev[kind] = state
+	if any_active:
+		_pad_pulse_acc += delta * 1000.0
+		while _pad_pulse_acc >= float(CUE_PAD_FRAME_MS):
+			_pad_pulse_acc -= float(CUE_PAD_FRAME_MS)
+			_pad_pulse_frame = (_pad_pulse_frame + 1) % CUE_PAD_FRAMES
+		for kind in CUE_KINDS:
+			if str(_cue_prev.get(kind, "")) == "active":
+				var pad := cue_pad(kind)
+				if pad != null and pad.visible:
+					pad.frame = _pad_pulse_frame
+	else:
+		_pad_pulse_acc = 0.0
+		_pad_pulse_frame = 0
