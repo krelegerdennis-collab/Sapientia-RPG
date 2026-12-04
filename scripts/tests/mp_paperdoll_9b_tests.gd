@@ -800,4 +800,11 @@ func _missing_avatar_body_tests() -> void:
 	if tid != "":
 		check("ontbrekend lichaam: nieuw doel heeft een geldig lichaam", arena.node_of(tid) != null
 				and is_instance_valid(arena.node_of(tid)))
+	# spell_targets: zelfde INF-poort als cast_spell — geen vijand-doelen vanaf player.position.
+	check("ontbrekend lichaam: spell_targets(vuur, stoel zonder lichaam) is leeg",
+			arena.spell_targets("vuur", hid).is_empty())
+	# Challenge-taunt op een stoel zonder lichaam telt niet (zelfde poort als aggro).
+	arena.enemies[m]["mp_taunt"] = {"slot": 1, "until": arena._mp_tick + 9999}
+	check("ontbrekend lichaam: _mp_taunt_target vereist een levend lichaam", arena._mp_taunt_target(m) == "")
+	check("ontbrekend lichaam: _target_for volgt de lichaam-loze taunt niet", arena._target_for(m) != hid)
 	_drop(pack)

@@ -3714,6 +3714,9 @@ func spell_targets(spell_id: String, caster_id: String) -> Array:
 					"label": "%s %d/%d" % [h["name"], int(h["hp"]), int(h["max_hp"])], "name": str(h["name"])})
 		return out
 	var from := body_of(caster_id)
+	# MP: caster zonder lichaam — geen doelen vanaf de lokale speler-positie (zelfde poort als cast_spell).
+	if from == Vector2.INF:
+		return []
 	var list: Array = []
 	for m in enemies.keys():
 		if is_instance_valid(m) and center_of(m).distance_to(from) <= SomData.SPELL_RANGE:
@@ -5130,7 +5133,10 @@ func _mp_taunt_target(m: Node) -> String:
 	if not tt.is_empty() and int(tt.get("until", 0)) > _mp_tick:
 		var ts := int(tt.get("slot", -1))
 		if _mp_alive(ts) and _coop_slots.has(ts):
-			return str(_coop_slots[ts])
+			var hid := str(_coop_slots[ts])
+			# MP: taunt op een stoel zonder lichaam (nog niet gespawnd / net vertrokken) telt niet als doel.
+			if node_of(hid) != null:
+				return hid
 	return ""
 
 
