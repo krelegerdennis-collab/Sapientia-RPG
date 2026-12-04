@@ -215,26 +215,38 @@ static func _weapons_in_bag(c: MpCharacter) -> int:
 	return n
 
 
-## Uitrusten uit de tas: het oude stuk gaat terug in de tas. Zelfde klasse- en tier-poort als kopen.
-## Geen plaats (21e soort of stapel al BAG_MAX_STACK) = weigeren, niets wijzigen. bag_add-fout = terugdraaien.
-static func equip(c: MpCharacter, id: String) -> Dictionary:
+## Kan dit uit de tas worden uitgerust (zonder iets te wijzigen)? "" = ja, anders de reden.
+## Swap: het oude stuk moet in de tas passen (21e soort of stapel al BAG_MAX_STACK = tas vol).
+## Zelfde id: eerst -1, dus altijd plaats. Leeg vak: geen oud stuk terug in de tas.
+static func can_equip(c: MpCharacter, id: String) -> String:
 	if not c.bag.has(id):
-		return {"ok": false, "reason": R_NOT_OWNED}
+		return R_NOT_OWNED
 	var it := item(id)
 	if it.is_empty():
-		return {"ok": false, "reason": R_UNKNOWN}
+		return R_UNKNOWN
 	if not (c.class_id in (it["wie"] as Array)):
-		return {"ok": false, "reason": R_CLASS}
+		return R_CLASS
 	if not can_wear(c.class_id, c.level, id):
-		return {"ok": false, "reason": R_LEVEL}
-	var slot := str(it["slot"])
-	var old := str(c.equip.get(slot, ""))
+		return R_LEVEL
+	var old := str(c.equip.get(str(it["slot"]), ""))
 	# Na bag_remove(id) moet old in de tas passen. Zelfde id: eerst -1, dus altijd plaats.
 	if old != "" and old != id:
 		if int(c.bag.get(old, 0)) >= MpCharacterC.BAG_MAX_STACK:
-			return {"ok": false, "reason": R_BAG_FULL}
+			return R_BAG_FULL
 		if not c.bag.has(old) and int(c.bag[id]) > 1 and c.bag.size() >= MpCharacterC.BAG_MAX_KINDS:
-			return {"ok": false, "reason": R_BAG_FULL}
+			return R_BAG_FULL
+	return OK
+
+
+## Uitrusten uit de tas: het oude stuk gaat terug in de tas. Zelfde klasse- en tier-poort als kopen.
+## Geen plaats (21e soort of stapel al BAG_MAX_STACK) = weigeren, niets wijzigen. bag_add-fout = terugdraaien.
+static func equip(c: MpCharacter, id: String) -> Dictionary:
+	var r := can_equip(c, id)
+	if r != OK:
+		return {"ok": false, "reason": r}
+	var it := item(id)
+	var slot := str(it["slot"])
+	var old := str(c.equip.get(slot, ""))
 	c.bag_remove(id, 1)
 	if old != "":
 		if not c.bag_add(old, 1):
