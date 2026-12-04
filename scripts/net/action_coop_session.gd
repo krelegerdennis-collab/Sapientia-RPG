@@ -173,6 +173,9 @@ func _process(delta: float) -> void:
 		_peer.poll()
 	if not lobby_feed:
 		_drain_packets()
+	# shutdown() kan vanuit poll / _drain_packets / _drop_peer komen na de check hierboven.
+	if _stopped:
+		return
 	if arena_drive and arena != null:
 		_poll_local_from_arena()
 	if is_host:

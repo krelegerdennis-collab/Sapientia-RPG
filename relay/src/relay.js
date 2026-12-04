@@ -82,6 +82,7 @@ function createRelay(userConfig = {}) {
 
   function closeConn(conn, code, reason) {
     clearTimeout(conn.handshakeTimer);
+    clearTimeout(conn.lingerTimer);
     if (conn.ws.readyState === WebSocket.OPEN || conn.ws.readyState === WebSocket.CONNECTING) {
       conn.ws.close(code, reason);
     }
