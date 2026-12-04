@@ -48,6 +48,7 @@ func _run() -> void:
 		if str(a).begins_with("--shots="):
 			_shots = str(a).substr(8)
 	_backup_progress()
+	_atlas_null()
 	await _unequip_rules_and_screen()
 	await _bag_room()
 	await _persist_empty()
@@ -61,6 +62,15 @@ func _run() -> void:
 	var ok := failures == 0
 	print("RESULT %s (%d goed, %d fouten)" % ["OK" if ok else "FAIL", passes, failures])
 	get_tree().quit(0 if ok else 1)
+
+
+
+func _atlas_null() -> void:
+	check("_atlas: ontbrekende art geeft null in plaats van een AtlasTexture zonder atlas",
+			ScreenC._atlas("no_such_sheet_8c", 28, 0) == null)
+	var ok := ScreenC._atlas("slot_weapon", ScreenC.SLOT, 0)
+	check("_atlas: bestaande art levert een AtlasTexture met het juiste atlas",
+			ok != null and ok.atlas == ScreenC.art("slot_weapon") and ok.region.size.x == ScreenC.SLOT)
 
 
 func _unequip_rules_and_screen() -> void:

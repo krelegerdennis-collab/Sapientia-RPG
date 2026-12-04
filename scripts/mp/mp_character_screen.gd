@@ -205,9 +205,12 @@ func _refresh_weapon_sil(b: Button, slot_id: String, id: String, fr: int) -> voi
 
 
 static func _atlas(sheet: String, frame_w: int, frame: int) -> AtlasTexture:
+	var tex := art(sheet)
+	if tex == null:
+		return null
 	var at := AtlasTexture.new()
-	at.atlas = art(sheet)
-	at.region = Rect2(frame * frame_w, 0, frame_w, art(sheet).get_height() if art(sheet) != null else frame_w)
+	at.atlas = tex
+	at.region = Rect2(frame * frame_w, 0, frame_w, tex.get_height())
 	return at
 
 
