@@ -2,7 +2,8 @@ extends Node
 ## MP-split 9d: heavy_release-tempo (740 ms i.p.v. finisher) en Anim.loop_from.
 ## Runner-only:  godot --path . -- --mpanimtimingtest
 ## Bestaande suites / tests.yml worden niet gewijzigd. Na de 9b-merge ook het in-run-pad:
-## _pd_skill(bolwerk) loopt met loop_from, heavy via _swing_anim_def is 740 ms op de paper-doll-sheet.
+## _pd_skill(bolwerk) loopt met loop_from. G2: 740 ms heavy_release alleen op paper-doll-MP
+## (host + gast); solo / niet-paper-doll is byte-gelijk aan base (finisher 890 ms, zelfde swing_lock).
 ## Na 9c: gast-_pd_guest_act gebruikt ook 740 ms; lege anim_seats is geen staart (hurt-heuristiek blijft aan).
 
 const SomArena := preload("res://scripts/som/som_arena.gd")
@@ -22,6 +23,8 @@ const Codec := preload("res://scripts/net/net_codec.gd")
 
 const HEAVY_MS := 740.0
 const FINISHER_MS := 890.0
+const HEAVY_HIT_MS := 310.0      # start hit_index 3: 100+160+50
+const FINISHER_HIT_MS := 420.0   # start hit_index 3: 140+220+60
 const GUARD_MS := [90, 160, 160, 160]
 const GUARD_TOTAL := 570.0
 
@@ -48,6 +51,7 @@ func _run() -> void:
 	_arena = SomArena.new()
 	_data_and_def_tests()
 	_attack_anim_duration_tests()
+	_solo_heavy_lock_tests()
 	_loop_without_loop_from_tests()
 	_loop_with_loop_from_tests()
 	_pd_anim_api_tests()
@@ -84,26 +88,36 @@ func _data_and_def_tests() -> void:
 			fin_swing.get("ms", []) == fin_def.get("ms", []))
 	check("_swing_anim_def(finisher) somt tot 890 ms", is_equal_approx(_sum(fin_swing.get("ms", [])), FINISHER_MS))
 
-	var heavy: Dictionary = _arena._swing_anim_def("dennis", -1, 1)
-	check("_swing_anim_def(heavy) somt tot 740 ms", is_equal_approx(_sum(heavy.get("ms", [])), HEAVY_MS))
-	check("_swing_anim_def(heavy) ms = look heavy_release", heavy.get("ms", []) == hr)
-	check("_swing_anim_def(heavy) houdt hit_frame van de finisher",
+	# solo / default (paperdoll=false): identiek aan base _attack_def(finisher)
+	var heavy_solo: Dictionary = _arena._swing_anim_def("dennis", -1, 1)
+	check("solo _swing_anim_def(heavy) == _attack_def(finisher) (base 890 ms)",
+			heavy_solo.get("ms", []) == fin_def.get("ms", [])
+			and is_equal_approx(_sum(heavy_solo.get("ms", [])), FINISHER_MS))
+	check("solo _anim_seconds_def(heavy) = 0.89 s (base swing_lock)",
+			is_equal_approx(_arena._anim_seconds_def("dennis", heavy_solo), FINISHER_MS / 1000.0)
+			and is_equal_approx(_arena._anim_seconds_def("dennis", fin_def), FINISHER_MS / 1000.0))
+
+	# paper-doll-MP
+	var heavy: Dictionary = _arena._swing_anim_def("dennis", -1, 1, true)
+	check("_swing_anim_def(heavy, paperdoll) somt tot 740 ms", is_equal_approx(_sum(heavy.get("ms", [])), HEAVY_MS))
+	check("_swing_anim_def(heavy, paperdoll) ms = look heavy_release", heavy.get("ms", []) == hr)
+	check("_swing_anim_def(heavy, paperdoll) houdt hit_frame van de finisher",
 			int(heavy.get("hit_frame", 0)) == int(fin_def.get("hit_frame", -1)))
+	check("_anim_seconds_def(paperdoll-heavy) = 0.74 s",
+			is_equal_approx(_arena._anim_seconds_def("dennis", heavy), HEAVY_MS / 1000.0))
 
 	var hit2: Dictionary = _arena._swing_anim_def("dennis", SomChainData.STEP_HIT2, 0)
 	var hit2_def: Dictionary = _arena._attack_def("dennis", SomChainData.STEP_HIT2)
 	check("_swing_anim_def(hit2) ongewijzigd", hit2.get("ms", []) == hit2_def.get("ms", []))
 
-	check("_anim_seconds_def(heavy) = 0.74 s",
-			is_equal_approx(_arena._anim_seconds_def("dennis", heavy), HEAVY_MS / 1000.0))
-	check("_anim_seconds_def(finisher) = 0.89 s",
-			is_equal_approx(_arena._anim_seconds_def("dennis", fin_def), FINISHER_MS / 1000.0))
-
 	for id in ["dennis", "lotte", "noor", "kael", "orion"]:
-		var h: Dictionary = _arena._swing_anim_def(id, -1, 2)
-		var f: Dictionary = _arena._swing_anim_def(id, SomChainData.STEP_FINISHER, 0)
-		check("%s: heavy_release 740 ms" % id, is_equal_approx(_sum(h.get("ms", [])), HEAVY_MS))
-		check("%s: finisher 890 ms" % id, is_equal_approx(_sum(f.get("ms", [])), FINISHER_MS))
+		var h_solo: Dictionary = _arena._swing_anim_def(id, -1, 2)
+		var h_pd: Dictionary = _arena._swing_anim_def(id, -1, 2, true)
+		var f: Dictionary = _arena._attack_def(id, SomChainData.STEP_FINISHER)
+		check("%s solo heavy == finisher 890 ms (base)" % id,
+				h_solo.get("ms", []) == f.get("ms", []) and is_equal_approx(_sum(h_solo.get("ms", [])), FINISHER_MS))
+		check("%s paper-doll heavy 740 ms" % id, is_equal_approx(_sum(h_pd.get("ms", [])), HEAVY_MS))
+		check("%s finisher 890 ms" % id, is_equal_approx(_sum(f.get("ms", [])), FINISHER_MS))
 
 	# lege def (onbekende held): geen 740 opgedrongen, _anim_seconds_def valt terug op ATTACK_MS
 	var empty: Dictionary = _arena._swing_anim_def("__geen_held__", -1, 1)
@@ -116,15 +130,28 @@ func _attack_anim_duration_tests() -> void:
 	var body := _Body.new()
 	add_child(body)
 	var tex := _sheet_tex()
-	var heavy_def: Dictionary = _arena._swing_anim_def("dennis", -1, 1)
+	var heavy_def: Dictionary = _arena._swing_anim_def("dennis", -1, 1, true)
 	var heavy_anim: SomFx.Anim = SomFx.attack_anim(body, tex, heavy_def)
 	heavy_anim.sim_driven = true
-	check("heavy attack_anim total_ms = 740", is_equal_approx(heavy_anim.total_ms(), HEAVY_MS))
-	check("heavy attack_anim hit_index blijft 3", heavy_anim.hit_index == 3)
+	check("paper-doll heavy attack_anim total_ms = 740", is_equal_approx(heavy_anim.total_ms(), HEAVY_MS))
+	check("paper-doll heavy attack_anim hit_index blijft 3", heavy_anim.hit_index == 3)
+	check("paper-doll heavy treffer op 310 ms", is_equal_approx(heavy_anim.start_of(heavy_anim.hit_index), HEAVY_HIT_MS))
 	heavy_anim.step(HEAVY_MS / 1000.0 - 0.001)
-	check("heavy attack_anim loopt nog net voor 740 ms", not heavy_anim.is_queued_for_deletion() and not heavy_anim._done)
+	check("paper-doll heavy attack_anim loopt nog net voor 740 ms", not heavy_anim.is_queued_for_deletion() and not heavy_anim._done)
 	heavy_anim.step(0.002)
-	check("heavy attack_anim is klaar rond 740 ms", heavy_anim._done and heavy_anim.is_queued_for_deletion())
+	check("paper-doll heavy attack_anim is klaar rond 740 ms", heavy_anim._done and heavy_anim.is_queued_for_deletion())
+
+	var solo_def: Dictionary = _arena._swing_anim_def("dennis", -1, 1)
+	var solo_anim: SomFx.Anim = SomFx.attack_anim(body, tex, solo_def)
+	solo_anim.sim_driven = true
+	check("solo heavy look = finisher 890 ms (base)", is_equal_approx(solo_anim.total_ms(), FINISHER_MS) and solo_anim.hit_index == 3)
+	check("solo heavy treffer op 420 ms (base)", is_equal_approx(solo_anim.start_of(solo_anim.hit_index), FINISHER_HIT_MS))
+	solo_anim.step(HEAVY_MS / 1000.0)
+	check("solo heavy loopt nog op 740 ms (niet ingekort)", not solo_anim._done and not solo_anim.is_queued_for_deletion())
+	solo_anim.step((FINISHER_MS - HEAVY_MS) / 1000.0 - 0.001)
+	check("solo heavy loopt nog net voor 890 ms", not solo_anim._done)
+	solo_anim.step(0.002)
+	check("solo heavy is klaar rond 890 ms (base)", solo_anim._done and solo_anim.is_queued_for_deletion())
 
 	var fin_def: Dictionary = _arena._swing_anim_def("dennis", SomChainData.STEP_FINISHER, 0)
 	var fin_anim: SomFx.Anim = SomFx.attack_anim(body, tex, fin_def)
@@ -138,6 +165,45 @@ func _attack_anim_duration_tests() -> void:
 	fin_anim.step(0.002)
 	check("finisher is klaar rond 890 ms", fin_anim._done and fin_anim.is_queued_for_deletion())
 	body.queue_free()
+
+
+func _solo_heavy_lock_tests() -> void:
+	# swing_lock van _heavy_release in solo moet de base-waarde 0.890 s zijn, niet 0.740.
+	var prev_style = Settings.get_value("battle_style")
+	Settings.set_value("battle_style", Settings.BATTLE_STYLE_ACTION)
+	_arena.active_id = "dennis"
+	_arena.swing_lock = 0.0
+	var room := Node2D.new()
+	var objs := Node2D.new()
+	objs.name = "Objects"
+	room.add_child(objs)
+	add_child(room)
+	_arena.room = room
+	var body := _Body.new()
+	add_child(body)
+	_arena._heavy_release("dennis", body, 1.0, 1)
+	check("solo _heavy_release swing_lock = 0.890 s (base, geen paper-doll)",
+			_arena._pd_seats.is_empty() and is_equal_approx(_arena.swing_lock, FINISHER_MS / 1000.0))
+	body.queue_free()
+	_arena.room = null
+	room.queue_free()
+
+	# Classic: heavy_tick laat geen zware slag / lock los (pad is irrelevant, ongewijzigd).
+	Settings.set_value("battle_style", Settings.BATTLE_STYLE_CLASSIC)
+	_arena.swing_lock = 0.0
+	_arena.heavy_hold["dennis"] = 999
+	var body2 := _Body.new()
+	add_child(body2)
+	var lv: int = _arena.heavy_tick("dennis", false, body2, 1.0)
+	check("Classic: heavy_tick geen zware slag, swing_lock blijft 0",
+			lv == 0 and is_equal_approx(_arena.swing_lock, 0.0) and not _arena.heavy_hold.has("dennis"))
+	body2.queue_free()
+	Settings.set_value("battle_style", prev_style)
+
+	# G3: default loop_from 0 is het oude wrap; solo/niet-pd raakt dat niet.
+	var probe := SomFx.Anim.new()
+	check("Anim.loop_from default is 0 (oud gedrag, solo ongewijzigd)", probe.loop_from == 0)
+	probe.free()
 
 
 func _loop_without_loop_from_tests() -> void:

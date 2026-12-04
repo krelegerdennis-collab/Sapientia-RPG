@@ -594,8 +594,11 @@ class Anim extends Sprite2D:
 	var _done := false
 	## Lus (castcirkel): na het laatste frame weer van voren.
 	var loop := false
-	## Index in seq waar de lus herstart; 0 of kleiner = vanaf frame 0 (oud gedrag).
+	## Index in seq waar de lus herstart; 0 of kleiner = vanaf frame 0 (oud gedrag, solo ongewijzigd).
 	## Guard (loop_from 1): wind-up speelt één keer, daarna frames 1..eind.
+	## 9c _pd_loop (SomArena._pd_loop) gebruikt dit niet: die snijdt seq/ms al af en start
+	## pd_anim met loop_from 0, zodat de wrap op het al-afgesneden eerste frame blijft.
+	## _pd_pose / _pd_skill (9d) geven de volledige seq plus loop_from door.
 	var loop_from := 0
 	## true = SomArena stuurt de tijd via step() op de vaste 60 Hz-stap (treffer niet op frametijd).
 	var sim_driven := false
