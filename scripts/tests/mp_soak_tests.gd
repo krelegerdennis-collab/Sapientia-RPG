@@ -3,7 +3,8 @@ extends Node
 ## tas op 20 soorten en stapel 99, merchant kopen/verkopen/inruilen, save/load ertussen). Alleen testcode, geen productiewijziging.
 ## Na elke stap: itemtelling bewaard (bag+gear), goud verandert alleen met de exacte prijs, geen onmogelijke toestand,
 ## save->load identiek. Elke FAIL-regel draagt seed en stap. Runner-only: godot --path . -- --mpsoaktest
-## Zie docs/mp_split/QA_SOAK.md. Sinds #671 (nearest-wins) controleert de soak ook dat in de overlap-zone het dichtstbijzijnde doel wint.
+## Zie docs/mp_split/QA_SOAK.md. Sinds #671 (nearest-wins) controleert de soak ook dat in de overlap-zone het dichtstbijzijnde doel wint,
+## en bij gelijke afstand de productievolgorde (eerste in INTERACT_TARGETS).
 
 const Protocol := preload("res://scripts/net/net_protocol.gd")
 const Lobby := preload("res://scripts/net/lan_lobby.gd")
@@ -26,7 +27,8 @@ const UID := "50a40001"
 const MAX_GOLD := 999999
 const GOLD_SOFT_CAP := 20000
 ## Een bekende bug houdt de suite groen voor precies dat geval: {invariant-tag: [seed, ...]}. Leeg = geen bekende bugs.
-## Elke vermelding hoort ook in de PR-body (KNOWN BUG, seed, stappen). De overgeslagen schending wordt wel geprint (KNOWN).
+## Alleen een vermelding mét issue- of PR-link én een reden; nooit stil overslaan. Elke vermelding hoort ook in de
+## PR-body (KNOWN BUG, seed, stappen, link, reden). De overgeslagen schending wordt wel geprint (KNOWN).
 const KNOWN_BUGS := {}
 const MAX_FAIL_LINES := 12
 ## seed, klasse, startlevel, aantal stappen. Vaste seeds: elke run is identiek.
@@ -68,6 +70,7 @@ var _gear: Dictionary = {}
 var _prices: Dictionary = {}
 var _sell_pct := 50
 var _sell_min := 1
+var _tie_checked := false
 
 
 func check(label: String, ok: bool) -> void:
@@ -121,6 +124,9 @@ func _soak(seed_v: int, class_id: String, level: int, steps: int) -> void:
 	c = Rules.load_character(slot)
 	exp_total = _total(_state(c))
 	await _make_gate(class_id)
+	if not _tie_checked:
+		_check_equal_distance_ties()
+		_tie_checked = true
 	_inv("na setup")
 	var picks: Array[String] = []
 	for k in WEIGHTS.keys():
@@ -247,7 +253,7 @@ func _step_gate() -> void:
 	_close_panels()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var pts: Array[Vector2] = [GateC.GATE_POINT, GateC.COLO_POINT, GateC.MERCHANT_POINT, GateC.ARCHIVIST_POINT]
+	var pts := _interact_points()
 	var p: Vector2
 	var mode := rng.randi() % 6
 	if mode >= 4:
@@ -288,7 +294,8 @@ func _step_gate() -> void:
 	elif none or (near_arch and not near_gate and not near_colo and not near_shop):
 		_viol("gate_open", n1 == 0, "geen paneel verwacht bij niets/archivaris (%s, panelen=%d)" % [where, n1])
 	if nearest != "":
-		# Sinds #671: wie het dichtstbij staat wint (alleen als de voorsprong > 1 px en het doel zeker binnen bereik is).
+		# Sinds #671: wie het dichtstbij staat wint (zeker binnen bereik en voorsprong > 1 px,
+		# of bij exact gelijkspel de eerste in INTERACT_TARGETS).
 		_cov["gate:nearest"] = int(_cov.get("gate:nearest", 0)) + 1
 		if pts.filter(func(q): return p.distance_to(q) <= GateC.BOARD_REACH - 1.0).size() >= 2:
 			_cov["gate:overlap_nearest"] = int(_cov.get("gate:overlap_nearest", 0)) + 1
@@ -300,32 +307,75 @@ func _step_gate() -> void:
 	var n2 := _panels()
 	_viol("gate_panels", n2 <= 1 and (n1 == 0 or _panel_kinds() == kinds_before), "tweede interact: panelen %d -> %d, soort %s -> %s (%s)" % [n1, n2, kinds_before, _panel_kinds(), where])
 	if gate.merchant_open() and rng.randf() < 0.7:
-		await _shop_actor_step(gate._merchant)
+		await _shop_actor_step(_gate_private_actor("merchant"))
 	elif rng.randf() < 0.3:
 		var was_shop: bool = gate.merchant_open()
 		var opened: bool = gate.open_character()
 		await get_tree().process_frame
 		_viol("gate_panels", _panels() <= 1 and (not was_shop or not opened), "open_character met winkel open: %d panelen, opened=%s" % [_panels(), str(opened)])
 		if gate.character_open():
-			await _char_actor_step(gate._character, rng.randf() < 0.6)
+			await _char_actor_step(_gate_private_actor("character"), rng.randf() < 0.6)
 	_close_panels()
 	await get_tree().process_frame
 	await get_tree().process_frame
 
 
 ## Doel dat zeker het dichtstbij is: binnen bereik (marge 1 px) en minstens 1 px dichterbij dan elk ander doel
-## dat binnen bereik is of zou kunnen zijn. "" als er geen eenduidig doel is (grens of gelijkspel).
+## dat binnen bereik is of zou kunnen zijn. Bij exact gelijke afstand wint de eerste in INTERACT_TARGETS
+## (productievolgorde). "" als er geen eenduidig doel is (bereikgrens of bijna-gelijkspel).
 func _nearest_sure(p: Vector2, pts: Array[Vector2]) -> String:
-	var kinds: Array[String] = ["gate", "colo", "merchant", "archivist"]
-	var order: Array[int] = [0, 1, 2, 3]
-	order.sort_custom(func(a, b): return p.distance_to(pts[a]) < p.distance_to(pts[b]))
+	var kinds: Array[String] = GateC.INTERACT_TARGETS
+	var order: Array[int] = []
+	for i in kinds.size():
+		order.append(i)
+	order.sort_custom(func(a, b):
+		var da := p.distance_to(pts[a])
+		var db := p.distance_to(pts[b])
+		if is_equal_approx(da, db):
+			return a < b
+		return da < db
+	)
 	var d0 := p.distance_to(pts[order[0]])
 	if d0 > GateC.BOARD_REACH - 1.0:
 		return ""
 	var d1 := p.distance_to(pts[order[1]])
+	if is_equal_approx(d0, d1) and d1 <= GateC.BOARD_REACH - 1.0:
+		return kinds[order[0]]
 	if d1 <= GateC.BOARD_REACH + 1.0 and d1 - d0 <= 1.0:
 		return ""
 	return kinds[order[0]]
+
+
+## Ankers in dezelfde volgorde als INTERACT_TARGETS (gate, colo, merchant, archivist).
+func _interact_points() -> Array[Vector2]:
+	var pts: Array[Vector2] = []
+	for kind in GateC.INTERACT_TARGETS:
+		pts.append(gate.interact_anchor(kind))
+	return pts
+
+
+## Bij gelijke afstand wint in productie de eerste in INTERACT_TARGETS. De enige overlap is
+## Colosseum-bord / archivaris; het meetkundige midden is niet begaanbaar (bureau), maar
+## interact_target is er deterministisch. Zelfde punt als --mpgateinteracttest (TIE).
+func _check_equal_distance_ties() -> void:
+	var mid: Vector2 = GateC.COLO_POINT.lerp(GateC.ARCHIVIST_POINT, 0.5)
+	var nearest := _nearest_sure(mid, _interact_points())
+	var got: String = gate.interact_target(mid)
+	_cov["gate:tie"] = int(_cov.get("gate:tie", 0)) + 1
+	_viol("gate_nearest", nearest == "colo" and got == "colo",
+			"gelijkspel midpunt colo/archivaris: eerste in INTERACT_TARGETS is colo, nearest=%s interact_target=%s pos=(%.1f,%.1f)" % [nearest, got, mid.x, mid.y])
+
+
+## ArchiveGate houdt _merchant en _character privé. De soak leest ze alleen hier;
+## bij een refactor (hernoemen of inkapselen) breekt dit, en is dit de ene plek om te herstellen.
+func _gate_private_actor(kind: String) -> Node:
+	match kind:
+		"merchant":
+			return gate._merchant
+		"character":
+			return gate._character
+		_:
+			return null
 
 
 func _panel_kinds() -> String:
@@ -575,7 +625,11 @@ func _grant() -> void:
 		c.gold += rng.randi_range(100, 3000)
 
 
-# --- orakel (eigen formules uit merchant_gear.json, niet uit MpMerchantRules) --------------------
+# --- orakel -------------------------------------------------------------------------------------
+## Bewust onafhankelijke kopie van de MpMerchantRules-spec (bron: data/mp/merchant_gear.json:
+## prijzen, verkooppercentage, inruil, taslimieten, enz.). Niet de productiecode.
+## Als de merchant-regels wijzigen: het orakel met de hand bijwerken vanuit de spec;
+## nooit MpMerchantRules of andere productielogica kopiëren. Anders test de soak zichzelf.
 
 func _o_equip(st: Dictionary, id: String) -> Dictionary:
 	var bag: Dictionary = (st["bag"] as Dictionary).duplicate()
@@ -797,6 +851,9 @@ func _coverage() -> void:
 
 # --- data en fixtures ---------------------------------------------------------------------------
 
+## Laadt de orakel-gegevens rechtstreeks uit merchant_gear.json. Zie de kop boven de _o_*-functies:
+## dit is een bewuste onafhankelijke kopie van de MpMerchantRules-spec; bij een regelwijziging
+## het orakel met de hand bijwerken, nooit de productiecode kopiëren.
 func _load_oracle() -> void:
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GEAR_JSON))
 	for it in doc["items"]:
