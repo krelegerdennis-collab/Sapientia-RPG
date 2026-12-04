@@ -199,6 +199,32 @@ func _consumable_icons() -> void:
 	scr._refresh()
 	check("tas: onbekend id zonder icoon (geen bestaande 16px)",
 			scr.cell_of("kind_unknown") != null and (scr.cell_of("kind_unknown").get_node("Icon") as TextureRect).texture == null)
+	var names_ok := true
+	var once_ok := true
+	why = ""
+	for id in ScreenC.CONSUMABLE_IDS:
+		var cell: Button = scr.cell_of(id)
+		cell.emit_signal("pressed")
+		var want := str((GameDataC.ITEMS[id] as Dictionary).get("name", ""))
+		var blob := "%s\n%s\n%s" % [scr.detail_name.text, scr.detail_stats.text, scr.message_text()]
+		if scr.detail_name.text != want or want == "" or scr.detail_name.text == id or blob.contains(id):
+			names_ok = false
+			why = "naam/id in de balk voor %s: '%s'" % [id, blob.replace("\n", " | ")]
+		if scr.message_text() != "Not equipment." or scr.detail_stats.text == "Not equipment." \
+				or scr.detail_stats.text == "Not equipment" or blob.count("Not equipment") != 1 or scr.detail_stats.text == "":
+			once_ok = false
+			why = "tweede regel/hint voor %s: '%s'" % [id, blob.replace("\n", " | ")]
+		var desc := str((GameDataC.ITEMS[id] as Dictionary).get("desc", "")).strip_edges()
+		if desc != "" and scr.detail_stats.text != desc:
+			once_ok = false
+			why = "desc mismatch %s" % id
+		if desc == "" and not scr.detail_stats.text.begins_with("Consumable"):
+			once_ok = false
+			why = "geen Consumable-regel voor %s" % id
+	check("detailbalk: alle 7 verbruiksitems tonen de Engelse naam uit GameData.ITEMS, geen ruwe id", names_ok)
+	check("detailbalk: zinvolle tweede regel (desc of Consumable); 'Not equipment.' alleen als hint, niet dubbel", once_ok)
+	if not names_ok or not once_ok:
+		print("INFO  " + why)
 	_free(scr)
 
 
@@ -265,6 +291,17 @@ func _shots_layout() -> void:
 			var img := vp.get_texture().get_image()
 			if img != null:
 				img.save_png(_shots.path_join("charscreen_%s.png" % str(stage[0])))
+			if str(stage[0]) == "landscape":
+				# load_character/wire_equip vult een leeg vak met het startwapen; in het geheugen leegzetten, zoals _weapon_sils.
+				scr.c.equip["wapen"] = ""
+				scr._refresh()
+				scr.select_slot("wapen")
+				for _j in 2:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var img2 := vp.get_texture().get_image()
+				if img2 != null:
+					img2.save_png(_shots.path_join("charscreen_empty_weapon.png"))
 		vp.queue_free()
 		await get_tree().process_frame
 

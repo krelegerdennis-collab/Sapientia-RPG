@@ -622,8 +622,8 @@ func _refresh_detail() -> void:
 	else:
 		var it := Rules.item(id)
 		if it.is_empty():
-			detail_name.text = id
-			detail_stats.text = "Not equipment"
+			detail_name.text = Sheet.bag_item_name(id)
+			detail_stats.text = Sheet.bag_item_detail(id)
 			set_hint("Not equipment.")
 			detail_icon.texture = bag_tex16(id, "", false)
 			detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

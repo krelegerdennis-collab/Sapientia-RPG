@@ -118,3 +118,38 @@ static func bag_rows(c: MpCharacter) -> Array[Dictionary]:
 
 static func bag_text(c: MpCharacter) -> String:
 	return "Bag %d/%d" % [c.bag_kinds(), MpCharacterC.BAG_MAX_KINDS]
+
+
+## Engelse naam uit GameData.ITEMS (bestaande data, niet gewijzigd). Geen id als de naam ontbreekt.
+const UNKNOWN_ITEM := "Unknown item"
+
+
+static func item_data(id: String) -> Dictionary:
+	var it = GameDataC.ITEMS.get(id, {})
+	return (it as Dictionary).duplicate() if it is Dictionary else {}
+
+
+static func bag_item_name(id: String) -> String:
+	var n := str(item_data(id).get("name", "")).strip_edges()
+	return n if n != "" else UNKNOWN_ITEM
+
+
+## Tweede regel: bestaande Engelse desc, anders "Consumable" + effect uit de item-data. Leeg bij onbekend id
+## (de hint "Not equipment." blijft de enige keer).
+static func bag_item_detail(id: String) -> String:
+	var it := item_data(id)
+	if it.is_empty():
+		return ""
+	var desc := str(it.get("desc", "")).strip_edges()
+	if desc != "":
+		return desc
+	return _consumable_line(it)
+
+
+static func _consumable_line(it: Dictionary) -> String:
+	var parts: Array[String] = []
+	if int(it.get("heal_hp", 0)) != 0:
+		parts.append("HP %d" % int(it["heal_hp"]))
+	if int(it.get("heal_mp", 0)) != 0:
+		parts.append("MP %d" % int(it["heal_mp"]))
+	return "Consumable" if parts.is_empty() else "Consumable  " + "  ".join(parts)
