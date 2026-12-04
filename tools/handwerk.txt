@@ -2984,3 +2984,20 @@ assets/ui/mp_char/slot_armor.png
 assets/ui/mp_char/slot_helm.png
 assets/ui/mp_char/slot_shield.png
 assets/ui/mp_char/slot_weapon.png
+# MP-karakterscherm aanvulling (RPG ART): menu-icoon, stat-iconen, wapen-silhouetten per klasse, blanco slot-sheet
+assets/ui/mp_char/menu_icon_character.png
+assets/ui/mp_char/slot_blank.png
+assets/ui/mp_char/sil_weapon_archer.png
+assets/ui/mp_char/sil_weapon_mage.png
+assets/ui/mp_char/sil_weapon_priest.png
+assets/ui/mp_char/sil_weapon_psytech.png
+assets/ui/mp_char/sil_weapon_warrior.png
+assets/ui/mp_char/stat_agi.png
+assets/ui/mp_char/stat_atk.png
+assets/ui/mp_char/stat_def.png
+assets/ui/mp_char/stat_exp.png
+assets/ui/mp_char/stat_hp.png
+assets/ui/mp_char/stat_level.png
+assets/ui/mp_char/stat_mag.png
+assets/ui/mp_char/stat_mdef.png
+assets/ui/mp_char/stat_mp.png

@@ -271,6 +271,24 @@ func _build_menu_button() -> void:
 	_menu_btn.offset_bottom = MENU_BTN_POS.y + MENU_BTN_SIZE.y + ins.y
 	_menu_btn.pressed.connect(open_character)
 	_menu_btn.visible = false
+	var ic := TextureRect.new()
+	ic.name = "MenuIcon"
+	ic.texture = CharacterScreenC.art("menu_icon_character")
+	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ic.position = Vector2(3, 4)
+	ic.size = Vector2(16, 16)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_btn.add_child(ic)
+	# Eigen label rechts van het icoon; knoptekst blijft "Menu" maar is onzichtbaar, zodat de 44x25-maat niet groeit.
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color"]:
+		_menu_btn.add_theme_color_override(k, Color(0, 0, 0, 0))
+	var lab := Label.new()
+	lab.name = "MenuText"
+	lab.text = "Menu"
+	lab.position = Vector2(20, 5)
+	lab.add_theme_font_size_override("font_size", 10)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_btn.add_child(lab)
 	root.add_child(_menu_btn)
 
 

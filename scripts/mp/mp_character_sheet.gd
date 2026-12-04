@@ -40,12 +40,6 @@ static func stat_lines(c: MpCharacter) -> Array[Dictionary]:
 	return out
 
 
-## Alleen de waarde voor de statrij: "146" of "146 (+5)" (bonus tussen haakjes).
-static func stat_value_text(line: Dictionary) -> String:
-	var b := int(line["bonus"])
-	return "%d%s" % [int(line["value"]), " (%s%d)" % ["+" if b > 0 else "", b] if b != 0 else ""]
-
-
 ## Preview-delta bij een gekozen tas-stuk: {stat: nieuw - gedragen} voor hetzelfde vak, alleen stats
 ## die in de item-data van een van beide stukken niet-nul zijn. Leeg als het geen gear is.
 ## Getallen komen uit MpMerchantRules.item (startwapens.json / merchant_gear.json), geen eigen waarden.
@@ -67,11 +61,6 @@ static func delta_text(d: int) -> String:
 	if d == 0:
 		return ""
 	return "%s%d" % ["+" if d > 0 else "", d]
-
-
-static func stat_text(line: Dictionary) -> String:
-	var b := int(line["bonus"])
-	return "%s %d%s" % [str(line["label"]), int(line["value"]), " (%s%d)" % ["+" if b > 0 else "", b] if b != 0 else ""]
 
 
 ## EXP-regel: "EXP 120 / 240" tot level 30, daarna "EXP MAX" (EXP boven de cap vervalt, P2/D15).
@@ -129,3 +118,38 @@ static func bag_rows(c: MpCharacter) -> Array[Dictionary]:
 
 static func bag_text(c: MpCharacter) -> String:
 	return "Bag %d/%d" % [c.bag_kinds(), MpCharacterC.BAG_MAX_KINDS]
+
+
+## Engelse naam uit GameData.ITEMS (bestaande data, niet gewijzigd). Geen id als de naam ontbreekt.
+const UNKNOWN_ITEM := "Unknown item"
+
+
+static func item_data(id: String) -> Dictionary:
+	var it = GameDataC.ITEMS.get(id, {})
+	return (it as Dictionary).duplicate() if it is Dictionary else {}
+
+
+static func bag_item_name(id: String) -> String:
+	var n := str(item_data(id).get("name", "")).strip_edges()
+	return n if n != "" else UNKNOWN_ITEM
+
+
+## Tweede regel: bestaande Engelse desc, anders "Consumable" + effect uit de item-data. Leeg bij onbekend id
+## (de hint "Not equipment." blijft de enige keer).
+static func bag_item_detail(id: String) -> String:
+	var it := item_data(id)
+	if it.is_empty():
+		return ""
+	var desc := str(it.get("desc", "")).strip_edges()
+	if desc != "":
+		return desc
+	return _consumable_line(it)
+
+
+static func _consumable_line(it: Dictionary) -> String:
+	var parts: Array[String] = []
+	if int(it.get("heal_hp", 0)) != 0:
+		parts.append("HP %d" % int(it["heal_hp"]))
+	if int(it.get("heal_mp", 0)) != 0:
+		parts.append("MP %d" % int(it["heal_mp"]))
+	return "Consumable" if parts.is_empty() else "Consumable " + " ".join(parts)

@@ -1019,6 +1019,7 @@ func _ready() -> void:
 	# MP-split #624-nits (gast-wipe MSG_WIPE, guest discard, Q2-ephemera op het echte pad, SESSION_END; runner-only): of  godot -- --mpp7nitstest  (scripts/tests/mp_p7_nits_tests.gd).
 	# MP-split fase 12 PR C Colosseum-bord in de Archive Gate (host-record, caps, gast volgt colo_open; runner-only): of  godot -- --mpcoloboardtest  (scripts/tests/mp_colo_board_tests.gd).
 	# MP-split fase 8 personagescherm via de Menu-knop in de Archive Gate (stats, uitrusten T1-T5, tas; runner-only): of godot -- --mpcharscreentest (scripts/tests/mp_char_screen_tests.gd).
+	# MP-split fase 8b personagescherm-iconen (ART charscreen2; runner-only): of godot -- --mpcharscreeniconstest (scripts/tests/mp_char_screen_icon_tests.gd).
 	# Online-run opruimen na sessie-einde (host-pauze / titel; runner-only): of  godot -- --onlineruncleanuptest  (scripts/tests/online_run_cleanup_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# MP-split fase 11 merchant-scherm in de Archive Gate (runner-only): of  godot -- --mpmerchantshoptest  (scripts/tests/mp_merchant_shop_tests.gd).
@@ -1252,6 +1253,7 @@ func _ready() -> void:
 			["--mpcoloboardtest", "res://scripts/tests/mp_colo_board_tests.gd", "MpColoBoardTest", "mpcoloboardtest"],
 			["--mpcoloruntest", "res://scripts/tests/mp_colo_run_tests.gd", "MpColoRunTest", "mpcoloruntest"],
 			["--mpcharscreentest", "res://scripts/tests/mp_char_screen_tests.gd", "MpCharScreenTest", "mpcharscreentest"],
+			["--mpcharscreeniconstest", "res://scripts/tests/mp_char_screen_icon_tests.gd", "MpCharScreenIconTest", "mpcharscreeniconstest"],
 			["--mpdungeonmodetest", "res://scripts/tests/mp_dungeon_mode_tests.gd", "MpDungeonModeTest", "mpdungeonmodetest"],
 			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"],
 			["--sessionendracetest", "res://scripts/tests/session_end_race_tests.gd", "SessionEndRaceTest", "sessionendracetest"],
