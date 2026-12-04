@@ -1021,6 +1021,7 @@ func _ready() -> void:
 	# Online-run opruimen na sessie-einde (host-pauze / titel; runner-only): of  godot -- --onlineruncleanuptest  (scripts/tests/online_run_cleanup_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# MP-split fase 11 merchant-scherm in de Archive Gate (runner-only): of  godot -- --mpmerchantshoptest  (scripts/tests/mp_merchant_shop_tests.gd).
+	# SESSION_END wint van link-lost bij een trage gast (data-frame + host_left tegelijk klaar; runner-only): of  godot -- --sessionendracetest  (scripts/tests/session_end_race_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -1244,7 +1245,8 @@ func _ready() -> void:
 			["--mpcoloboardtest", "res://scripts/tests/mp_colo_board_tests.gd", "MpColoBoardTest", "mpcoloboardtest"],
 			["--mpcoloruntest", "res://scripts/tests/mp_colo_run_tests.gd", "MpColoRunTest", "mpcoloruntest"],
 			["--mpdungeonmodetest", "res://scripts/tests/mp_dungeon_mode_tests.gd", "MpDungeonModeTest", "mpdungeonmodetest"],
-			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"]]:
+			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"],
+			["--sessionendracetest", "res://scripts/tests/session_end_race_tests.gd", "SessionEndRaceTest", "sessionendracetest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):

@@ -20,6 +20,10 @@ const noop = () => {};
 
 function createRelay(userConfig = {}) {
   const cfg = { ...DEFAULTS, ...userConfig };
+  // Wie alleen closeLingerMs instelt (tests) krijgt dezelfde tijd voor 'closed'.
+  if (userConfig.roomClosedLingerMs === undefined && userConfig.closeLingerMs !== undefined) {
+    cfg.roomClosedLingerMs = userConfig.closeLingerMs;
+  }
   const rooms = new Map();
   const conns = new Set();
   const connsPerIp = new Map();
@@ -83,16 +87,17 @@ function createRelay(userConfig = {}) {
     }
   }
 
-  // Sluit pas na een korte wachttijd: Godot (WebSocketPeer) gooit de ontvangstrij weg zodra
-  // de verbinding in dezelfde poll sluit, en dan komt de laatste melding (reden) nooit aan.
-  function lingerClose(conn, code, reason) {
-    if (cfg.closeLingerMs <= 0) {
+  // Sluit pas na een wachttijd: Godot (WebSocketPeer) gooit de ontvangstrij weg zodra de verbinding
+  // in dezelfde poll sluit, en dan komt de laatste melding (reden) nooit aan. Bij 'closed' (host weg,
+  // kick) is dat de wachttijd voor een trage speler (roomClosedLingerMs), anders closeLingerMs.
+  function lingerClose(conn, code, reason, lingerMs = cfg.closeLingerMs) {
+    if (lingerMs <= 0) {
       closeConn(conn, code, reason);
       return;
     }
     clearTimeout(conn.handshakeTimer);
     conn.lingering = true;
-    const t = setTimeout(() => closeConn(conn, code, reason), cfg.closeLingerMs);
+    const t = setTimeout(() => closeConn(conn, code, reason), lingerMs);
     t.unref();
   }
 
@@ -145,7 +150,7 @@ function createRelay(userConfig = {}) {
     for (const conn of room.members.values()) {
       conn.room = null;
       sendJson(conn, { t: 'closed', reason });
-      lingerClose(conn, 1000, reason);
+      lingerClose(conn, 1000, reason, cfg.roomClosedLingerMs);
     }
     room.members.clear();
     log('room_closed', { reason });
@@ -193,7 +198,7 @@ function createRelay(userConfig = {}) {
     if (!target || target === conn) return undefined;
     leaveRoom(target);
     sendJson(target, { t: 'closed', reason: 'kicked' });
-    lingerClose(target, 1000, 'kicked');
+    lingerClose(target, 1000, 'kicked', cfg.roomClosedLingerMs);
     return undefined;
   }
 
