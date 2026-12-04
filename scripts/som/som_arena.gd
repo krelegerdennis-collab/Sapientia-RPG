@@ -4643,6 +4643,9 @@ func _apply_coop_input(inp: Dictionary, dt: float) -> void:
 			body.position += dir * SomData.MOVE_SPEED * slow * heavy_move_mult(hid) * dt
 		if body == player:
 			body.facing = SomMove.facing_for(dir, body.facing)
+		elif body is CoopAvatar:
+			# remote stoel op de host: facing volgt de stick (slagrichting + snapshot-face + sprite-rij)
+			(body as CoopAvatar).place(body.position, SomMove.facing_for(dir, body.facing))
 	var lock_i := int(inp.get("lock_idx", -1))
 	if lock_i >= 0:
 		_coop_lock_idx[slot] = lock_i
@@ -4763,7 +4766,7 @@ func apply_coop_snapshot(snap: Dictionary) -> void:
 			continue
 		var pos := Vector2(float(row.get("x", 0)), float(row.get("y", 0)))
 		var face_i := int(row.get("face", 0))
-		var face := Vector2i(1, 0) if face_i == 2 else Vector2i(-1, 0) if face_i == 0 else Vector2i(0, 1)
+		var face := Vector2i(1, 0) if face_i == 2 else Vector2i(-1, 0) if face_i == 0 else Vector2i(0, -1) if face_i == 1 else Vector2i(0, 1)
 		if body is CoopAvatar:
 			(body as CoopAvatar).place(pos, face)
 		else:
