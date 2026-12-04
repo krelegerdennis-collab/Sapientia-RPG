@@ -8,6 +8,7 @@ extends Node
 ## (c) de gast leest omhoog/omlaag/links/rechts terug. Bestaande suites worden niet gewijzigd.
 
 const SomArena := preload("res://scripts/som/som_arena.gd")
+const OnlineHalC := preload("res://scripts/coop/online_hal.gd")
 const Session := preload("res://scripts/net/action_coop_session.gd")
 const Codec := preload("res://scripts/net/net_codec.gd")
 const MpClassDataC := preload("res://scripts/mp/mp_class_data.gd")
@@ -64,6 +65,7 @@ func _run() -> void:
 	_guest_decode_tests()
 	_wire_roundtrip_tests()
 	_player_unchanged_tests()
+	_online_hal_roundtrip_tests()
 	if GameState.in_mp():
 		GameState.exit_mp()
 	SomSignatureData.force_active = null
@@ -180,6 +182,11 @@ func _swing_direction_tests() -> void:
 		var hid := str(arena._coop_slots[1])
 		# stoel loopt één tick in die richting en slaat in dezelfde input (zoals een echte touch-aanval onderweg)
 		arena.coop_host_step([_inp(0, Vector2.ZERO), _inp(1, Vector2(d.x, d.y), Codec.BTN_ATTACK)], DT)
+		# Na #659 (#596 attack-anim) landt de slag pas op het hit-frame; tik door tot de FX er is.
+		for _t in 90:
+			if _slash_nodes(objs).size() > before:
+				break
+			arena.coop_host_step([_inp(0, Vector2.ZERO), _inp(1, Vector2(d.x, d.y))], DT)
 		var nodes := _slash_nodes(objs)
 		var made := nodes.size() > before
 		check("(b) %s: slag gestart (FX aangemaakt)" % name, made)
@@ -253,3 +260,43 @@ func _player_unchanged_tests() -> void:
 		arena.coop_host_step([_inp(0, Vector2(d.x, d.y)), _inp(1, Vector2.ZERO)], DT)
 		check("speler: facing volgt stick %s" % name, p.facing == d)
 	_drop(pack)
+
+
+## FACE_VEC / _face_bits in de warper-hal (online_hal.gd): encode alle 4 richtingen, decode, ronde rit.
+## Los van som_arena: de hal heeft een eigen tabel (0=links, 1=omhoog, 2=rechts, 3=omlaag).
+func _online_hal_roundtrip_tests() -> void:
+	var host := OnlineHalC.new()
+	host.auto_lobby = false
+	var guest := OnlineHalC.new()
+	guest.auto_lobby = false
+	var hav := CoopAvatar.new()
+	hav.setup(0, "dennis", null)
+	hav.position = Vector2(136, 152)
+	host.add_child(hav)
+	host._bodies[0] = hav
+	var gav := CoopAvatar.new()
+	gav.setup(0, "dennis", null)
+	guest.add_child(gav)
+	guest._bodies[0] = gav
+	check("hal: FACE_VEC is [links, omhoog, rechts, omlaag]",
+			OnlineHalC.FACE_VEC == [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN])
+	var tick := 1
+	for name in DIRS.keys():
+		var d: Vector2i = DIRS[name]
+		var dir := Vector2(d)
+		var bits_dir: int = host._face_bits(dir)
+		var bits_face: int = host._face_bits_of(d)
+		check("hal: _face_bits(%s) == _face_bits_of(%s) (%d)" % [name, name, bits_dir], bits_dir == bits_face)
+		check("hal: FACE_VEC[_face_bits(%s)] == %s" % [name, name], OnlineHalC.FACE_VEC[bits_dir] == d)
+		hav.facing = d
+		var snap := Codec.unpack_snapshot(host.coop_encode_snapshot(tick))
+		tick += 1
+		var rows: Array = snap.get("players", [])
+		check("hal-draad: snapshot heeft stoel 0 voor %s" % name, rows.size() == 1)
+		if rows.is_empty():
+			continue
+		check("hal-draad: geëncodeerde face-bits voor %s zijn %d" % [name, bits_face], int(rows[0].get("face", -1)) == bits_face)
+		guest.apply_coop_snapshot(snap)
+		check("hal-draad: host %s -> gast %s" % [name, str(gav.facing)], gav.facing == d)
+	host.free()
+	guest.free()
