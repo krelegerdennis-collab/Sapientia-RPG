@@ -443,6 +443,14 @@ func _touch_and_layout() -> void:
 	for b in _interactive(scr):
 		inside = inside and safe.grow(0.01).encloses(b.get_global_rect())
 	check("veilig gebied (inset 10/6/12/8): elke knop ligt binnen het veilige gebied", inside)
+	var edge := _stat_value_right(scr)
+	check("stats: alle negen waarden delen dezelfde rechterrand (vaste kolom, zonder preview)", edge == ScreenC.STAT_VALUE_RIGHT)
+	scr.cell_of(SWORD3).emit_signal("pressed")
+	check("stats: dezelfde rechterrand met preview-delta (waarden schuiven niet als +27 verschijnt)",
+			_stat_value_right(scr) == edge and (scr.stat_deltas["atk"] as Control).visible
+			and (scr.stat_deltas["atk"] as Control).position.x >= edge)
+	scr.select_slot("wapen")
+	check("stats: rechterrand blijft gelijk als de preview weer verdwijnt", _stat_value_right(scr) == edge)
 	scr.back_button.emit_signal("pressed")
 	await get_tree().process_frame
 	check("Back is een knop: sluit het scherm", not is_instance_valid(scr))
@@ -455,6 +463,17 @@ func _touch_and_layout() -> void:
 
 
 const SLOT_BTNS: Array[String] = ["wapen", "helm", "harnas", "schild"]
+
+func _stat_value_right(scr) -> float:
+	var edges: Array = []
+	for k in ["level", "exp", "max_hp", "max_mp", "atk", "def", "mag", "mdef", "agi"]:
+		var l: Label = scr.stat_values[k]
+		edges.append(l.position.x + l.size.x)
+	if edges.is_empty() or not edges.all(func(x): return is_equal_approx(float(x), float(edges[0]))):
+		return -1.0
+	return float(edges[0])
+
+
 
 
 func _interactive(scr) -> Array:

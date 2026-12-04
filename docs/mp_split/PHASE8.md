@@ -15,7 +15,7 @@ Opmaak volgens de ART-SPEC (`/workspace/art_mp/charscreen/SPEC.md`, 384x216, moc
   (48x26). Slot of cel tikken toont het stuk (naam, tier, ATK/DEF, vergelijking met het gedragen stuk) en waarom iets niet kan.
   De getallen in Stats zijn altijd het huidige totaal (gedragen gear). Kiest u een tas-stuk, dan verschijnt naast de stats van dát
   vak een preview-delta = stat van het gekozen stuk minus stat van het gedragen stuk in hetzelfde vak, uit de item-data (geen eigen
-  getallen). Een wapen toont dus alleen ATK, geen DEF/MDEF. Het plusteken is getekend (ColorRect); het '+'-glyph van Dauwpixel op 8px
+  getallen). Een wapen toont dus alleen ATK, geen DEF/MDEF. Alle negen waarden staan in één vaste kolom (rechts uitgelijnd); de delta heeft een eigen kolom rechts daarvan, zodat de getallen niet verschuiven als de preview komt of weggaat. Het plusteken is getekend (ColorRect); het '+'-glyph van Dauwpixel op 8px
   met 1 px-schaduw leek op een minteken. Back heeft hetzelfde section-kader + gouden lijnen als Equip (geen kale tekst).
   Uitrusten loopt via `MpMerchantRules.equip` (zelfde klasse- en tier-poort; het oude stuk gaat terug in de tas, dus T1 <-> T2-T5
   wisselt vrij) en slaat meteen op via `MpProgress.save_shop` (`equip`-sleutel). Niet-bezeten tiers zijn niet uit te rusten. Opslagfout:

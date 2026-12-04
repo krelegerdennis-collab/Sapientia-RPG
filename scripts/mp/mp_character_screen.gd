@@ -43,6 +43,9 @@ const BAG_PITCH := 28
 const STAT_ORIGIN := Vector2(20, 53)
 const STAT_PITCH := 12
 const STAT_RIGHT := 127.0
+## Vaste kolom voor de preview-delta; alle negen waarden rechts uitlijnen op STAT_VALUE_RIGHT, ook zonder delta.
+const STAT_DELTA_W := 30.0
+const STAT_VALUE_RIGHT := STAT_RIGHT - STAT_DELTA_W
 const BACK_RECT := Rect2(322, 9, 48, 26)
 const EQUIP_RECT := Rect2(318, 174, 48, 26)
 const DETAIL_CELL := Vector2(18, 174)
@@ -264,8 +267,7 @@ func _build_stats() -> void:
 		var key := str(row[0])
 		var lab := _text(str(row[1]), Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT_DIM, 8)
 		stage.add_child(lab)
-		var val_w := (96.0 if key in Sheet.STAT_ORDER else STAT_RIGHT) - STAT_ORIGIN.x
-		var val := _text("", Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT, 8, val_w)
+		var val := _text("", Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT, 8, STAT_VALUE_RIGHT - STAT_ORIGIN.x)
 		val.name = "Stat_" + key
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		stage.add_child(val)
@@ -273,8 +275,8 @@ func _build_stats() -> void:
 		if key in Sheet.STAT_ORDER:
 			var box := Control.new()
 			box.name = "StatDelta_" + key
-			box.position = Vector2(98, y)
-			box.size = Vector2(STAT_RIGHT - 98.0, 10)
+			box.position = Vector2(STAT_VALUE_RIGHT + 1.0, y)
+			box.size = Vector2(STAT_DELTA_W - 1.0, 10)
 			box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var sign := Control.new()
 			sign.name = "Sign"
