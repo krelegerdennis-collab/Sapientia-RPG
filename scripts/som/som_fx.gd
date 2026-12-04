@@ -212,9 +212,10 @@ static func set_ko(p: Node2D, t: Texture2D, on: bool) -> void:
 
 ## MP fase 9b: paper-doll-pose (gebakken sheet, 48x48-cellen; zelfde anker als de held-poses hierboven). Alleen de
 ## MP-paper-doll-stoelen roepen dit aan (SomArena._pd_*); solo gebruikt de bestaande functies.
-static func pd_anim(p: Node2D, t: Texture2D, hf: int, vf: int, frames: Array, ms: Array, anim_name: String, loop := false) -> Anim:
+static func pd_anim(p: Node2D, t: Texture2D, hf: int, vf: int, frames: Array, ms: Array, anim_name: String, loop := false, loop_from := 0) -> Anim:
 	var a := _hero_anim(p, t, hf, vf, frames, ms, anim_name)
 	a.loop = loop
+	a.loop_from = loop_from
 	return a
 
 

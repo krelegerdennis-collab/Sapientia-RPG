@@ -1293,7 +1293,7 @@ func _swing(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
 		# tempo = heavy_release (740 ms), zie _swing_anim_def.
 		var def := _swing_anim_def(id, step, heavy)
 		var tex: Texture2D = attack_tex_for(id, def)
-		var pd_tex := _pd_attack_tex(n, step, heavy)     # MP fase 9b: paper-doll-sheet van de stoel; timing blijft def
+		var pd_tex := _pd_attack_tex(n, step, heavy)     # MP fase 9b: paper-doll-sheet; tempo uit _swing_anim_def
 		if pd_tex != null:
 			tex = pd_tex
 		if tex == null:
@@ -5799,7 +5799,10 @@ func _pd_pose(n: Node2D, anim: String, anim_name: String, ms := [], loop := fals
 		return null
 	if SomFx.HELD_POSES.has(anim_name):
 		_pd_clear_extra(n)
-	return SomFx.pd_anim(n, t, int(fr["hf"]), int(fr["vf"]), fr["seq"], ms if not ms.is_empty() else fr["ms"], anim_name, loop)
+	var lf := 0
+	if loop:
+		lf = maxi(0, int((MpPaperdollLook.FRAMES.get(anim, {}) as Dictionary).get("loop_from", 0)))
+	return SomFx.pd_anim(n, t, int(fr["hf"]), int(fr["vf"]), fr["seq"], ms if not ms.is_empty() else fr["ms"], anim_name, loop, lf)
 
 
 ## Ruimt de MP-only overlays (skill, heavy_charge) op vóór een held-pose; lichaam terug als er niets meer loopt.
@@ -5914,9 +5917,12 @@ func _pd_charge_stop(n: Node) -> void:
 
 ## Skill -> lichaamsanimatie (data/mp/skill_anims.json) op host en gast. Breekt nooit een lopende slag/hurt/dodge af
 ## (dan zou de treffer van die slag te vroeg vallen); puur visueel.
+## Guard/victory (FRAMES.loop_from >= 0) lopen door via Anim.loop_from (wind-up één keer, daarna de lus).
 func _pd_skill(body: Node2D, skill_id: String) -> void:
 	if _pd_of(body) == null or _pd_busy(body):
 		return
 	_pd_clear_extra(body)
-	if _pd_pose(body, MpPaperdollSeatC.skill_anim(skill_id), "SomSkillAnim") != null:
+	var anim := MpPaperdollSeatC.skill_anim(skill_id)
+	var lf := int((MpPaperdollLook.FRAMES.get(anim, {}) as Dictionary).get("loop_from", -1))
+	if _pd_pose(body, anim, "SomSkillAnim", [], lf >= 0) != null:
 		pd_skill_plays += 1

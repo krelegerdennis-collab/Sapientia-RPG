@@ -1,7 +1,8 @@
 extends Node
 ## MP-split 9d: heavy_release-tempo (740 ms i.p.v. finisher) en Anim.loop_from.
 ## Runner-only:  godot --path . -- --mpanimtimingtest
-## Bestaande suites / tests.yml worden niet gewijzigd.
+## Bestaande suites / tests.yml worden niet gewijzigd. Na de 9b-merge ook het in-run-pad:
+## _pd_skill(bolwerk) loopt met loop_from, heavy via _swing_anim_def is 740 ms op de paper-doll-sheet.
 
 const SomArena := preload("res://scripts/som/som_arena.gd")
 const SomChainData := preload("res://scripts/data/som_chain_data.gd")
@@ -9,6 +10,13 @@ const SomData := preload("res://scripts/data/som_data.gd")
 const SomFx := preload("res://scripts/som/som_fx.gd")
 const MpPaperdollLook := preload("res://scripts/mp/mp_paperdoll_look.gd")
 const Protocol := preload("res://scripts/net/net_protocol.gd")
+const MpPaperdollSeatC := preload("res://scripts/mp/mp_paperdoll_seat.gd")
+const MpSessionC := preload("res://scripts/mp/mp_session.gd")
+const MpClassDataC := preload("res://scripts/mp/mp_class_data.gd")
+const BuilderC := preload("res://scripts/mp/mp_party_builder.gd")
+const Session := preload("res://scripts/net/action_coop_session.gd")
+const AvatarBlob := preload("res://scripts/net/avatar_blob.gd")
+const SomSignatureData := preload("res://scripts/data/som_signature_data.gd")
 
 const HEAVY_MS := 740.0
 const FINISHER_MS := 890.0
@@ -40,6 +48,8 @@ func _run() -> void:
 	_attack_anim_duration_tests()
 	_loop_without_loop_from_tests()
 	_loop_with_loop_from_tests()
+	_pd_anim_api_tests()
+	_pd_path_tests()
 	check("VERSION_ONLINE blijft 2", Protocol.VERSION_ONLINE == 2)
 	if is_instance_valid(_arena):
 		_arena.free()
@@ -209,6 +219,218 @@ func _loop_with_loop_from_tests() -> void:
 	v.step(0.860)
 	check("victory-lus: na 860 ms herstart op loop_from=4, elapsed=460",
 			v.index == 4 and is_equal_approx(v.elapsed_ms, 460.0) and not v._done)
+
+
+func _pd_anim_api_tests() -> void:
+	check("skill_anims: bolwerk -> guard", MpPaperdollSeatC.skill_anim("bolwerk") == "guard")
+	check("FRAMES guard loop_from = 1", int(MpPaperdollLook.FRAMES["guard"]["loop_from"]) == 1)
+	check("FRAMES victory loop_from = 4", int(MpPaperdollLook.FRAMES["victory"]["loop_from"]) == 4)
+	check("FRAMES hit1 loop_from = -1 (geen lus)", int(MpPaperdollLook.FRAMES["hit1"]["loop_from"]) == -1)
+	var body := _Body.new()
+	add_child(body)
+	var img := Image.create(192, 192, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 1, 0, 1))
+	var tex := ImageTexture.create_from_image(img)
+	var a: SomFx.Anim = SomFx.pd_anim(body, tex, 4, 4, [0, 1, 2, 3], GUARD_MS, "SomSkillAnim", true, 1)
+	a.sim_driven = true
+	check("pd_anim(loop, loop_from=1) zet beide velden", a.loop and a.loop_from == 1)
+	a.step(GUARD_TOTAL / 1000.0)
+	check("pd_anim guard: na 570 ms herstart op loop_from=1, blijft lopen",
+			a.index == 1 and is_equal_approx(a.elapsed_ms, 90.0) and not a._done
+			and not a.is_queued_for_deletion())
+	a.step(0.700)
+	check("pd_anim guard: na 1270 ms nog in leven, index in 1..3",
+			not a._done and not a.is_queued_for_deletion() and a.index >= 1 and a.index <= 3)
+	var one: SomFx.Anim = SomFx.pd_anim(body, tex, 4, 4, [0, 1, 2, 3], GUARD_MS, "SomOneShot", false, 0)
+	one.sim_driven = true
+	one.step(GUARD_TOTAL / 1000.0)
+	check("pd_anim zonder lus: stopt na 570 ms", one._done and one.is_queued_for_deletion())
+	var vic: SomFx.Anim = SomFx.pd_anim(body, _sheet_tex(), 6, 1, [0, 1, 2, 3, 4, 5],
+			[120, 90, 140, 110, 200, 200], "SomVictoryAnim", true, 4)
+	vic.sim_driven = true
+	check("pd_anim(victory) loop_from = 4", vic.loop and vic.loop_from == 4)
+	vic.step(0.860)
+	check("pd_anim victory: na 860 ms op frame 4, elapsed=460",
+			vic.index == 4 and is_equal_approx(vic.elapsed_ms, 460.0) and not vic._done)
+	body.queue_free()
+
+
+## In-run 9b-pad: gebakken paper-doll, _pd_skill(bolwerk) en heavy via _swing_anim_def.
+func _pd_path_tests() -> void:
+	Settings.set_value("battle_style", Settings.BATTLE_STYLE_ACTION)
+	SomSignatureData.force_active = true
+	MpPaperdollSeatC.hold_async = true
+	var pack := _pd_boot()
+	var arena: SomArena = pack["arena"]
+	var av: Node2D = pack["avatar"]
+	if av == null or arena._pd_of(av) == null:
+		check("9b-pad: remote stoel met paper-doll-set", false)
+		_pd_drop(pack)
+		return
+	for slot in arena._pd_seats:
+		(arena._pd_seats[slot] as MpPaperdollSeatC).force_bake()
+	arena._pd_tick()
+	var seat: MpPaperdollSeatC = arena._pd_of(av)
+	check("9b-pad: guard-sheet gebakken", seat != null and seat.tex("guard") != null)
+	var hid := str(arena._coop_slots.get(1, ""))
+
+	# bolwerk = guard, moet loopen met loop_from 1 voorbij 570 ms
+	arena._pd_skill(av, "bolwerk")
+	var g := av.get_node_or_null("SomSkillAnim") as SomFx.Anim
+	check("9b _pd_skill(bolwerk): SomSkillAnim, loop, loop_from=1, 570 ms",
+			g != null and g.loop and g.loop_from == 1 and is_equal_approx(g.total_ms(), GUARD_TOTAL)
+			and g.texture == seat.tex("guard"))
+	if g != null:
+		g.sim_driven = true
+		g.step(GUARD_TOTAL / 1000.0)
+		check("9b bolwerk: na 570 ms herstart op loop_from=1, blijft lopen",
+				g.index == 1 and is_equal_approx(g.elapsed_ms, 90.0) and not g._done
+				and not g.is_queued_for_deletion())
+		g.step(0.700)
+		check("9b bolwerk: na 1270 ms nog in leven, index in 1..3 (niet de wind-up)",
+				not g._done and not g.is_queued_for_deletion() and g.index >= 1 and g.index <= 3)
+
+	# hit1-skill (schildstoot) blijft een one-shot
+	_pd_clear(av)
+	arena._pd_skill(av, "schildstoot")
+	var h1 := av.get_node_or_null("SomSkillAnim") as SomFx.Anim
+	check("9b _pd_skill(schildstoot): hit1, geen lus",
+			h1 != null and not h1.loop and MpPaperdollSeatC.skill_anim("schildstoot") == "hit1")
+	if h1 != null:
+		h1.sim_driven = true
+		h1.step(h1.total_ms() / 1000.0)
+		check("9b schildstoot: stopt na de eigen duur", h1._done and h1.is_queued_for_deletion())
+
+	# victory (optioneel sheet): zelfde lus-pad via _pd_pose
+	_pd_clear(av)
+	if seat.tex("victory") != null:
+		var vpose := arena._pd_pose(av, "victory", "SomSkillAnim", [], true) as SomFx.Anim
+		check("9b _pd_pose(victory): loop_from=4, blijft lopen",
+				vpose != null and vpose.loop and vpose.loop_from == 4)
+		if vpose != null:
+			vpose.sim_driven = true
+			vpose.step(0.860)
+			check("9b victory: na 860 ms op loop_from (index 4)",
+					vpose.index == 4 and not vpose._done and not vpose.is_queued_for_deletion())
+	else:
+		check("9b victory-sheet niet verplicht (optioneel); pd_anim-pad al gedekt", true)
+
+	# heavy + finisher via het 9b-textuurpad (_swing + _pd_attack_tex + _swing_anim_def)
+	_pd_clear(av)
+	arena._swing(hid, av, 1.0, -1, 1)
+	var hv := av.get_node_or_null("SomAttackAnim") as SomFx.Anim
+	check("9b _swing(heavy): paper-doll heavy_release-sheet, 740 ms, hit_index 3",
+			hv != null and hv.texture == seat.tex("heavy_release")
+			and is_equal_approx(hv.total_ms(), HEAVY_MS) and hv.hit_index == 3)
+	if hv != null:
+		hv.sim_driven = true
+		hv.step(HEAVY_MS / 1000.0 - 0.001)
+		check("9b heavy: loopt nog net voor 740 ms", not hv._done)
+		hv.step(0.002)
+		check("9b heavy: klaar rond 740 ms", hv._done)
+
+	_pd_clear(av)
+	arena._swing(hid, av, 1.0, SomChainData.STEP_FINISHER)
+	var fin := av.get_node_or_null("SomAttackAnim") as SomFx.Anim
+	check("9b _swing(finisher): paper-doll finisher-sheet, 890 ms (ongewijzigd)",
+			fin != null and fin.texture == seat.tex("finisher")
+			and is_equal_approx(fin.total_ms(), FINISHER_MS) and fin.hit_index == 3)
+
+	_pd_drop(pack)
+	MpPaperdollSeatC.hold_async = false
+	SomSignatureData.force_active = null
+
+
+func _pd_boot() -> Dictionary:
+	if GameState.in_mp():
+		GameState.exit_mp()
+	var s: MpSession = MpSessionC.new()
+	for i in 2:
+		var cls := "warrior"
+		var h := BuilderC.build_hero(i, cls, "P%d" % i, {"lv": 20, "eq": MpClassDataC.starter_gear(cls)})
+		s.set_seat_hero(i, h, i == 0)
+	GameState.enter_mp(s, true)
+	var room := _PdRoom.new()
+	room.name = "PdTimingRoom"
+	var objs := Node2D.new()
+	objs.name = "Objects"
+	room.add_child(objs)
+	add_child(room)
+	var player := _PdBody.new()
+	player.position = Vector2(64, 80)
+	room.add_child(player)
+	var arena: SomArena = SomArena.new()
+	arena.room = room
+	arena.player = player
+	add_child(arena)
+	arena.set_process(false)
+	arena.seed_rng(20261204)
+	var sess := Session.new()
+	sess.is_host = true
+	add_child(sess)
+	sess.set_process(false)
+	var roster: Array = []
+	for i in 2:
+		var cls := "warrior"
+		var look: Dictionary = MpPaperdollLook.default_look(cls).duplicate()
+		look["class"] = cls
+		roster.append({"slot": i, "uid": "u%d" % i, "hero_id": AvatarBlob.base_hero(cls),
+				"character_id": AvatarBlob.base_hero(cls), "class": cls,
+				"look": AvatarBlob.encode(look), "controller": "local" if i == 0 else "remote",
+				"room_code": "KAMER", "x": 64 + 24 * i, "y": 80})
+	arena.setup_coop(sess, roster, 0)
+	var av: Node2D = arena._coop_body(1)
+	if av != null:
+		av.position = Vector2(200, 200)
+	return {"arena": arena, "session": sess, "room": room, "avatar": av}
+
+
+func _pd_drop(pack: Dictionary) -> void:
+	for k in ["session", "arena", "room"]:
+		var n: Node = pack.get(k, null)
+		if n != null and is_instance_valid(n):
+			n.get_parent().remove_child(n)
+			n.free()
+	if GameState.in_mp():
+		GameState.exit_mp()
+
+
+func _pd_clear(n: Node) -> void:
+	if n == null:
+		return
+	for c in n.get_children():
+		if c is SomFx.Anim or c.name == "SomKO":
+			if c is SomFx.Anim:
+				(c as SomFx.Anim).finish_now()
+			n.remove_child(c)
+			c.free()
+
+
+class _PdRoom:
+	extends "res://scripts/tests/perfect_dodge_mock_room.gd"
+	var active := true
+
+	func monsters_active() -> bool:
+		return active
+
+
+class _PdBody:
+	extends CharacterBody2D
+	var facing := Vector2i.DOWN
+	var analog_speed := 0.0
+	var sprite: Sprite2D
+
+	func _init() -> void:
+		sprite = Sprite2D.new()
+		sprite.name = "Sprite2D"
+		add_child(sprite)
+
+	func set_analog(_fn: Callable, _speed: float) -> void:
+		pass
+
+	func zet_sheet(tex: Texture2D, _maat := Vector2i.ZERO) -> void:
+		sprite.texture = tex
+		MapSprite.pas_toe(sprite)
 
 
 class _Body:
