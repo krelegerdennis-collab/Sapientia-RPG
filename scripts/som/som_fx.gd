@@ -210,6 +210,50 @@ static func set_ko(p: Node2D, t: Texture2D, on: bool) -> void:
 		body.visible = not on
 
 
+## MP fase 9b: paper-doll-pose (gebakken sheet, 48x48-cellen; zelfde anker als de held-poses hierboven). Alleen de
+## MP-paper-doll-stoelen roepen dit aan (SomArena._pd_*); solo gebruikt de bestaande functies.
+static func pd_anim(p: Node2D, t: Texture2D, hf: int, vf: int, frames: Array, ms: Array, anim_name: String, loop := false) -> Anim:
+	var a := _hero_anim(p, t, hf, vf, frames, ms, anim_name)
+	a.loop = loop
+	return a
+
+
+## MP fase 9b: downed als lus (P7 "downed", 4 frames) i.p.v. het statische KO-frame. Zelfde node-naam "SomKO", zodat
+## set_ko(p, t, false) en Anim.finish_now hem gewoon herkennen. on=false ruimt op zoals set_ko.
+static func set_ko_loop(p: Node2D, t: Texture2D, frames: Array, ms: Array, on: bool) -> void:
+	var k := p.get_node_or_null("SomKO") as Sprite2D
+	var body := p.get_node_or_null("Sprite2D") as Sprite2D
+	if on and k != null and k.texture != t:
+		k.free()
+		k = null
+	if on and k == null and t:
+		if frames.size() > 1:
+			var a := Anim.new()
+			a.seq = frames
+			a.ms = ms
+			a.loop = true
+			k = a
+		else:
+			k = Sprite2D.new()      # één frame (ko): statisch, zoals set_ko
+		k.name = "SomKO"
+		k.texture = t
+		k.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		k.hframes = maxi(1, frames.size())
+		k.offset = Vector2(0, 8.0 - t.get_height() / 2.0)
+		p.add_child(k)
+		if body:
+			body.visible = false
+	elif not on and k:
+		k.free()
+		# alleen terug naar de loopsprite als er geen andere held-pose loopt (zelfde regel als Anim.finish_now)
+		if body:
+			var other := false
+			for c in p.get_children():
+				if c is Anim and c.body == body and not c._done and not c.is_queued_for_deletion():
+					other = true
+			body.visible = not other
+
+
 ## Keten-stap slash: eigen strip of terugval naar fx_slash (onbekende held / ontbrekende art).
 static func chain_hit(parent: Node, at: Vector2, dir: Vector2, step: int, hero_id: String) -> Node2D:
 	var d: Dictionary = SomChainData.fx_def_for_step(step, hero_id)
