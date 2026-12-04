@@ -51,6 +51,8 @@ func _run() -> void:
 	await _close_by_tap_outside()
 	await _tap_on_panel_does_not_leave()
 	await _existing_closes_restore()
+	await _leave_resets_panel_and_hud()
+	await _phase_not_in_closes_panel()
 	await _overlap_open_panel_16_and_195()
 	await _board_and_point_unchanged()
 	print("RESULT %s (%d goed, %d fouten)" % ["OK" if failures == 0 else "FAIL", passes, failures])
@@ -255,6 +257,57 @@ func _existing_closes_restore() -> void:
 	gate.close_merchant()
 	await _frames(3)
 	check("na sluiten winkel: HUD terug", _row(gate).visible and gate.menu_button().visible)
+	_free_ctx(ctx)
+
+
+func _leave_resets_panel_and_hud() -> void:
+	var ctx := await _boot()
+	var gate = ctx["gate"]
+	var row := _row(gate)
+	var menu: Button = gate.menu_button()
+	gate.open_colo_panel()
+	await _frames(2)
+	check("leave-pad: paneel was open, HUD weg", gate.colo_panel_open() and not row.visible)
+	# leave() eindigt in _reset_to_menu: paneel dicht, HalHud kan weg (terug naar Host/Join).
+	gate.leave()
+	await _frames(3)
+	check("leave/_reset_to_menu sluit het paneel", not gate.colo_panel_open() and not gate.picker_open())
+	check("leave/_reset_to_menu: knoppenrij weer visible (niet meer voor het paneel verborgen)",
+			row != null and row.visible)
+	check("leave/_reset_to_menu: sluitvlak weg", _dismiss(gate) == null or not _dismiss(gate).visible)
+	# Menu volgt de bestaande regel: zonder lobby (na leave) blijft het weg.
+	check("na leave: Menu blijft weg (geen lobby meer)", menu != null and not menu.visible)
+	_free_ctx(ctx)
+
+
+func _phase_not_in_closes_panel() -> void:
+	var ctx := await _boot()
+	var gate = ctx["gate"]
+	var lob: LanLobby = ctx["lob"]
+	var row := _row(gate)
+	var menu: Button = gate.menu_button()
+	gate.open_colo_panel()
+	await _frames(2)
+	check("fase-check: paneel open, knoppenrij en Menu weg",
+			gate.colo_panel_open() and not row.visible and not menu.visible)
+	lob.phase = LanLobby.Phase.LOST
+	await _frames(3)
+	check("fase != IN sluit het circuitpaneel vanzelf", not gate.colo_panel_open() and not gate.picker_open())
+	check("fase != IN: knoppenrij weer zichtbaar", row != null and row.visible)
+	check("fase != IN: Menu blijft weg (bestaande voorwaarde: alleen in fase IN)",
+			menu != null and not menu.visible)
+	# Zelfde voor het moduspaneel.
+	lob.phase = LanLobby.Phase.IN
+	gate._refresh_hud()
+	gate._sync_menu_button()
+	await _frames(2)
+	gate.open_picker()
+	await _frames(2)
+	check("fase-check modus: paneel open", gate.picker_open() and not row.visible)
+	lob.phase = LanLobby.Phase.LOST
+	await _frames(3)
+	check("fase != IN sluit ook het moduspaneel en zet de knoppenrij terug",
+			not gate.picker_open() and row.visible)
 	_free_ctx(ctx)
 
 

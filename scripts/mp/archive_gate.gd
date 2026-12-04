@@ -76,6 +76,8 @@ var _merchant: Node
 var _character: Node
 var _menu_btn: Button
 var _panel_dismiss: Control
+## Laatst toegepaste verberg-staat van _sync_panel_hud; null = nog niet toegepast.
+var _panel_hud_hide_applied: Variant = null
 
 
 func _ready() -> void:
@@ -99,6 +101,9 @@ func _process(delta: float) -> void:
 	if (merchant_open() or character_open()) and (lobby == null or lobby.phase != LanLobby.Phase.IN):
 		close_merchant()
 		close_character()
+	# Zelfde regel als merchant/personage: geen lobby of fase != IN sluit het paneel en zet de HUD terug.
+	if _hub_panel_open() and (lobby == null or lobby.phase != LanLobby.Phase.IN):
+		close_picker()
 	if _hub_panel_open() and Input.is_action_just_pressed("cancel"):
 		close_picker()
 	elif Input.is_action_just_pressed("menu"):
@@ -308,6 +313,9 @@ func _hub_panel_open() -> bool:
 ## Menu volgt in _sync_menu_button. Het sluitvlak vangt tikken buiten het 214x96-paneel.
 func _sync_panel_hud() -> void:
 	var hide := _hub_panel_open()
+	if _panel_hud_hide_applied != null and bool(_panel_hud_hide_applied) == hide:
+		return
+	_panel_hud_hide_applied = hide
 	if _row != null:
 		_row.visible = not hide
 	if _panel_dismiss != null:

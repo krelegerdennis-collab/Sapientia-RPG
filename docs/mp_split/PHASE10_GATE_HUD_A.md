@@ -5,6 +5,8 @@ Branch `mp-split/p10-gate-hud-a`, gebaseerd op `feature/mp-split` (zie PR-head).
 ## Gedrag
 - Zolang het Colosseum-circuitpaneel of het dungeon-moduspaneel open is, zijn `ButtonRow` (Ready/Start/Leave, emotes) en de Menu-knop verborgen. Ze ontvangen geen tikken.
 - Bij sluiten komen ze terug, inclusief de bestaande sluitpaden (personagescherm, winkel, `close_picker` / leave). `_sync_menu_button` houdt Menu weg zolang een van die panelen open is (en nog steeds tijdens personage/winkel).
+- Zelfde regel als merchant/personage: als `lobby == null` of `phase != IN`, gaat een open paneel vanzelf dicht en komt de knoppenrij terug. Menu volgt daarna de bestaande voorwaarde (alleen zichtbaar in fase IN met een eigen personage).
+- `_sync_panel_hud` past ButtonRow/sluitvlak alleen aan als de verberg-staat wijzigt, niet elke frame.
 - Alleen `scripts/mp/archive_gate.gd`. `OnlineHal._build_hud` is ongewijzigd; knopmaten en Menu-layout bij gesloten paneel blijven zoals 8c / fase 8 ze vastleggen.
 
 ## TEMPORARY ASSUMPTION: sluiten
