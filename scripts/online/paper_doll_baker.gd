@@ -52,6 +52,8 @@ const SHEETS: Dictionary = {
 	"guard_hit_prism": {"w": 48, "h": 192, "cw": 48, "ch": 48, "cols": 1, "rows": 4},
 	"victory_prism": {"w": 288, "h": 48, "cw": 48, "ch": 48, "cols": 6, "rows": 1},
 	"cast_caster": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"cast_swing": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"cast_bow": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
 	"downed": {"w": 192, "h": 48, "cw": 48, "ch": 48, "cols": 4, "rows": 1},
 	"revive_channel": {"w": 96, "h": 192, "cw": 48, "ch": 48, "cols": 2, "rows": 4},
 	"revive_getup": {"w": 240, "h": 48, "cw": 48, "ch": 48, "cols": 5, "rows": 1},
@@ -70,7 +72,7 @@ const MP_SHEET_LIST: PackedStringArray = [
 	"guard_bow", "guard_hit_bow", "victory_bow",
 	"hit1_prism", "hit2_prism", "finisher_prism",
 	"heavy_charge_prism", "heavy_release_prism", "guard_prism",
-	"guard_hit_prism", "victory_prism", "cast_caster",
+	"guard_hit_prism", "victory_prism", "cast_caster", "cast_swing", "cast_bow",
 	"downed", "revive_channel", "revive_getup",
 ]
 
@@ -929,12 +931,18 @@ static func _load_layer(path: String, do_recolor: bool, keys: PackedColorArray, 
 
 
 static func _png_bytes(path: String) -> PackedByteArray:
+	_asset_mutex.lock()
 	var hit: Variant = _png_bytes_cache.get(path)
+	_asset_mutex.unlock()
 	if hit is PackedByteArray:
 		return hit
 	var bytes := FileAccess.get_file_as_bytes(path)
-	if not bytes.is_empty():
+	_asset_mutex.lock()
+	if _png_bytes_cache.has(path):
+		bytes = _png_bytes_cache[path]
+	elif not bytes.is_empty():
 		_png_bytes_cache[path] = bytes
+	_asset_mutex.unlock()
 	return bytes
 
 
@@ -957,11 +965,15 @@ static func _table_from_ramp(keys: PackedColorArray, ramp: PackedColorArray) -> 
 
 
 static func _layer_rgba(path: String) -> Image:
+	_asset_mutex.lock()
 	var cached: Variant = _layer_rgba_cache.get(path)
+	_asset_mutex.unlock()
 	if cached is Image:
 		return (cached as Image).duplicate()
 	_ensure_layer_assets(path)
+	_asset_mutex.lock()
 	var image_v: Variant = _layer_rgba_cache.get(path)
+	_asset_mutex.unlock()
 	if image_v is Image:
 		return (image_v as Image).duplicate()
 	return null
