@@ -1023,6 +1023,7 @@ func _ready() -> void:
 	# MP-split fase 11 merchant-scherm in de Archive Gate (runner-only): of  godot -- --mpmerchantshoptest  (scripts/tests/mp_merchant_shop_tests.gd).
 	# Gestopte co-op-sessie tikt de arena niet meer (zelfde frame als de scènewissel; runner-only): of  godot -- --sessionstopframetest  (scripts/tests/session_stop_frame_tests.gd).
 	# shutdown tijdens _drain_packets/_drop_peer stopt de rest van het frame (runner-only): of  godot -- --sessionstopdraintest  (scripts/tests/session_stop_drain_tests.gd).
+	# Kijkrichting van een remote CoopAvatar-stoel (host-sim, slagrichting, gast-decode; runner-only): of  godot -- --coopavatarfacingtest  (scripts/tests/coop_avatar_facing_tests.gd).
 	# SESSION_END wint van link-lost bij een trage gast (data-frame + host_left tegelijk klaar; runner-only): of  godot -- --sessionendracetest  (scripts/tests/session_end_race_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
@@ -1250,7 +1251,8 @@ func _ready() -> void:
 			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"],
 			["--sessionendracetest", "res://scripts/tests/session_end_race_tests.gd", "SessionEndRaceTest", "sessionendracetest"],
 			["--sessionstopframetest", "res://scripts/tests/session_stop_frame_tests.gd", "SessionStopFrameTest", "sessionstopframetest"],
-			["--sessionstopdraintest", "res://scripts/tests/session_stop_drain_tests.gd", "SessionStopDrainTest", "sessionstopdraintest"]]:
+			["--sessionstopdraintest", "res://scripts/tests/session_stop_drain_tests.gd", "SessionStopDrainTest", "sessionstopdraintest"],
+			["--coopavatarfacingtest", "res://scripts/tests/coop_avatar_facing_tests.gd", "CoopAvatarFacingTest", "coopavatarfacingtest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
