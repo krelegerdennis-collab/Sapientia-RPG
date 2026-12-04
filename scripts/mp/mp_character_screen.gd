@@ -673,6 +673,7 @@ func _set_action(b: Button, frame: NinePatchRect, on: bool) -> void:
 
 ## Equip-knop: het gekozen tas-stuk uitrusten.
 ## Fase 8f: als de knop uit staat, ook bij directe aanroep (tests) niets wijzigen, niet opslaan, geen _say.
+## De disabled-staat van Equip/Unequip wordt in _refresh_detail ververst; de early return hier is alleen een wacht.
 func press_equip() -> Dictionary:
 	if str(selected["kind"]) != "bag":
 		return {"ok": false, "reason": "nothing_selected"}
@@ -683,6 +684,7 @@ func press_equip() -> Dictionary:
 
 ## Unequip-knop: het gekozen gedragen stuk terug in de tas, vak leeg. Geen goud. Via Rules.unequip + save_shop.
 ## Fase 8f: als de knop uit staat, ook bij directe aanroep (tests) niets wijzigen, niet opslaan, geen _say.
+## De disabled-staat van Equip/Unequip wordt in _refresh_detail ververst; de early return hier is alleen een wacht.
 func press_unequip() -> Dictionary:
 	if str(selected["kind"]) != "slot":
 		return {"ok": false, "reason": "nothing_selected"}
