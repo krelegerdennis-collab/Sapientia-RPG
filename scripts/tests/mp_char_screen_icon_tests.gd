@@ -49,6 +49,7 @@ func _run() -> void:
 		if str(a).begins_with("--shots="):
 			_shots = str(a).substr(8)
 	_backup_progress()
+	check("VERSION_ONLINE blijft 2", Protocol.VERSION_ONLINE == 2)
 	_art_loads()
 	await _stat_icons_and_labels()
 	await _exp_not_clipped()
