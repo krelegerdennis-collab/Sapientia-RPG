@@ -1,7 +1,7 @@
 {
   "_format": "MP-split fase 9b (P9_INTEGRATIE.md §1.3/§4): skill-id -> lichaamsanimatie van de paper-doll in de run. Waarden zijn MpPaperdollLook-anims (hit1, hit2, finisher, heavy_release, guard, cast). Alleen visueel: timing, schade en cooldown blijven in klasse_skills.json / mp_skill_rules.gd.",
   "_bron": "RPG COMBAT, 4-12-2026. Spreuken (soort spreuk) en caster-technieken = cast (cast_caster). Warrior/Archer-technieken = bestaande aanvalsframes (P7 §5: geen nieuwe lichaamsframes). Warrior/Archer hebben geen cast-sheet: cast valt terug op hit2 (MpPaperdollLook.FALLBACK_ANIM) tot 9a2 (cast_swing/cast_bow) gemerged is.",
-  "_status": "VOORSTEL, puur cosmetisch; COMBAT mag de toewijzing wijzigen zonder balansgevolg.",
+  "_status": "TEMPORARY ASSUMPTION (tech-lead-besluit, v1), puur cosmetisch; COMBAT mag de toewijzing wijzigen zonder balansgevolg.",
   "default": "cast",
   "skills": {
     "wervelslag": "finisher",

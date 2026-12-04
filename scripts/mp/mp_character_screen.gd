@@ -19,6 +19,14 @@ const Icons := preload("res://scripts/mp/mp_item_icons.gd")
 
 const ART := "res://assets/ui/mp_char/%s.png"
 const ART_FILES: Array[String] = ["charscreen_panel", "charscreen_section", "slot_weapon", "slot_helm", "slot_armor", "slot_shield", "bag_cell"]
+## Aanvulling ART charscreen2 (16 bestanden). Niet in ART_FILES: de bestaande suite eist size() == 7.
+const ART_FILES_EXTRA: Array[String] = ["menu_icon_character", "slot_blank",
+		"sil_weapon_warrior", "sil_weapon_archer", "sil_weapon_mage", "sil_weapon_priest", "sil_weapon_psytech",
+		"stat_level", "stat_exp", "stat_hp", "stat_mp", "stat_atk", "stat_def", "stat_mag", "stat_mdef", "stat_agi"]
+const ITEM16 := "res://assets/ui/icons/items/icons16/%s.png"
+const CONSUMABLE_IDS: Array[String] = ["drankje", "toverwater", "kruid", "sterk_drankje", "toverbrouwsel", "elixer", "gloeiende_inktfles"]
+const STAT_ICON := {"level": "stat_level", "exp": "stat_exp", "max_hp": "stat_hp", "max_mp": "stat_mp",
+		"atk": "stat_atk", "def": "stat_def", "mag": "stat_mag", "mdef": "stat_mdef", "agi": "stat_agi"}
 ## Slot-frames (x = index * SLOT) en tascel-frames (x = index * CELL) uit de ART-SPEC.
 const SLOT := 28
 const FR_EMPTY := 0
@@ -42,12 +50,17 @@ const BAG_COLS := 5
 const BAG_PITCH := 28
 const STAT_ORIGIN := Vector2(20, 53)
 const STAT_PITCH := 12
+const STAT_LABEL_X := 33.0
+const STAT_ICON_X := 17.0
+const SIL_POS := Vector2(6, 6)
 const STAT_RIGHT := 127.0
 ## Vaste kolom voor de preview-delta; alle negen waarden rechts uitlijnen op STAT_VALUE_RIGHT, ook zonder delta.
 const STAT_DELTA_W := 30.0
 const STAT_VALUE_RIGHT := STAT_RIGHT - STAT_DELTA_W
 const BACK_RECT := Rect2(322, 9, 48, 26)
 const EQUIP_RECT := Rect2(318, 174, 48, 26)
+## Links van Equip, zelfde maat. TEMPORARY ASSUMPTION: nieuwe knop "Unequip".
+const UNEQUIP_RECT := Rect2(268, 174, 48, 26)
 const DETAIL_CELL := Vector2(18, 174)
 const GOLD4 := Color8(224, 176, 64)
 const GOLD2 := Color8(110, 62, 16)
@@ -81,12 +94,16 @@ var class_label: Label
 var gold_label: Label
 var bag_label: Label
 var stat_values: Dictionary = {}
+var stat_labels: Dictionary = {}
+var stat_icons: Dictionary = {}
 var stat_deltas: Dictionary = {}
 var back_frame: NinePatchRect
 var equip_frame: NinePatchRect
 var slot_buttons: Dictionary = {}
 var cell_buttons: Array[Button] = []
 var equip_button: Button
+var unequip_button: Button
+var unequip_frame: NinePatchRect
 var detail_icon: TextureRect
 var detail_name: Label
 var detail_stats: Label
@@ -150,10 +167,50 @@ static func art(name: String) -> Texture2D:
 	return _tex_cache[p] as Texture2D
 
 
+## Tas-icoon: gear via Icons.tex16, verbruiksitems via assets/ui/icons/items/icons16/<id>.png, anders null.
+static func bag_tex16(id: String, slot: String, is_gear: bool) -> Texture2D:
+	if is_gear:
+		return Icons.tex16(id, slot)
+	var p := ITEM16 % id
+	if not _tex_cache.has(p):
+		_tex_cache[p] = load(p) if ResourceLoader.exists(p) else null
+	return _tex_cache[p] as Texture2D
+
+
+func _blank_index(fr: int) -> int:
+	if fr == FR_SELECTED_EMPTY:
+		return 1
+	if fr == FR_DISABLED:
+		return 2
+	return 0
+
+
+func _refresh_weapon_sil(b: Button, slot_id: String, id: String, fr: int) -> void:
+	if slot_id != "wapen" or not b.has_node("Blank"):
+		return
+	var sil_name := "sil_weapon_%s" % c.class_id
+	var use_sil := id == "" and art(sil_name) != null
+	(b.get_node("Frame") as TextureRect).visible = not use_sil
+	var blank := b.get_node("Blank") as TextureRect
+	var sil := b.get_node("Sil") as TextureRect
+	blank.visible = use_sil
+	sil.visible = use_sil
+	if use_sil:
+		var i := _blank_index(fr)
+		blank.texture = _atlas("slot_blank", SLOT, i)
+		blank.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sil.texture = _atlas(sil_name, Icons.SIZE16, i)
+		sil.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sil.position = SIL_POS
+
+
 static func _atlas(sheet: String, frame_w: int, frame: int) -> AtlasTexture:
+	var tex := art(sheet)
+	if tex == null:
+		return null
 	var at := AtlasTexture.new()
-	at.atlas = art(sheet)
-	at.region = Rect2(frame * frame_w, 0, frame_w, art(sheet).get_height() if art(sheet) != null else frame_w)
+	at.atlas = tex
+	at.region = Rect2(frame * frame_w, 0, frame_w, tex.get_height())
 	return at
 
 
@@ -265,9 +322,21 @@ func _build_stats() -> void:
 	var y := STAT_ORIGIN.y
 	for row in STAT_ROWS:
 		var key := str(row[0])
-		var lab := _text(str(row[1]), Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT_DIM, 8)
+		var ic := TextureRect.new()
+		ic.name = "StatIcon_" + key
+		ic.position = Vector2(STAT_ICON_X, y - 2.0)
+		ic.size = Vector2(Icons.SIZE16, Icons.SIZE16)
+		ic.texture = art(str(STAT_ICON.get(key, "")))
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stage.add_child(ic)
+		stat_icons[key] = ic
+		var lab := _text(str(row[1]), Vector2(STAT_LABEL_X, y), MenuColors.TEXT_DIM, 8)
+		lab.name = "StatLabel_" + key
 		stage.add_child(lab)
-		var val := _text("", Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT, 8, STAT_VALUE_RIGHT - STAT_ORIGIN.x)
+		stat_labels[key] = lab
+		var val_size := 7 if key == "exp" else 8
+		var val := _text("", Vector2(STAT_ORIGIN.x, y), MenuColors.TEXT, val_size, STAT_VALUE_RIGHT - STAT_ORIGIN.x)
 		val.name = "Stat_" + key
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		stage.add_child(val)
@@ -316,6 +385,20 @@ func _build_gear() -> void:
 		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fr.size = Vector2(SLOT, SLOT)
 		b.add_child(fr)
+		if s == "wapen":
+			var blank := TextureRect.new()
+			blank.name = "Blank"
+			blank.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			blank.size = Vector2(SLOT, SLOT)
+			blank.visible = false
+			b.add_child(blank)
+			var sil := TextureRect.new()
+			sil.name = "Sil"
+			sil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sil.position = SIL_POS
+			sil.size = Vector2(Icons.SIZE16, Icons.SIZE16)
+			sil.visible = false
+			b.add_child(sil)
 		var ic := TextureRect.new()
 		ic.name = "Icon"
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -378,7 +461,7 @@ func _build_detail() -> void:
 	detail_icon.size = Vector2(Icons.SIZE16, Icons.SIZE16)
 	detail_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(detail_icon)
-	var w := EQUIP_RECT.position.x - 51.0 - 6.0
+	var w := UNEQUIP_RECT.position.x - 51.0 - 6.0
 	detail_name = _text("", Vector2(51, 172), GOLD4, 8, w)
 	detail_name.name = "DetailName"
 	stage.add_child(detail_name)
@@ -388,6 +471,11 @@ func _build_detail() -> void:
 	_hint_label = _text(HINT_DEFAULT, Vector2(51, 192), MenuColors.TEXT_DIM, 7, w)
 	_hint_label.name = "DetailHint"
 	stage.add_child(_hint_label)
+	unequip_frame = _button_frame(UNEQUIP_RECT, "UnequipFrame")
+	unequip_button = _flat_button("Unequip", UNEQUIP_RECT)
+	unequip_button.name = "UnequipButton"
+	unequip_button.pressed.connect(press_unequip)
+	stage.add_child(unequip_button)
 	equip_frame = _button_frame(EQUIP_RECT, "EquipFrame")
 	equip_button = _flat_button("Equip", EQUIP_RECT)
 	equip_button.name = "EquipButton"
@@ -476,6 +564,7 @@ func _refresh_selection() -> void:
 		b.set_meta("frame", fr)
 		b.set_meta("id", id)
 		(b.get_node("Frame") as TextureRect).texture = _atlas(str(SLOT_ART[s]), SLOT, fr)
+		_refresh_weapon_sil(b, s, id, fr)
 		var ic := b.get_node("Icon") as TextureRect
 		ic.texture = Icons.tex16(id, s) if id != "" else null
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -495,9 +584,8 @@ func _refresh_selection() -> void:
 		badge.text = ""
 		if filled:
 			var id := str(rows[i]["id"])
-			if bool(rows[i]["gear"]):
-				ic.texture = Icons.tex16(id, str(rows[i]["slot"]))
-				ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			ic.texture = bag_tex16(id, str(rows[i]["slot"]), bool(rows[i]["gear"]))
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			if int(rows[i]["count"]) > 1:
 				badge.text = "x%d" % int(rows[i]["count"])
 	_refresh_deltas()
@@ -546,9 +634,11 @@ func _refresh_detail() -> void:
 	else:
 		var it := Rules.item(id)
 		if it.is_empty():
-			detail_name.text = id
-			detail_stats.text = "Not equipment"
+			detail_name.text = Sheet.bag_item_name(id)
+			detail_stats.text = Sheet.bag_item_detail(id)
 			set_hint("Not equipment.")
+			detail_icon.texture = bag_tex16(id, "", false)
+			detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		else:
 			detail_icon.texture = Icons.tex16(id, str(it["slot"]))
 			detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -565,6 +655,10 @@ func _refresh_detail() -> void:
 	equip_button.disabled = not can
 	equip_button.focus_mode = Control.FOCUS_ALL if can else Control.FOCUS_NONE
 	equip_button.modulate = Color(1, 1, 1, 1.0 if can else 0.45)
+	var can_off := kind == "slot" and id != ""
+	unequip_button.disabled = not can_off
+	unequip_button.focus_mode = Control.FOCUS_ALL if can_off else Control.FOCUS_NONE
+	unequip_button.modulate = Color(1, 1, 1, 1.0 if can_off else 0.45)
 
 
 ## Equip-knop: het gekozen tas-stuk uitrusten.
@@ -572,6 +666,34 @@ func press_equip() -> Dictionary:
 	if str(selected["kind"]) != "bag":
 		return {"ok": false, "reason": "nothing_selected"}
 	return equip_item(str(selected["id"]))
+
+
+## Unequip-knop: het gekozen gedragen stuk terug in de tas, vak leeg. Geen goud. Via Rules.unequip + save_shop.
+func press_unequip() -> Dictionary:
+	if str(selected["kind"]) != "slot":
+		return {"ok": false, "reason": "nothing_selected"}
+	return unequip_slot(str(selected["slot"]))
+
+
+func unequip_slot(slot_id: String) -> Dictionary:
+	var r := Rules.unequip(c, slot_id)
+	if not bool(r["ok"]):
+		_say(str(REASONS.get(str(r["reason"]), "Can't do that.")), false)
+		return r
+	var taken := str(r.get("id", ""))
+	var label := str(Rules.item(taken).get("name", taken))
+	if _persist():
+		selected = {"kind": "slot", "slot": slot_id, "index": -1, "id": ""}
+		_refresh()
+		(slot_buttons[slot_id] as Button).grab_focus()
+		_say("Unequipped %s." % label, true)
+	else:
+		_say(MSG_SAVE_FAILED, false)
+		r = r.duplicate()
+		r["ok"] = false
+		r["reason"] = "save_failed"
+		_refresh()
+	return r
 
 
 ## Uitrusten uit de tas (alleen eigen stukken; niet-bezit/andere klasse/te laag level wordt geweigerd). Slaat bij succes

@@ -664,15 +664,22 @@ func node_of(id: String) -> Node2D:
 		return player
 	if coop_mode and mp_seats_live():
 		var b := _pd_seat_body(id)
-		if b != null:
+		if b != null and is_instance_valid(b):
 			return b
 	return ally_of(id)
 
 
 ## Lichaamsmidden van een held-node (24x32-sprite).
+## MP: als node_of null is (stoel gemapt maar avatar nog niet gespawnd, of stoel net vertrokken) geeft dit
+## Vector2.INF terug — geen stille terugval op player.position. Aanroepers slaan INF over (geen doel).
+## Solo / Classic / LAN-co-op: ongewijzigd (terugval op de lokale speler).
 func body_of(id: String) -> Vector2:
 	var n := node_of(id)
-	return (n.position if n else player.position) + Vector2(0, SomData.BODY_Y)
+	if n != null:
+		return n.position + Vector2(0, SomData.BODY_Y)
+	if coop_mode and mp_seats_live():
+		return Vector2.INF
+	return player.position + Vector2(0, SomData.BODY_Y)
 
 
 func body() -> Vector2:
@@ -1748,7 +1755,9 @@ func _target_for(m: Node) -> String:
 			return taunted
 	var aggro := SomSignature.aggro_target(self, m)
 	if aggro != "":
-		return aggro
+		# MP: aggro op een stoel zonder lichaam (nog niet gespawnd / net vertrokken) telt niet als doel.
+		if not (coop_mode and mp_seats_live() and node_of(aggro) == null):
+			return aggro
 	if coop_mode and mp_seats_live():
 		return _mp_target_for(m)   # O-10, alleen MP
 	if coop_mode:
@@ -1829,6 +1838,11 @@ func _enemy_ai(m: Node, delta: float) -> void:
 	if tid == "":
 		_tint(m, e)
 		return
+	# MP: stoel zonder lichaam — niet stiekem naar player.position lopen/slaan.
+	if coop_mode and mp_seats_live() and node_of(tid) == null:
+		e["target"] = ""
+		_tint(m, e)
+		return
 	var dist: float = center_of(m).distance_to(body_of(tid))
 	if float(e["tele"]) > 0.0:
 		e["tele"] = float(e["tele"]) - delta
@@ -1880,10 +1894,14 @@ func _golem_events(m: Node, e: Dictionary, evs: Array) -> void:
 				e["target"] = tid
 				e["golem_attack"] = str(d["id"])
 				var origin := center_of(m)
-				if str(a.get("aim", "")) == "target" and tid != "":
-					origin = body_of(tid)
+				# MP: body_of is Vector2.INF zonder lichaam — niet richten op de lokale speler-positie.
+				var aim := body_of(tid) if tid != "" else origin
+				if aim == Vector2.INF:
+					aim = origin
+				if str(a.get("aim", "")) == "target" and tid != "" and aim != Vector2.INF:
+					origin = aim
 				e["golem_origin"] = origin
-				var to := (body_of(tid) if tid != "" else origin) - center_of(m)
+				var to := aim - center_of(m)
 				var dir: Vector2i = TelegraphShape.dir_from_vector(to)
 				if tid != "":
 					m.facing = Vector2i(signi(roundi(to.x)), 0) if absf(to.x) >= absf(to.y) else Vector2i(0, signi(roundi(to.y)))
@@ -2381,7 +2399,9 @@ func _enemy_ai_telegraph(m: Node, e: Dictionary, delta: float) -> void:
 		e["target"] = _target_for(m)
 		e.erase("tg_attack")
 	var tid := str(e["target"])
-	if tid == "":
+	if tid == "" or (coop_mode and mp_seats_live() and node_of(tid) == null):
+		if coop_mode and mp_seats_live() and tid != "":
+			e["target"] = ""
 		if tg.is_busy() and tg.in_windup():
 			tg.cancel()
 			e.erase("tg_attack")
@@ -2464,7 +2484,10 @@ func _zones_authority() -> bool:
 func _zone_slow_mult_for_id(id: String) -> float:
 	if id == "" or not is_alive(id):
 		return 1.0
-	return combat_zones.slow_mult_at(TelegraphShape.to_px(body_of(id)))
+	var p := body_of(id)
+	if p == Vector2.INF:
+		return 1.0      # MP: geen lichaam (nog niet gespawnd / net vertrokken)
+	return combat_zones.slow_mult_at(TelegraphShape.to_px(p))
 
 
 func _tick_roots() -> void:
@@ -2486,7 +2509,10 @@ func _root_icon_positions() -> Dictionary:
 	for hid in party_ids():
 		if not is_alive(hid):
 			continue
-		out[hid] = body_of(hid) + Vector2(0, ROOT_FOOT_OFFSET_PX)
+		var p := body_of(hid)
+		if p == Vector2.INF:
+			continue    # MP: geen lichaam om het icoon op te zetten
+		out[hid] = p + Vector2(0, ROOT_FOOT_OFFSET_PX)
 	return out
 
 
@@ -2529,7 +2555,10 @@ func _tick_zones() -> void:
 		for hid in party_ids():
 			if not is_alive(hid):
 				continue
-			var px := TelegraphShape.to_px(body_of(hid))
+			var bp := body_of(hid)
+			if bp == Vector2.INF:
+				continue    # MP: geen lichaam, geen zone-DoT
+			var px := TelegraphShape.to_px(bp)
 			if combat_zones.contains_point(px, z):
 				hit_member_zone_dot(hid, int(z.get("atk", 1)), float(z.get("dot_power", 0.3)))
 
@@ -2724,11 +2753,16 @@ func _apply_perfect_dodge(id: String, src: Node) -> void:
 	if _feel_local_hero(id) and shake != null and SomFeelData.ENABLED:
 		shake.kick("perfect")
 	if room != null and room.has_node("Objects"):
-		SomFx.perfect_ring(room.get_node("Objects"), body_of(id) + Vector2(0, -12))
+		var ring_at := body_of(id)
+		if ring_at != Vector2.INF:
+			SomFx.perfect_ring(room.get_node("Objects"), ring_at + Vector2(0, -12))
 
 
 func hit_member(id: String, atk: int, power: float = 1.0, root_ticks: int = 0, src = null) -> void:
 	if down or not is_alive(id):
+		return
+	# MP: geen lichaam (stoel gemapt maar avatar nog niet gespawnd, of net vertrokken): geen treffer.
+	if mp_seats_live() and node_of(id) == null:
 		return
 	var src_node := _hit_src_node(src)
 	if float(iframes.get(id, 0.0)) > 0.0:
@@ -2751,7 +2785,9 @@ func hit_member(id: String, atk: int, power: float = 1.0, root_ticks: int = 0, s
 	var pd_hurt := int(h["hp"]) > 0 and _pd_hurt(id)      # MP fase 9b (solo: altijd false)
 	if hurt and node_of(id) and int(h["hp"]) > 0 and not pd_hurt:
 		SomFx.hurt_pose(node_of(id), hurt, SomData.HURT_TIME)
-	SomFx.number(room.get_node("Objects"), body_of(id) + Vector2(0, -22), str(dmg), Color(1, 0.4, 0.4))
+	var hit_at := body_of(id)
+	if hit_at != Vector2.INF:
+		SomFx.number(room.get_node("Objects"), hit_at + Vector2(0, -22), str(dmg), Color(1, 0.4, 0.4))
 	player_hit.emit(dmg)
 	SessieLog.actie_treffer(id, dmg, int(h["hp"]))
 	if root_ticks > 0 and _roots_authority():
@@ -2764,6 +2800,8 @@ func hit_member(id: String, atk: int, power: float = 1.0, root_ticks: int = 0, s
 func hit_member_zone_dot(id: String, atk: int, power: float) -> void:
 	if down or not is_alive(id):
 		return
+	if mp_seats_live() and node_of(id) == null:
+		return
 	if float(iframes.get(id, 0.0)) > 0.0:
 		return
 	var h := member(id)
@@ -2774,7 +2812,9 @@ func hit_member_zone_dot(id: String, atk: int, power: float) -> void:
 	h["hp"] = maxi(0, int(h["hp"]) - dmg)
 	last_player_damage = dmg
 	last_hit_id = id
-	SomFx.number(room.get_node("Objects"), body_of(id) + Vector2(0, -22), str(dmg), Color(0.55, 0.45, 0.95))
+	var dot_at := body_of(id)
+	if dot_at != Vector2.INF:
+		SomFx.number(room.get_node("Objects"), dot_at + Vector2(0, -22), str(dmg), Color(0.55, 0.45, 0.95))
 	player_hit.emit(dmg)
 	if int(h["hp"]) <= 0:
 		on_member_hp_zero(id)
@@ -2814,9 +2854,11 @@ func _dodge_facing_dir(id: String) -> Vector2:
 	if raw.length_squared() > 0.01:
 		return raw.normalized()
 	if target_lock and target_lock.locked_enemy() != null:
-		var away: Vector2 = body_of(id) - center_of(target_lock.locked_enemy())
-		if away.length_squared() > 1.0:
-			return away.normalized()
+		var from := body_of(id)
+		if from != Vector2.INF:
+			var away: Vector2 = from - center_of(target_lock.locked_enemy())
+			if away.length_squared() > 1.0:
+				return away.normalized()
 	if n != null:
 		return Vector2(n.facing)
 	return Vector2.DOWN
@@ -3447,7 +3489,9 @@ func resolve(q: Dictionary) -> String:
 		if int(r.get("hp", 0)) > 0:
 			if coop_mode:
 				_coop_clear_down_hero(str(target.get("id", "")))
-			SomFx.number(room.get_node("Objects"), body_of(str(target.get("id", ""))) + Vector2(0, -22), "+%d" % int(r["hp"]), Color(0.4, 1, 0.5))
+			var item_at := body_of(str(target.get("id", "")))
+			if item_at != Vector2.INF:
+				SomFx.number(room.get_node("Objects"), item_at + Vector2(0, -22), "+%d" % int(r["hp"]), Color(0.4, 1, 0.5))
 			heal_glow(str(target.get("id", "")))
 			_page_note_heal(active_id, int(r["hp"]))
 	elif str(q.get("kind", "")) == "codex":
@@ -3480,6 +3524,9 @@ func cast_spell(spell_id: String, caster_id: String, heal_target: Dictionary, en
 	var kind := str(sp.get("type", ""))
 	var lvl := int(caster.get("level", 1))
 	var from := body_of(caster_id)
+	# MP: caster zonder lichaam — geen spreuk vanaf de lokale speler-positie.
+	if from == Vector2.INF:
+		return ""
 	if kind == "damage":
 		var targets: Array = []
 		if str(sp.get("target", "")) == "all_enemies":
@@ -3529,8 +3576,13 @@ func cast_spell(spell_id: String, caster_id: String, heal_target: Dictionary, en
 			var got := PartyActions.restore(t, amt, 0)
 			_page_note_heal(caster_id, int(got.x))
 			var n := node_of(tid)
+			# MP: geen lichaam → geen FX op player.position. Solo/Classic/LAN: bestaande terugval.
+			if n == null and coop_mode and mp_seats_live():
+				return
 			spell_effect(spell_id, n.position if n else player.position)
-			SomFx.number(room.get_node("Objects"), body_of(tid) + Vector2(0, -22), "+%d" % got.x, Color(0.4, 1, 0.5))
+			var heal_at := body_of(tid)
+			if heal_at != Vector2.INF:
+				SomFx.number(room.get_node("Objects"), heal_at + Vector2(0, -22), "+%d" % got.x, Color(0.4, 1, 0.5))
 			heal_glow(tid))
 		return "%s casts %s! %s recovers %d HP." % [caster.get("name", ""), sp.get("name", spell_id), t.get("name", ""), expect]
 	return SomData.TXT_MISS_BUFF % str(sp.get("name", spell_id))
@@ -3539,6 +3591,9 @@ func cast_spell(spell_id: String, caster_id: String, heal_target: Dictionary, en
 ## Genees-glans (fx_heal_glow, anker (8,16)) op de voeten van een held.
 func heal_glow(id: String) -> void:
 	var n := node_of(id)
+	# MP: geen lichaam → geen glow op de lokale speler-positie. Solo/Classic/LAN: bestaande terugval.
+	if n == null and coop_mode and mp_seats_live():
+		return
 	var feet: Vector2 = n.position if n else player.position
 	SomFx.oneshot(room.get_node("Objects"), SomData.FX_HEAL_GLOW, feet, "SomHealGlow", Color(0.4, 1, 0.5))
 
@@ -3657,12 +3712,15 @@ func needs_target(spell_id: String) -> bool:
 func spell_targets(spell_id: String, caster_id: String) -> Array:
 	var sp: Dictionary = GameData.SPELLS.get(spell_id, {})
 	var out: Array = []
+	var from := body_of(caster_id)
+	# MP: caster zonder lichaam — geen doelen (ally of vijand) vanaf de lokale speler-positie (zelfde poort als cast_spell).
+	if from == Vector2.INF:
+		return []
 	if str(sp.get("target", "")) == "ally":
 		for h in GameState.alive_heroes():
 			out.append({"kind": "target", "id": str(h["id"]), "target": str(h["id"]),
 					"label": "%s %d/%d" % [h["name"], int(h["hp"]), int(h["max_hp"])], "name": str(h["name"])})
 		return out
-	var from := body_of(caster_id)
 	var list: Array = []
 	for m in enemies.keys():
 		if is_instance_valid(m) and center_of(m).distance_to(from) <= SomData.SPELL_RANGE:
@@ -3866,6 +3924,8 @@ func _free_ai_body(slot: int) -> void:
 	_ai_bodies.erase(slot)
 	allies.erase(n)
 	if is_instance_valid(n):
+		if n is SomAlly:
+			(n as SomAlly).set_paperdoll(null)
 		n.queue_free()
 
 
@@ -4390,12 +4450,34 @@ func coop_deactivate_slot(slot: int) -> void:
 	combat_roots.clear_member(hid)
 	_free_ai_body(slot)
 	_coop_slots.erase(slot)
+	_mp_clear_departed(hid, slot)
 	if not _coop_avatars.has(slot):
 		return
 	var n: Node = _coop_avatars[slot]
 	_coop_avatars.erase(slot)
 	if is_instance_valid(n):
+		if n is CoopAvatar:
+			(n as CoopAvatar).set_paperdoll(null)
 		n.queue_free()
+
+
+## MP: wis vijand-doel, sig_aggro en Challenge-taunt die nog naar een vertrokken stoel wijzen, zodat
+## geen vijand het oude (vrijgegeven) lichaam of stiekem de lokale speler blijft volgen.
+func _mp_clear_departed(hid: String, slot: int) -> void:
+	if hid == "":
+		return
+	for m in enemies.keys():
+		if not is_instance_valid(m) or not enemies.has(m):
+			continue
+		var e: Dictionary = enemies[m]
+		if str(e.get("target", "")) == hid:
+			e["target"] = ""
+		var ag: Variant = e.get("sig_aggro", {})
+		if ag is Dictionary and str(ag.get("hero", "")) == hid:
+			e.erase("sig_aggro")
+		var tt: Variant = e.get("mp_taunt", {})
+		if tt is Dictionary and int(tt.get("slot", -1)) == slot:
+			e.erase("mp_taunt")
 
 
 func _remove_solo_party_bodies() -> void:
@@ -5062,7 +5144,10 @@ func _mp_taunt_target(m: Node) -> String:
 	if not tt.is_empty() and int(tt.get("until", 0)) > _mp_tick:
 		var ts := int(tt.get("slot", -1))
 		if _mp_alive(ts) and _coop_slots.has(ts):
-			return str(_coop_slots[ts])
+			var hid := str(_coop_slots[ts])
+			# MP: taunt op een stoel zonder lichaam (nog niet gespawnd / net vertrokken) telt niet als doel.
+			if node_of(hid) != null:
+				return hid
 	return ""
 
 
