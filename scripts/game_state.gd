@@ -1018,6 +1018,7 @@ func _ready() -> void:
 	# MP-split fase 7-voorbereiding (Archive Gate allow-list; runner-only): of  godot -- --mpp7preptest  (scripts/tests/mp_p7_prep_tests.gd).
 	# MP-split #624-nits (gast-wipe MSG_WIPE, guest discard, Q2-ephemera op het echte pad, SESSION_END; runner-only): of  godot -- --mpp7nitstest  (scripts/tests/mp_p7_nits_tests.gd).
 	# MP-split fase 12 PR C Colosseum-bord in de Archive Gate (host-record, caps, gast volgt colo_open; runner-only): of  godot -- --mpcoloboardtest  (scripts/tests/mp_colo_board_tests.gd).
+	# MP-split fase 7b overlap Colosseum/archivaris: dichtstbijzijnde doel (runner-only): of godot -- --mpgateinteracttest (scripts/tests/mp_gate_interact_tests.gd).
 	# MP-split fase 8 personagescherm via de Menu-knop in de Archive Gate (stats, uitrusten T1-T5, tas; runner-only): of godot -- --mpcharscreentest (scripts/tests/mp_char_screen_tests.gd).
 	# MP-split fase 8b personagescherm-iconen (ART charscreen2; runner-only): of godot -- --mpcharscreeniconstest (scripts/tests/mp_char_screen_icon_tests.gd).
 	# MP-split fase 8c unequip-naar-leeg + Archive Gate HUD tikhoogte (runner-only): of godot -- --mpcharscreentouchtest (scripts/tests/mp_char_screen_touch_tests.gd).
@@ -1256,6 +1257,7 @@ func _ready() -> void:
 			["--mpmerchantshoptest", "res://scripts/tests/mp_merchant_shop_tests.gd", "MpMerchantShopTest", "mpmerchantshoptest"],
 			["--mpcolosseumtest", "res://scripts/tests/mp_colosseum_tests.gd", "MpColosseumTest", "mpcolosseumtest"],
 			["--mpcoloboardtest", "res://scripts/tests/mp_colo_board_tests.gd", "MpColoBoardTest", "mpcoloboardtest"],
+			["--mpgateinteracttest", "res://scripts/tests/mp_gate_interact_tests.gd", "MpGateInteractTest", "mpgateinteracttest"],
 			["--mpcoloruntest", "res://scripts/tests/mp_colo_run_tests.gd", "MpColoRunTest", "mpcoloruntest"],
 			["--mpcharscreentest", "res://scripts/tests/mp_char_screen_tests.gd", "MpCharScreenTest", "mpcharscreentest"],
 			["--mpcharscreeniconstest", "res://scripts/tests/mp_char_screen_icon_tests.gd", "MpCharScreenIconTest", "mpcharscreeniconstest"],
