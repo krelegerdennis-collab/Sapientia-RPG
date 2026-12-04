@@ -3,7 +3,7 @@ extends Node
 ## tas op 20 soorten en stapel 99, merchant kopen/verkopen/inruilen, save/load ertussen). Alleen testcode, geen productiewijziging.
 ## Na elke stap: itemtelling bewaard (bag+gear), goud verandert alleen met de exacte prijs, geen onmogelijke toestand,
 ## save->load identiek. Elke FAIL-regel draagt seed en stap. Runner-only: godot --path . -- --mpsoaktest
-## Zie docs/mp_split/QA_SOAK.md.
+## Zie docs/mp_split/QA_SOAK.md. Sinds #671 (nearest-wins) controleert de soak ook dat in de overlap-zone het dichtstbijzijnde doel wint.
 
 const Protocol := preload("res://scripts/net/net_protocol.gd")
 const Lobby := preload("res://scripts/net/lan_lobby.gd")
@@ -249,8 +249,11 @@ func _step_gate() -> void:
 	await get_tree().process_frame
 	var pts: Array[Vector2] = [GateC.GATE_POINT, GateC.COLO_POINT, GateC.MERCHANT_POINT, GateC.ARCHIVIST_POINT]
 	var p: Vector2
-	var mode := rng.randi() % 4
-	if mode == 0:
+	var mode := rng.randi() % 6
+	if mode >= 4:
+		# Overlap-zone Colosseum-bord / archivaris (68 px uit elkaar): beide binnen bereik.
+		p = GateC.COLO_POINT.lerp(GateC.ARCHIVIST_POINT, rng.randf_range(0.38, 0.62)) + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0))
+	elif mode == 0:
 		p = Vector2(rng.randf_range(16.0, 367.0), rng.randf_range(48.0, 223.0))
 	elif mode == 1:
 		p = pts[rng.randi() % 4]
@@ -268,6 +271,7 @@ func _step_gate() -> void:
 	var none := _far(p, GateC.GATE_POINT, 1.0) and _far(p, GateC.COLO_POINT, 1.0) and _far(p, GateC.MERCHANT_POINT, 1.0) \
 			and _far(p, GateC.ARCHIVIST_POINT, 1.0)
 	var where := "pos=(%.1f,%.1f)" % [p.x, p.y]
+	var nearest := _nearest_sure(p, pts)
 	gate.interact()
 	await get_tree().process_frame
 	var n1 := _panels()
@@ -283,6 +287,13 @@ func _step_gate() -> void:
 		_viol("gate_open", gate.merchant_open() and n1 == 1, "alleen bij de merchant: winkel moet open (%s, panelen=%d)" % [where, n1])
 	elif none or (near_arch and not near_gate and not near_colo and not near_shop):
 		_viol("gate_open", n1 == 0, "geen paneel verwacht bij niets/archivaris (%s, panelen=%d)" % [where, n1])
+	if nearest != "":
+		# Sinds #671: wie het dichtstbij staat wint (alleen als de voorsprong > 1 px en het doel zeker binnen bereik is).
+		_cov["gate:nearest"] = int(_cov.get("gate:nearest", 0)) + 1
+		if pts.filter(func(q): return p.distance_to(q) <= GateC.BOARD_REACH - 1.0).size() >= 2:
+			_cov["gate:overlap_nearest"] = int(_cov.get("gate:overlap_nearest", 0)) + 1
+		var want := {"gate": "-" + "-" + "-" + "P", "colo": "-" + "-" + "O" + "-", "merchant": "M---", "archivist": "----"}
+		_viol("gate_nearest", _panel_kinds() == str(want[nearest]), "dichtstbij=%s maar panelen=%s (%s)" % [nearest, _panel_kinds(), where])
 	var kinds_before := _panel_kinds()
 	gate.interact()
 	await get_tree().process_frame
@@ -300,6 +311,21 @@ func _step_gate() -> void:
 	_close_panels()
 	await get_tree().process_frame
 	await get_tree().process_frame
+
+
+## Doel dat zeker het dichtstbij is: binnen bereik (marge 1 px) en minstens 1 px dichterbij dan elk ander doel
+## dat binnen bereik is of zou kunnen zijn. "" als er geen eenduidig doel is (grens of gelijkspel).
+func _nearest_sure(p: Vector2, pts: Array[Vector2]) -> String:
+	var kinds: Array[String] = ["gate", "colo", "merchant", "archivist"]
+	var order: Array[int] = [0, 1, 2, 3]
+	order.sort_custom(func(a, b): return p.distance_to(pts[a]) < p.distance_to(pts[b]))
+	var d0 := p.distance_to(pts[order[0]])
+	if d0 > GateC.BOARD_REACH - 1.0:
+		return ""
+	var d1 := p.distance_to(pts[order[1]])
+	if d1 <= GateC.BOARD_REACH + 1.0 and d1 - d0 <= 1.0:
+		return ""
+	return kinds[order[0]]
 
 
 func _panel_kinds() -> String:
@@ -760,7 +786,7 @@ func _viol(tag: String, ok: bool, msg: String) -> void:
 func _coverage() -> void:
 	var need := ["gate", "rules_equip", "rules_unequip", "rules_buy", "rules_sell", "char_equip", "char_unequip", "shop_buy", "shop_sell",
 			"shop_equip", "fill_kinds", "fill_stack", "loot", "grant", "save_load", "buy:ok", "buy:refused", "buy:trade", "sell:ok", "sell:refused",
-			"equip:ok", "equip:refused", "unequip:ok", "unequip:refused", "seen:kinds20", "seen:stack99", "fill:worn99", "gate:only_gate", "gate:only_colo", "gate:only_shop", "gate:none"]
+			"equip:ok", "equip:refused", "unequip:ok", "unequip:refused", "seen:kinds20", "seen:stack99", "fill:worn99", "gate:only_gate", "gate:only_colo", "gate:only_shop", "gate:none", "gate:nearest", "gate:overlap_nearest"]
 	var missing: Array[String] = []
 	for k in need:
 		if int(_cov.get(k, 0)) <= 0:

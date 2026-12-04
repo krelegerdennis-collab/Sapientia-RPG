@@ -19,7 +19,7 @@ Een geseede random walk (6 vaste seeds, 130 stappen per seed, 780 stappen totaal
 - **Geen onmogelijke toestand**: stapel 1..99, max 20 soorten, goud 0..999999, geldige vak-ids, geldige item-ids, gedragen stuk past in vak, klasse en level (en het vak bestaat voor de klasse), level 1..30.
 - `can_equip` / `can_unequip` / `can_buy` / `can_sell` OK ⇔ de actie slaagt (en weigeringen hebben een reden); koop weigert een stuk dat al in bezit is (geen dubbele koop).
 - **Save → load**: `save_shop` → `load_character` geeft dezelfde toestand; een tweede `save_shop` schrijft dezelfde bytes en dezelfde `load_all()`-dict. Na een schermactie zijn scherm en schijf gelijk.
-- **Gate**: interact (en een tweede interact) opent hooguit één paneel (winkel, personage, Colosseum, dungeon) en wisselt het open paneel niet. Alleen als precies één doel binnen bereik is (marge 1 px) wordt ook gecontroleerd dat dat doel opent (poort, Colosseum, merchant) of dat bij niets/archivaris niets opent. In de overlap-zone wordt **niet** gecontroleerd welk doel wint (#671 verandert dat).
+- **Gate**: interact (en een tweede interact) opent hooguit één paneel (winkel, personage, Colosseum, dungeon) en wisselt het open paneel niet. Alleen als precies één doel binnen bereik is (marge 1 px) wordt ook gecontroleerd dat dat doel opent (poort, Colosseum, merchant) of dat bij niets/archivaris niets opent. Sinds #671 (nearest-wins, base `7713dbb5` en later) wordt ook in de overlap-zone (Colosseum-bord/archivaris liggen 68 px uit elkaar) gecontroleerd dat het dichtstbijzijnde doel wint, met eigen afstandsberekening en 1 px marge tegen grens- en gelijkspel-gevallen.
 - **Dekking**: elke actie, geslaagd én geweigerd, koop met inruil, 20 soorten, stapel 99 en een gedragen stuk op 99 komen voor; anders faalt de suite.
 - **Log**: de suite telt geen engine-fouten zelf (geen hook in 4.3). `run_suite.sh` faalt op `SCRIPT ERROR`; de runs hieronder zijn daarnaast gecontroleerd op `ERROR:`-regels in de log (0).
 
@@ -27,7 +27,7 @@ Een geseede random walk (6 vaste seeds, 130 stappen per seed, 780 stappen totaal
 `KNOWN_BUGS` (const bovenin de suite, `{tag: [seed, ...]}`) laat de suite voor precies dat geval groen, met een `KNOWN`-regel in de log. Nu leeg: de soak vond geen bug.
 
 ## Mutatie-controle (lokaal, niet gecommit)
-De soak is rood gegaan op: verkoopgoud +1 (`sell`), het 8d-gat opnieuw (stapelcheck uit `_bag_can_take`: unequip bij stapel 99 verliest een item) en `save_shop` dat een vak leegt. Daarna teruggezet.
+De soak is rood gegaan op: verkoopgoud +1 (`sell`), de oude eerste-in-bereik-volgorde van `interact_target` (nearest-wins weg), het 8d-gat opnieuw (stapelcheck uit `_bag_can_take`: unequip bij stapel 99 verliest een item) en `save_shop` dat een vak leegt. Daarna teruggezet.
 
 ## Runtime
 ~34 s binnen de suite (~39 s met opstart) op Godot 4.3 headless; de run is deterministisch (zelfde dekkingstelling bij elke run).
