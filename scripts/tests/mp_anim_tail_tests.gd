@@ -20,6 +20,7 @@ const SomData := preload("res://scripts/data/som_data.gd")
 const SomFx := preload("res://scripts/som/som_fx.gd")
 const SomChainData := preload("res://scripts/data/som_chain_data.gd")
 const SomSignatureData := preload("res://scripts/data/som_signature_data.gd")
+const SomSignatureC := preload("res://scripts/som/som_signature.gd")
 const AvatarBlob := preload("res://scripts/net/avatar_blob.gd")
 const Look := preload("res://scripts/mp/mp_paperdoll_look.gd")
 const Seat := preload("res://scripts/mp/mp_paperdoll_seat.gd")
@@ -100,6 +101,7 @@ func _run() -> void:
 	_wire_roundtrip_tests()
 	_old_host_tests()
 	_alloc_tests()
+	_bodyless_guard_tests()
 	_solo_tests()
 	Seat.hold_async = false
 	if GameState.in_mp():
@@ -889,3 +891,104 @@ func _solo_tests() -> void:
 		lan._swing(hid, av, 1.0, 0)
 	check("LAN-co-op: na een slag nog steeds geen staart", not Codec.unpack_snapshot(lan.coop_encode_snapshot(5)).has("anim_seats"))
 	_drop(pack)
+
+
+# ------------------------------------------------------------------------------------------------- runtime guards (review nits)
+
+
+func _dummy_enemy(arena: SomArenaC, at: Vector2) -> MapMonster:
+	var m := MapMonster.new()
+	m.size = Vector2i.ONE
+	m.facing = Vector2i.LEFT
+	m.position = at
+	m.tile = Vector2i(int(at.x / 16), int(at.y / 16))
+	m.monster_id = "t1mon"
+	m.enemy_id = "dummy"
+	m.moves = false
+	m.room = arena.room
+	m.set_process(false)
+	var e := {"hp": 99999, "max_hp": 99999, "atk": 5, "def": 2, "flash": 0.0, "tele": 0.0, "cd": 100.0,
+			"chase": 999.0, "hitstop": 0, "target": "", "exp": 0, "gold": 0, "drops": [], "pose": "idle",
+			"pose_col": 0, "data": {"max_hp": 99999, "def": 2, "unique": false, "name": "Dummy"}}
+	SomStagger.init_entry(e)
+	arena.room.get_node("Objects").add_child(m)
+	arena.enemies[m] = e
+	return m
+
+
+## Review nits: (a) aggro_target eist in MP node_of != null; (b) spell_targets ally-tak slaat stoelen zonder lichaam over.
+func _party_from_seats(arena: SomArena) -> Array:
+	var prev: Array = GameState.party.duplicate()
+	var party: Array = []
+	for slot in arena._coop_slots:
+		var hid := str(arena._coop_slots[slot])
+		var h: Dictionary = {}
+		if arena.mp_seats_live():
+			h = GameState.mp.seat_hero(int(slot)).duplicate()
+		if h.is_empty():
+			h = {"id": hid, "name": hid, "hp": 50, "max_hp": 50}
+		elif str(h.get("id", "")) == "":
+			h["id"] = hid
+		if int(h.get("hp", 0)) <= 0:
+			h["hp"] = maxi(1, int(h.get("max_hp", 50)))
+		party.append(h)
+	GameState.party = party
+	return prev
+
+
+func _bodyless_guard_tests() -> void:
+	var pack := _boot(true, "warrior", "mage")
+	var arena: SomArena = pack["arena"]
+	_bake_all(arena)
+	var hid := str(arena._coop_slots.get(1, ""))
+	var av: Node2D = arena._coop_body(1)
+	var local_id := str(arena._coop_slots.get(0, arena.active_id))
+	var remote_mp := MpSessionC.seat_hero_id(1)
+	check("guard: stoel 1 is gemapt met lichaam (hid en mp_s1)", hid != "" and av != null
+			and arena.node_of(hid) == av and arena.node_of(remote_mp) == av)
+	check("guard: lokale stoel heeft een lichaam", arena.body_of(local_id) != Vector2.INF)
+	var prev := _party_from_seats(arena)
+	var m := _dummy_enemy(arena, Vector2(200, 200))
+	arena.enemies[m]["sig_aggro"] = {"hero": hid, "until": arena.sim_tick + 9999}
+	check("guard (a): aggro_target met lichaam is de remote stoel", SomSignatureC.aggro_target(arena, m) == hid)
+	# Ally-tak mét lichaam: party-id is de MP-seat-id; body_of("mp_s1") is het remote lichaam.
+	var ids_ok: Array = []
+	for row in arena.spell_targets("genees", local_id):
+		ids_ok.append(str(row.get("id", "")))
+	check("guard (b): spell_targets(genees, lokale caster) bevat mp_s1 zolang die een lichaam heeft",
+			ids_ok.has(remote_mp) and not ids_ok.is_empty())
+	# Ontkoppel alleen het lichaam; de stoel blijft in _coop_slots en is_alive (zelfde opbouw als 9b).
+	arena._coop_avatars.erase(1)
+	if av.get_parent() != null:
+		av.get_parent().remove_child(av)
+	av.free()
+	check("guard: stoel blijft gemapt, node_of is null, body_of is INF", arena._coop_slots.has(1)
+			and arena.node_of(hid) == null and arena.node_of(remote_mp) == null
+			and arena.body_of(hid) == Vector2.INF and arena.body_of(remote_mp) == Vector2.INF
+			and arena.is_alive(hid))
+	check("guard (a): aggro_target in MP eist node_of != null (leeg ondanks is_alive)",
+			SomSignatureC.aggro_target(arena, m) == "")
+	var ids: Array = []
+	for row in arena.spell_targets("genees", local_id):
+		ids.append(str(row.get("id", "")))
+	check("guard (b): spell_targets ally-tak slaat mp_s1 zonder lichaam over (body_of == INF)",
+			not ids.has(remote_mp))
+	check("guard (b): overgebleven genees-doelen hebben een lichaam", not ids.is_empty())
+	for tid in ids:
+		check("guard (b): doel %s heeft een lichaam" % tid, arena.body_of(tid) != Vector2.INF)
+	GameState.party = prev
+	_drop(pack)
+	# LAN-co-op (geen MP-stoelen): de node_of-poort geldt niet, aggro blijft de held.
+	var lanpack := _boot(true, "warrior", "mage", false)
+	var lan: SomArena = lanpack["arena"]
+	var lhid := str(lan._coop_slots.get(1, ""))
+	var lav := lan._coop_body(1)
+	check("guard (a) LAN: geen MP-stoelen, remote lichaam bestaat", not lan.mp_seats_live() and lhid != "" and lav != null)
+	var lprev := _party_from_seats(lan)
+	var lm := _dummy_enemy(lan, Vector2(200, 200))
+	lan.enemies[lm]["sig_aggro"] = {"hero": lhid, "until": lan.sim_tick + 9999}
+	check("guard (a) LAN: is_alive en aggro_target blijven de held (poort alleen in MP)",
+			lhid != "" and lan.is_alive(lhid) and SomSignatureC.aggro_target(lan, lm) == lhid)
+	GameState.party = lprev
+	_drop(lanpack)
+

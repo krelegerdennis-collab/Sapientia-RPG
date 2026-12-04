@@ -65,6 +65,9 @@ static func aggro_target(arena, m: Node) -> String:
 	if int(ag.get("until", 0)) > arena.sim_tick:
 		var hid := str(ag.get("hero", ""))
 		if hid != "" and arena.is_alive(hid):
+			# MP: alleen een stoel met een levend lichaam (node_of != null). Solo/Classic/LAN ongewijzigd.
+			if arena.coop_mode and arena.mp_seats_live() and arena.node_of(hid) == null:
+				return ""
 			return hid
 	return ""
 

@@ -3718,7 +3718,11 @@ func spell_targets(spell_id: String, caster_id: String) -> Array:
 		return []
 	if str(sp.get("target", "")) == "ally":
 		for h in GameState.alive_heroes():
-			out.append({"kind": "target", "id": str(h["id"]), "target": str(h["id"]),
+			var tid := str(h["id"])
+			# MP: stoel zonder lichaam (body_of == INF) is geen genees-doel. Solo/Classic/LAN: body_of is nooit INF.
+			if body_of(tid) == Vector2.INF:
+				continue
+			out.append({"kind": "target", "id": tid, "target": tid,
 					"label": "%s %d/%d" % [h["name"], int(h["hp"]), int(h["max_hp"])], "name": str(h["name"])})
 		return out
 	var list: Array = []
