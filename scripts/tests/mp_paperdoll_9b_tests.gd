@@ -125,6 +125,8 @@ func _run() -> void:
 	await _async_tests()
 	_alloc_tests()
 	_skill_table_tests()
+	await _depart_mid_fight_tests()
+	_missing_avatar_body_tests()
 	Seat.hold_async = false
 	if GameState.in_mp():
 		GameState.exit_mp()
@@ -684,6 +686,8 @@ func _skill_table_tests() -> void:
 	check("skill_anims.json: geldig", doc is Dictionary and (doc as Dictionary).has("skills"))
 	if not (doc is Dictionary):
 		return
+	check("skill_anims.json: TEMPORARY ASSUMPTION (tech-lead-besluit, v1)",
+			str((doc as Dictionary).get("_status", "")).begins_with("TEMPORARY ASSUMPTION (tech-lead-besluit, v1)"))
 	var skills: Dictionary = doc["skills"]
 	var n := 0
 	for cls in CLASSES:
@@ -694,3 +698,106 @@ func _skill_table_tests() -> void:
 			check("skill_anims: %s/%s heeft een anim (%s) die de klasse kan tonen" % [cls, sid, anim], anim != ""
 					and Look.REQUIRED_ANIMS.has(anim) and str(Look.resolve(anim, cls)["sheet"]) != "")
 	check("skill_anims: alle %d MP-skills staan erin, niets extra (%d)" % [n, skills.size()], skills.size() == n)
+
+
+# ------------------------------------------------------------------------------------------------- review nits (#664)
+
+
+func _dummy_enemy(arena: SomArenaC, at: Vector2) -> MapMonster:
+	var m := MapMonster.new()
+	m.size = Vector2i.ONE
+	m.facing = Vector2i.LEFT
+	m.position = at
+	m.tile = Vector2i(int(at.x / 16), int(at.y / 16))
+	m.monster_id = "t1mon"
+	m.enemy_id = "dummy"
+	m.moves = false
+	m.room = arena.room
+	m.set_process(false)
+	var e := {"hp": 99999, "max_hp": 99999, "atk": 5, "def": 2, "flash": 0.0, "tele": 0.0, "cd": 100.0,
+			"chase": 999.0, "hitstop": 0, "target": "", "exp": 0, "gold": 0, "drops": [], "pose": "idle",
+			"pose_col": 0, "data": {"max_hp": 99999, "def": 2, "unique": false, "name": "Dummy"}}
+	SomStagger.init_entry(e)
+	arena.room.get_node("Objects").add_child(m)
+	arena.enemies[m] = e
+	return m
+
+
+## Remote stoel vertrekt midden in het gevecht (coop_deactivate_slot): geen vrijgegeven lichaam via
+## node_of/body_of, vijanden laten het oude doel los, de paper-doll-set is vrijgegeven, geen SCRIPT ERROR.
+func _depart_mid_fight_tests() -> void:
+	var pack := _boot(true, "warrior", "mage")
+	var arena: SomArenaC = pack["arena"]
+	_bake_all(arena)
+	var av: Node2D = arena._coop_body(1)
+	var hid := str(arena._coop_slots.get(1, ""))
+	check("vertrek: stoel 1 is remote, niet vastgehouden, met set", av != null and hid != "" and not arena._seat_hold(1)
+			and arena._pd_seats.has(1) and arena.node_of(hid) == av)
+	var m := _dummy_enemy(arena, av.position + Vector2(24, 0))
+	arena.enemies[m]["target"] = hid
+	arena.enemies[m]["sig_aggro"] = {"hero": hid, "until": arena.sim_tick + 9999}
+	arena.enemies[m]["mp_taunt"] = {"slot": 1, "until": arena._mp_tick + 9999}
+	arena.enemies[m]["tele"] = 0.2
+	var old: Node = av
+	arena.coop_deactivate_slot(1)
+	arena._pd_tick()
+	var n := arena.node_of(hid)
+	check("vertrek: node_of geeft het oude lichaam niet terug", n != old)
+	check("vertrek: node_of is null of een geldig ander lichaam", n == null or is_instance_valid(n))
+	check("vertrek: body_of is INF (geen terugval op de speler)", arena.body_of(hid) == Vector2.INF)
+	check("vertrek: vijand-target gewist", str(arena.enemies[m].get("target", "")) == "")
+	check("vertrek: sig_aggro gewist", not arena.enemies[m].has("sig_aggro"))
+	check("vertrek: mp_taunt gewist", not arena.enemies[m].has("mp_taunt"))
+	check("vertrek: paper-doll-set van stoel 1 is los", not arena._pd_seats.has(1))
+	check("vertrek: stoel 1 zit niet meer in _coop_slots/_coop_avatars", not arena._coop_slots.has(1)
+			and not arena._coop_avatars.has(1))
+	# Mid-telegraph AI-tick mag het oude id niet terugzetten en niet naar de speler toelopen.
+	var ex0: float = m.position.x
+	arena.enemies[m]["tele"] = 0.2
+	arena.enemies[m]["target"] = hid      # also covers the AI-guard if a stale id sneaks back
+	arena._enemy_ai(m, DT)
+	check("vertrek: AI-tick houdt de vertrokken stoel niet als doel", str(arena.enemies[m].get("target", "")) != hid)
+	check("vertrek: vijand loopt niet naar de lokale speler-positie", is_equal_approx(m.position.x, ex0))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("vertrek: oude CoopAvatar is vrijgegeven", not is_instance_valid(old))
+	var n2 := arena.node_of(hid)
+	check("vertrek: na free geeft node_of geen vrijgegeven body", n2 == null or is_instance_valid(n2))
+	check("vertrek: node_of(mage) is null (unieke klasse)", n2 == null)
+	check("vertrek: body_of blijft INF", arena.body_of(hid) == Vector2.INF)
+	# Bake-taak netjes los (release -> orphan); wait_orphans mag geen SCRIPT ERROR geven.
+	Seat.wait_orphans()
+	_drop(pack)
+
+
+## Stoel is gemapt maar de avatar is nog niet gespawnd: body_of mag niet stiekem player.position gebruiken.
+func _missing_avatar_body_tests() -> void:
+	var pack := _boot(true, "warrior", "mage")
+	var arena: SomArenaC = pack["arena"]
+	_bake_all(arena)
+	var hid := str(arena._coop_slots.get(1, ""))
+	var av: Node2D = arena._coop_body(1)
+	check("ontbrekend lichaam: stoel 1 was gemapt met lichaam", hid != "" and av != null and arena._coop_slots.has(1))
+	# Ontkoppel alleen het lichaam; de stoel blijft in _coop_slots en in GameState.mp.
+	arena._coop_avatars.erase(1)
+	if av.get_parent() != null:
+		av.get_parent().remove_child(av)
+	av.free()
+	check("ontbrekend lichaam: stoel blijft gemapt, node_of is null", arena._coop_slots.has(1)
+			and arena.node_of(hid) == null)
+	var fallback := (pack["player"] as Node2D).position + Vector2(0, SomData.BODY_Y)
+	check("ontbrekend lichaam: body_of is INF, niet de speler-positie", arena.body_of(hid) == Vector2.INF
+			and arena.body_of(hid) != fallback)
+	check("ontbrekend lichaam: _mp_body_pos is INF", arena._mp_body_pos(1) == Vector2.INF)
+	var m := _dummy_enemy(arena, Vector2(200, 200))
+	arena.enemies[m]["target"] = hid
+	arena.enemies[m]["sig_aggro"] = {"hero": hid, "until": arena.sim_tick + 9999}
+	# is_alive blijft true (stoel zit nog in de sessie) — aggro mag dit lichaam-loze doel niet houden.
+	check("ontbrekend lichaam: _target_for kiest de stoel zonder lichaam niet", arena._target_for(m) != hid)
+	arena._enemy_ai(m, DT)
+	var tid := str(arena.enemies[m].get("target", ""))
+	check("ontbrekend lichaam: vijand slaat het lichaam-loze doel over", tid != hid)
+	if tid != "":
+		check("ontbrekend lichaam: nieuw doel heeft een geldig lichaam", arena.node_of(tid) != null
+				and is_instance_valid(arena.node_of(tid)))
+	_drop(pack)
