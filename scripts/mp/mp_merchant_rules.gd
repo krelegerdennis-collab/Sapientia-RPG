@@ -216,6 +216,7 @@ static func _weapons_in_bag(c: MpCharacter) -> int:
 
 
 ## Uitrusten uit de tas: het oude stuk gaat terug in de tas. Zelfde klasse- en tier-poort als kopen.
+## Geen plaats (21e soort of stapel al BAG_MAX_STACK) = weigeren, niets wijzigen. bag_add-fout = terugdraaien.
 static func equip(c: MpCharacter, id: String) -> Dictionary:
 	if not c.bag.has(id):
 		return {"ok": false, "reason": R_NOT_OWNED}
@@ -228,17 +229,23 @@ static func equip(c: MpCharacter, id: String) -> Dictionary:
 		return {"ok": false, "reason": R_LEVEL}
 	var slot := str(it["slot"])
 	var old := str(c.equip.get(slot, ""))
-	if old != "" and not c.bag.has(old) and int(c.bag[id]) > 1 and c.bag.size() >= MpCharacterC.BAG_MAX_KINDS:
-		return {"ok": false, "reason": R_BAG_FULL}
+	# Na bag_remove(id) moet old in de tas passen. Zelfde id: eerst -1, dus altijd plaats.
+	if old != "" and old != id:
+		if int(c.bag.get(old, 0)) >= MpCharacterC.BAG_MAX_STACK:
+			return {"ok": false, "reason": R_BAG_FULL}
+		if not c.bag.has(old) and int(c.bag[id]) > 1 and c.bag.size() >= MpCharacterC.BAG_MAX_KINDS:
+			return {"ok": false, "reason": R_BAG_FULL}
 	c.bag_remove(id, 1)
 	if old != "":
-		c.bag_add(old, 1)
+		if not c.bag_add(old, 1):
+			c.bag_add(id, 1)
+			return {"ok": false, "reason": R_BAG_FULL}
 	c.equip[slot] = id
 	return {"ok": true, "reason": OK}
 
 
 ## Uittrekken naar een leeg vak: het gedragen stuk gaat terug in de tas als er plaats is
-## (max BAG_MAX_KINDS soorten; stapelen op een bestaande soort telt als plaats). Geen goud.
+## (max BAG_MAX_KINDS soorten; stapelen telt als plaats, tenzij de stapel al BAG_MAX_STACK is). Geen goud.
 ## Tas vol = niets wijzigen. T1 mag uit (geen verkoop; T1 blijft onverkoopbaar).
 static func can_unequip(c: MpCharacter, slot: String) -> String:
 	if slot not in MpCharacterC.EQUIP_SLOTS:
@@ -246,7 +253,7 @@ static func can_unequip(c: MpCharacter, slot: String) -> String:
 	var id := str(c.equip.get(slot, ""))
 	if id == "":
 		return R_NOT_OWNED
-	if not c.bag.has(id) and c.bag.size() >= MpCharacterC.BAG_MAX_KINDS:
+	if not _bag_can_take(c, id):
 		return R_BAG_FULL
 	return OK
 
@@ -258,9 +265,21 @@ static func unequip(c: MpCharacter, slot: String) -> Dictionary:
 	var id := str(c.equip[slot])
 	var gold := c.gold
 	c.equip[slot] = ""
-	c.bag_add(id, 1)
+	if not c.bag_add(id, 1):
+		c.equip[slot] = id
+		c.gold = gold
+		return {"ok": false, "reason": R_BAG_FULL}
 	c.gold = gold
 	return {"ok": true, "reason": OK, "id": id}
+
+
+## true als id in de tas past: bestaande stapel onder BAG_MAX_STACK, of een nieuwe soort onder BAG_MAX_KINDS.
+static func _bag_can_take(c: MpCharacter, id: String) -> bool:
+	if int(c.bag.get(id, 0)) >= MpCharacterC.BAG_MAX_STACK:
+		return false
+	if not c.bag.has(id) and c.bag.size() >= MpCharacterC.BAG_MAX_KINDS:
+		return false
+	return true
 
 
 ## Personage voor de merchant: slot + opgeslagen voortgang (ook de volledige uitrusting, gecontroleerd op klasse en
