@@ -152,4 +152,4 @@ static func _consumable_line(it: Dictionary) -> String:
 		parts.append("HP %d" % int(it["heal_hp"]))
 	if int(it.get("heal_mp", 0)) != 0:
 		parts.append("MP %d" % int(it["heal_mp"]))
-	return "Consumable" if parts.is_empty() else "Consumable  " + "  ".join(parts)
+	return "Consumable" if parts.is_empty() else "Consumable " + " ".join(parts)

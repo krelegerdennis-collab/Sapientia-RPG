@@ -54,6 +54,7 @@ func _run() -> void:
 	await _stat_icons_and_labels()
 	await _exp_not_clipped()
 	await _weapon_sils()
+	await _unknown_class_empty_weapon()
 	await _consumable_icons()
 	await _menu_icon()
 	await _shots_layout()
@@ -168,6 +169,28 @@ func _weapon_sils() -> void:
 	_free(mage)
 
 
+func _unknown_class_empty_weapon() -> void:
+	# Geen sil_weapon_<klasse> (onbekende klasse): overlay uit, Frame blijft zichtbaar.
+	_write(UID, 9, 0, {}, {"wapen": ""})
+	var scr = ScreenC.new()
+	scr.slot = {"uid": UID, "name": "E", "class": "monk"}
+	scr.c = MpCharacterC.from_slot({"uid": UID, "class": "monk", "level": 9})
+	# from_slot zet een onbekende klasse op ""; we zetten 'monk' zodat sil_weapon_monk wordt gezocht.
+	scr.c.class_id = "monk"
+	scr.c.equip["wapen"] = ""
+	add_child(scr)
+	for _i in 3:
+		await get_tree().process_frame
+	var b: Button = scr.slot_buttons["wapen"]
+	var fr: TextureRect = b.get_node("Frame")
+	var tex: AtlasTexture = fr.texture
+	check("leeg wapenslot, onbekende klasse: geen sil_weapon_monk, overlay uit, Frame zichtbaar (slot_weapon)",
+			ScreenC.art("sil_weapon_monk") == null
+			and fr.visible and not b.get_node("Blank").visible and not b.get_node("Sil").visible
+			and tex.atlas == ScreenC.art("slot_weapon"))
+	_free(scr)
+
+
 func _consumable_icons() -> void:
 	var bag := {}
 	for id in ScreenC.CONSUMABLE_IDS:
@@ -226,6 +249,20 @@ func _consumable_icons() -> void:
 	check("detailbalk: zinvolle tweede regel (desc of Consumable); 'Not equipment.' alleen als hint, niet dubbel", once_ok)
 	if not names_ok or not once_ok:
 		print("INFO  " + why)
+	# kruid heeft geen desc: tweede regel is "Consumable" + effect, enkele spatie.
+	var kruid_cell: Button = scr.cell_of("kruid")
+	if kruid_cell != null:
+		kruid_cell.emit_signal("pressed")
+	check("kruid: tweede regel is 'Consumable HP 25' (enkele spatie)",
+			kruid_cell != null and scr.detail_stats.text == "Consumable HP 25")
+	# potion_x staat niet in GameData.ITEMS: titel is exact "Unknown item".
+	scr.c.bag_add("potion_x", 1)
+	scr._refresh()
+	var px: Button = scr.cell_of("potion_x")
+	if px != null:
+		px.emit_signal("pressed")
+	check("tas: potion_x toont 'Unknown item' als titel",
+			px != null and scr.detail_name.text == "Unknown item")
 	_free(scr)
 
 

@@ -24,7 +24,7 @@ Die suite controleert ook expliciet `Protocol.VERSION_ONLINE == 2` (`scripts/net
 |---|---|---|---|
 | drankje | Potion | A bitter herb drink from the library garden. | `name` + `desc` |
 | toverwater | Magic Water | Water that glows a soft cyan. Gives magic back. | `name` + `desc` |
-| kruid | Healing Herb | Consumable  HP 25 | `name`; geen `desc` in de data, effect uit bestaand `heal_hp` |
+| kruid | Healing Herb | Consumable HP 25 | `name`; geen `desc` in de data, effect uit bestaand `heal_hp` |
 | sterk_drankje | Strong Potion | A thick, dark drink. Heals a lot of hit points. | `name` + `desc` |
 | toverbrouwsel | Magic Brew | A glowing brew. Gives a lot of magic back. | `name` + `desc` |
 | elixer | Elixir | A rare elixir from the deep. Heals almost everything. | `name` + `desc` |
