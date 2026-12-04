@@ -86,6 +86,8 @@ const CombatStamina := preload("res://scripts/som/combat_stamina.gd")
 const MpRunLedgerC := preload("res://scripts/mp/mp_run_ledger.gd")
 const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
 const MpQuickSkillsC := preload("res://scripts/mp/mp_quick_skills.gd")
+const MpPaperdollLookC := preload("res://scripts/mp/mp_paperdoll_look.gd")
+const MpPaperdollSeatC := preload("res://scripts/mp/mp_paperdoll_seat.gd")
 const RING_ACTION := "som_ring"
 const SWITCH_ACTION := "som_switch"
 const DODGE_ACTION := "som_dodge"
@@ -502,6 +504,8 @@ func _exit_tree() -> void:
 		PageWardenBoss.unregister()
 		_page_registered_here = false
 		page_threat = null
+	if not _pd_seats.is_empty():
+		_pd_finish_bakes()       # MP fase 9b: lopende paper-doll-bakes afronden vóór de arena weg is
 
 
 func register(m: Node) -> void:
@@ -653,8 +657,16 @@ func ally_of(id: String) -> Node:
 
 
 ## Node (speler of bondgenoot) van een held.
+## MP fase 9b: in MP ook de remote stoel (CoopAvatar), zodat hurt/dodge/heal-gloed en body_of op het juiste lichaam
+## vallen (P9 §1.3). Solo, Classic en LAN-co-op zonder MP-stoelen: ongewijzigd.
 func node_of(id: String) -> Node2D:
-	return player if id == active_id else ally_of(id)
+	if id == active_id:
+		return player
+	if coop_mode and mp_seats_live():
+		var b := _pd_seat_body(id)
+		if b != null:
+			return b
+	return ally_of(id)
 
 
 ## Lichaamsmidden van een held-node (24x32-sprite).
@@ -805,6 +817,8 @@ var _input_frame_ticks := 1
 
 
 func _process(delta: float) -> void:
+	if not _pd_seats.is_empty():
+		_pd_tick()          # MP fase 9b: paper-doll-loopsprites (leeg in solo)
 	if room == null or GameState.party.is_empty():
 		return
 	if coop_mode and not coop_sim_host:
@@ -1098,10 +1112,16 @@ func heavy_tick(id: String, held: bool, n: Node2D, base_mult: float) -> int:
 		return 0
 	if not Settings.action_battles() or not is_alive(id) or n == null:
 		heavy_hold.erase(id)
+		if not _pd_seats.is_empty():
+			_pd_charge_stop(n)
 		return 0
 	if held:
 		heavy_hold[id] = mini(int(heavy_hold[id]) + 1, SomHeavyData.LEVEL_TICKS[SomHeavyData.MAX_LEVEL - 1])
+		if not _pd_seats.is_empty():
+			_pd_charge(id, n)        # MP fase 9b: heavy_charge-lus + niveau-tint
 		return 0
+	if not _pd_seats.is_empty():
+		_pd_charge_stop(n)
 	var lv := SomHeavyData.level_for(int(heavy_hold[id]))
 	heavy_hold.erase(id)
 	if lv < 1:
@@ -1137,6 +1157,8 @@ func heavy_move_mult(id: String) -> float:
 func heavy_cancel(id: String) -> void:
 	heavy_hold.erase(id)
 	_ai_heavy.erase(id)
+	if not _pd_seats.is_empty():
+		_pd_charge_stop(node_of(id))
 
 
 ## Bondgenoot-AI: houdt vast tot het doelniveau en laat dan los (vaste volgorde: gesorteerde ids).
@@ -1247,6 +1269,9 @@ func _swing(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
 		# zware slag: placeholder = de finisher-placeholder (TODO RPG ART: <held>_heavy.png)
 		var def := _attack_def(id, SomChainData.STEP_FINISHER if heavy > 0 else step)
 		var tex: Texture2D = attack_tex_for(id, def)
+		var pd_tex := _pd_attack_tex(n, step, heavy)     # MP fase 9b: paper-doll-sheet van de stoel; timing blijft def
+		if pd_tex != null:
+			tex = pd_tex
 		if tex == null:
 			return _land(id, n, mult, step, heavy)
 		var anim: Node = _drive(SomFx.attack_anim(n, tex, def))
@@ -2721,7 +2746,8 @@ func hit_member(id: String, atk: int, power: float = 1.0, root_ticks: int = 0, s
 	if id == active_id:
 		room.start_invuln(SomData.PLAYER_IFRAMES)
 	var hurt := pose_tex(id, "hurt")
-	if hurt and node_of(id) and int(h["hp"]) > 0:
+	var pd_hurt := int(h["hp"]) > 0 and _pd_hurt(id)      # MP fase 9b (solo: altijd false)
+	if hurt and node_of(id) and int(h["hp"]) > 0 and not pd_hurt:
 		SomFx.hurt_pose(node_of(id), hurt, SomData.HURT_TIME)
 	SomFx.number(room.get_node("Objects"), body_of(id) + Vector2(0, -22), str(dmg), Color(1, 0.4, 0.4))
 	player_hit.emit(dmg)
@@ -2761,7 +2787,8 @@ func _dodge(id: String) -> void:
 	if t == null or n == null or n.get_node_or_null("SomHurtAnim") != null or n.get_node_or_null("SomDodgeAnim") != null:
 		return
 	dodges += 1
-	SomFx.dodge_pose(n, t, SomData.DODGE_TIME)
+	if _pd_pose(n, "dodge", "SomDodgeAnim", [int(SomData.DODGE_TIME * 1000.0)]) == null:
+		SomFx.dodge_pose(n, t, SomData.DODGE_TIME)
 
 
 func _analog_speed() -> float:
@@ -3249,6 +3276,8 @@ func _coop_show_ko(slot: int, hero_id: String, on: bool) -> void:
 	var body := _coop_body(slot)
 	if body == null:
 		return
+	if _pd_set_down(body, slot, on):
+		return
 	SomFx.set_ko(body, pose_tex(hero_id, "ko"), on)
 
 
@@ -3282,7 +3311,8 @@ func _coop_clear_down_hero(id: String) -> void:
 
 func _coop_apply_guest_down(slot: int, hero_id: String, body: Node2D, flags: int) -> void:
 	var is_down := CoopRevive.flag_is_down(flags)
-	SomFx.set_ko(body, pose_tex(hero_id, "ko"), is_down)
+	if not _pd_set_down(body, slot, is_down, flags):
+		SomFx.set_ko(body, pose_tex(hero_id, "ko"), is_down)
 	if not _coop_down.has(slot):
 		_coop_make_down_row(slot, hero_id, CoopSeat.CONTROLLER_HUMAN)
 	var row: Dictionary = _coop_down[slot]
@@ -3820,6 +3850,7 @@ func _spawn_seat_ally(slot: int, hero_id: String, pos: Vector2) -> void:
 	ally.apply_ai_placeholder_look()
 	allies.append(ally)
 	_ai_bodies[slot] = ally
+	_pd_register(slot, hero_id, PackedByteArray())
 	if seat_controller != null:
 		seat_controller.remember_pos(slot, pos)
 
@@ -3855,12 +3886,18 @@ func _sync_seat_visuals() -> void:
 			continue
 		_ensure_coop_avatar(slot, seat_controller.hero_of(slot))
 		_tint_ai_avatar(slot)
+		_pd_register(slot, seat_controller.hero_of(slot), PackedByteArray())
 
 
 func _tint_ai_avatar(slot: int) -> void:
 	if not _seat_is_ai(slot) or not _coop_avatars.has(slot):
 		return
 	var av: CoopAvatar = _coop_avatars[slot] as CoopAvatar
+	if av != null and av.pd != null:
+		av.pd.ai_seat = true
+		# TEMPORARY ASSUMPTION (fase 9b, P9 vraag 2): AI-herkenning niet ontworpen; tint alleen met AI_KEEP_TINT.
+		if av.pd.ready and av.sprite != null and av.sprite.texture == av.pd.walk and not MpPaperdollSeatC.AI_KEEP_TINT:
+			return
 	if av != null and av.sprite != null:
 		av.sprite.modulate = SeatCtrl.AI_TINT
 
@@ -4289,6 +4326,7 @@ func coop_sync_roster(roster: Array) -> void:
 			active_id = cid
 			_apply_player_sheet()
 			_apply_online_look_player(look)
+			_pd_register(int(slot), cid, look)
 		elif _ai_body_locked(int(slot)):
 			pass
 		elif _seat_is_ai(int(slot)) and coop_sim_host:
@@ -4298,6 +4336,7 @@ func coop_sync_roster(roster: Array) -> void:
 			_ensure_coop_avatar(int(slot), cid)
 			_apply_online_look_avatar(int(slot), look)
 			_tint_ai_avatar(int(slot))
+			_pd_register(int(slot), cid, look)
 	_prune_coop_avatar_orphans(seated)
 
 
@@ -4339,6 +4378,7 @@ func _prune_coop_avatar_orphans(seated: Dictionary) -> void:
 func coop_deactivate_slot(slot: int) -> void:
 	if _seat_hold(slot):
 		return
+	_pd_drop(slot)
 	var hid := str(_coop_slots.get(slot, ""))
 	combat_roots.clear_member(hid)
 	_free_ai_body(slot)
@@ -4808,6 +4848,8 @@ func apply_coop_snapshot(snap: Dictionary) -> void:
 					if old_hp - new_hp >= thresh:
 						shake.kick("heavy1")
 				h["hp"] = new_hp
+				if new_hp < old_hp and new_hp > 0 and not CoopRevive.flag_is_down(flags_i):
+					_pd_guest_hurt(body)     # MP fase 9b: gast leidt hurt af uit de HP-daling (geen draad)
 				var wire_mp := int(row.get("mp", combat_stamina.current(hid)))
 				combat_stamina.set_current(hid, wire_mp)
 				if seat_controller != null and seat_controller.tracks(slot):
@@ -5204,6 +5246,8 @@ func _mp_fx_play(slot: int, skill_id: String) -> void:
 	mp_skill_fx.emit(slot, skill_id)
 	var path := MpClassData.fx_path(skill_id)
 	var body: Node2D = _coop_body(slot)
+	if body != null and not _pd_seats.is_empty():
+		_pd_skill(body, skill_id)        # MP fase 9b: lichaamsanimatie (data/mp/skill_anims.json), host + gast-flank
 	if path == "" or body == null or room == null or not room.has_node("Objects"):
 		return
 	var tex: Texture2D = mp_fx_tex(skill_id)      # cache (voorgeladen in setup_coop); geen load() bij de first-cast
@@ -5496,3 +5540,281 @@ func _mp_enemy_targets_non_tank(m: Node) -> bool:
 		return false
 	var s := _mp_slot_of_id(tid)
 	return s >= 0 and MpSkillRulesC.role_of_hero(_mp_hero(s)) != "tank"
+
+
+# --- MP-split fase 9b: paper-doll-avatar in de run (P9_INTEGRATIE.md §1.2-1.4, §4) ---------------------------------
+# Alleen met MP-stoelen (mp_seats_live()). Solo, Classic en LAN-co-op komen hier nooit: _pd_seats blijft leeg en elke
+# _pd_*-hulp geeft null/false, zodat de bestaande paden ongewijzigd lopen.
+# Host-authoritatief: elke peer bouwt dezelfde look uit de roster-look (16 bytes) + GameState.mp.seat_hero(slot)
+# (klasse, equip). Geen draad (VERSION_ONLINE blijft 2, geen snapshot-staart; dat is 9c). De gast leidt af uit de
+# bestaande snapshot: lopen (positieverschil), hurt (HP-daling), downed/ko/opstaan (FLAG_DOWN, FLAG_BLEED_DONE) en
+# skills (bestaande FX-nibble, _mp_fx_guest_edge). Aanvalsketen, zware slag, dodge en Bulwark-guard van een ANDERE stoel
+# ziet de gast pas met de optionele anim-staart van 9c.
+# Timing (hit_frame, ms, i-frames, swing-lock) blijft de bestaande def per base_hero: alleen de textuur wisselt.
+# TEMPORARY ASSUMPTIONs (niet door Dennis besloten): geen gear-tiers zichtbaar (hub-look, wapen per klasse, schild bij
+# Warrior); AI-stoel-herkenning niet ontworpen (MpPaperdollSeat.AI_KEEP_TINT houdt de bestaande tint, omkeerbaar).
+
+## slot -> MpPaperdollSeat (één set per stoel, overleeft een wissel mens <-> AI).
+var _pd_seats: Dictionary = {}
+## Loopsprite van de lokale speler (gecachet: _pd_tick leest per frame alleen deze verwijzing).
+var _pd_player_sprite: Sprite2D = null
+## Tests/diagnose.
+var pd_skill_plays := 0
+const PD_EXTRA_POSES := ["SomSkillAnim", "SomHeavyCharge"]
+const PD_CHARGE_TINT := [Color(1, 1, 1), Color(1.25, 1.15, 0.85), Color(1.5, 1.3, 0.7)]
+
+
+## Lichaam van een stoel-held-id in MP (CoopAvatar, AI-SomAlly of de speler); eigen stoel wint bij dubbele klasse,
+## daarna de laagste stoel. Geen allocaties (wordt in de vijand-AI per tick gebruikt via body_of).
+func _pd_seat_body(id: String) -> Node2D:
+	var seat: int = GameState.mp.seat_of_id(id)
+	if seat < 0:
+		var best := Protocol.MAX_PLAYERS
+		for k in _coop_slots:
+			if int(k) < best and str(_coop_slots[k]) == id:
+				best = int(k)
+		if best < Protocol.MAX_PLAYERS:
+			seat = best
+	if seat < 0:
+		return null
+	return _coop_body(seat)
+
+
+func _pd_register(slot: int, cid: String, look_blob: PackedByteArray) -> void:
+	if not mp_seats_live() or slot < 0:
+		return
+	var seat: MpPaperdollSeatC = _pd_seats.get(slot)
+	var has_blob := look_blob.size() == AvatarBlob.BYTE_COUNT
+	if seat == null or has_blob:
+		var h: Dictionary = GameState.mp.seat_hero(slot)
+		var cls := str(h.get("mp_class", ""))
+		if cls == "":
+			cls = MpPaperdollLookC.class_of(cid)
+		if cls == "":
+			return
+		var eq: Variant = h.get("equip", {})
+		var look := MpPaperdollLookC.look_for_seat(look_blob if has_blob else PackedByteArray(), cls,
+				eq if eq is Dictionary else {})
+		if seat == null:
+			seat = MpPaperdollSeatC.new()
+			_pd_seats[slot] = seat
+		seat.configure(slot, cls, look)
+	seat.ai_seat = _seat_is_ai(slot)
+	_pd_attach(slot)
+
+
+## Arena verdwijnt (vloerwissel, sessie-einde, tests): wacht op de eigen bake-taken (WorkerThreadPool-eis; anders
+## draait een taak door op een script dat al vrijgegeven kan zijn). Na de eerste vloer zijn het cache-hits (geen taak).
+func _pd_finish_bakes() -> void:
+	for slot in _pd_seats:
+		var seat: MpPaperdollSeatC = _pd_seats[slot]
+		seat.finish()
+	MpPaperdollSeatC.wait_orphans()
+
+
+func _pd_drop(slot: int) -> void:
+	var seat: MpPaperdollSeatC = _pd_seats.get(slot)
+	if seat != null:
+		seat.release()
+	_pd_seats.erase(slot)
+
+
+## Koppelt de set aan het huidige lichaam van de stoel (ook na een wissel mens <-> AI: zelfde set, geen nieuwe bake).
+func _pd_attach(slot: int) -> void:
+	var seat: MpPaperdollSeatC = _pd_seats.get(slot)
+	var b: Node2D = _coop_body(slot)
+	if seat == null or b == null:
+		return
+	if b == player:
+		var spr: Variant = player.get("sprite")
+		_pd_player_sprite = spr as Sprite2D if spr is Sprite2D else null
+		_pd_apply_player(seat)
+	elif b is CoopAvatar:
+		(b as CoopAvatar).set_paperdoll(seat)
+	elif b is SomAlly:
+		b.set_paperdoll(seat)
+
+
+## Lokale speler: player.zet_sheet(gebakken walk) zodra de set klaar is; player.gd animeert zelf (5 kolommen).
+func _pd_apply_player(seat: MpPaperdollSeatC) -> void:
+	if not seat.ready or _pd_player_sprite == null or not player.has_method("zet_sheet"):
+		return
+	if _pd_player_sprite.texture != seat.walk:
+		player.zet_sheet(seat.walk)
+	_pd_player_sprite.modulate = Color.WHITE     # de paper-doll draagt de look; geen placeholder-tint meer
+
+
+## Per frame (_process): set klaar? -> loopsprite wisselen; loopkolom uit het positieverschil. Geen allocaties.
+func _pd_tick() -> void:
+	for slot in _pd_seats:
+		var seat: MpPaperdollSeatC = _pd_seats[slot]
+		var b: Node2D = _coop_body(slot)
+		if b == null:
+			seat.poll()
+		elif b == player:
+			seat.poll()
+			if seat.ready and _pd_player_sprite != null and _pd_player_sprite.texture != seat.walk:
+				_pd_apply_player(seat)
+		elif b is CoopAvatar:
+			var av := b as CoopAvatar
+			if av.pd != seat:
+				seat.ai_seat = _seat_is_ai(int(slot))
+				av.set_paperdoll(seat)
+			else:
+				av.pd_tick()
+		elif b is SomAlly:
+			if b.pd != seat:
+				b.set_paperdoll(seat)
+			else:
+				b.pd_tick()
+
+
+## Set van een lichaam (speler = eigen stoel, CoopAvatar, AI-SomAlly); null buiten MP of zonder set.
+func _pd_of(n: Node) -> MpPaperdollSeatC:
+	if _pd_seats.is_empty() or n == null or not is_instance_valid(n):
+		return null
+	var slot := -1
+	if n == player:
+		slot = coop_local_slot
+	elif n is CoopAvatar:
+		slot = (n as CoopAvatar).slot
+	elif n is SomAlly:
+		slot = int(n.seat_slot)
+	return _pd_seats.get(slot)
+
+
+## Paper-doll-overlay op lichaam n (SomFx.pd_anim). ms leeg = de P7-tijden (MpPaperdollLook.FRAMES). null = geen set of
+## sheet nog niet gebakken: de aanroeper valt terug op het bestaande pad.
+func _pd_pose(n: Node2D, anim: String, anim_name: String, ms := [], loop := false) -> Node:
+	var seat := _pd_of(n)
+	if seat == null:
+		return null
+	var t := seat.tex(anim)
+	if t == null:
+		return null
+	var fr := MpPaperdollSeatC.frames_for(seat.effective_anim(anim), SomFx.dir_index(n.facing))
+	if fr.is_empty():
+		return null
+	if SomFx.HELD_POSES.has(anim_name):
+		_pd_clear_extra(n)
+	return SomFx.pd_anim(n, t, int(fr["hf"]), int(fr["vf"]), fr["seq"], ms if not ms.is_empty() else fr["ms"], anim_name, loop)
+
+
+## Ruimt de MP-only overlays (skill, heavy_charge) op vóór een held-pose; lichaam terug als er niets meer loopt.
+func _pd_clear_extra(n: Node) -> void:
+	for nm in PD_EXTRA_POSES:
+		var c := n.get_node_or_null(nm)
+		if c is SomFx.Anim:
+			(c as SomFx.Anim).finish_now()
+			c.free()
+
+
+func _pd_busy(n: Node) -> bool:
+	for nm in SomFx.HELD_POSES:
+		if n.get_node_or_null(nm) != null:
+			return true
+	return n.get_node_or_null("SomKO") != null
+
+
+## Slag-textuur: stap 0/1/2 -> hit1/hit2/finisher van de familie van de stoel, zware slag -> heavy_release.
+func _pd_attack_tex(n: Node2D, step: int, heavy: int) -> Texture2D:
+	var seat := _pd_of(n)
+	if seat == null:
+		return null
+	_pd_clear_extra(n)
+	var anim := "hit1"
+	if heavy > 0:
+		anim = "heavy_release"
+	elif step == SomChainData.STEP_HIT2:
+		anim = "hit2"
+	elif step == SomChainData.STEP_FINISHER:
+		anim = "finisher"
+	return seat.tex(anim)
+
+
+## Host: hurt (of guard_hit bij actieve Bulwark) op het lichaam van held id. false = niet afgehandeld.
+func _pd_hurt(id: String) -> bool:
+	if _pd_seats.is_empty():
+		return false
+	var n := node_of(id)
+	var anim := "hurt"
+	var slot := _mp_slot_of_id(id)
+	if _mp_state.has(slot) and int((_mp_state[slot] as Dictionary).get("bulwark", 0)) > 0:
+		anim = "guard_hit"
+	return _pd_pose(n, anim, "SomHurtAnim", [int(SomData.HURT_TIME * 1000.0)]) != null
+
+
+## Gast: hurt-flits afgeleid uit een HP-daling in de snapshot (de gast kent Bulwark niet; dat komt met 9c).
+func _pd_guest_hurt(body: Node2D) -> void:
+	if _pd_seats.is_empty() or body == null or body.get_node_or_null("SomKO") != null:
+		return
+	_pd_pose(body, "hurt", "SomHurtAnim", [int(SomData.HURT_TIME * 1000.0)])
+
+
+## Downed (lus) / ko (BLEED_DONE, statisch) aan; uit = revive_getup één keer. false = geen set: oude set_ko-pad.
+func _pd_set_down(body: Node2D, slot: int, on: bool, flags := -1) -> bool:
+	var seat := _pd_of(body)
+	if seat == null:
+		return false
+	var was := body.get_node_or_null("SomKO") != null
+	if on:
+		var fl := flags
+		if fl < 0:
+			fl = int((_coop_down.get(slot, {}) as Dictionary).get("flags", 0))
+		var anim := "ko" if (fl & Protocol.FLAG_BLEED_DONE) != 0 else "downed"
+		var t := seat.tex(anim)
+		if t == null:
+			return false
+		var fr := MpPaperdollSeatC.frames_for(anim, 0)
+		_pd_charge_stop(body)
+		SomFx.set_ko_loop(body, t, fr["seq"], fr["ms"], true)
+		return true
+	if not was:
+		return true
+	SomFx.set_ko_loop(body, null, [], [], false)
+	# opstaan: één keer revive_getup. Als SomHurtAnim (held-pose): een klap meteen daarna vervangt hem, zoals hurt.
+	_pd_pose(body, "revive_getup", "SomHurtAnim")
+	return true
+
+
+## heavy_charge als lus zodra het opladen echt begint (SomHeavyData.charging); niveau 1/2 = tint (P7 §5, geen frames).
+## Start nooit over een lopende slag/hurt/dodge heen (treffer-timing blijft van de slag).
+func _pd_charge(id: String, n: Node2D) -> void:
+	var seat := _pd_of(n)
+	if seat == null or not heavy_charging(id):
+		return
+	var c := n.get_node_or_null("SomHeavyCharge") as Sprite2D
+	if c == null:
+		if _pd_busy(n) or n.get_node_or_null("SomSkillAnim") != null:
+			return
+		c = _pd_pose(n, "heavy_charge", "SomHeavyCharge", [], true) as Sprite2D
+		if c == null:
+			return
+	elif c is SomFx.Anim:
+		var a := c as SomFx.Anim
+		var dir := SomFx.dir_index(n.facing)
+		var want := dir * 4
+		if int(a.seq[0]) != want:
+			for i in a.seq.size():
+				a.seq[i] = want + i
+			a.frame = int(a.seq[a.index])
+	c.modulate = PD_CHARGE_TINT[clampi(heavy_level(id), 0, PD_CHARGE_TINT.size() - 1)]
+
+
+func _pd_charge_stop(n: Node) -> void:
+	if n == null or not is_instance_valid(n):
+		return
+	var c := n.get_node_or_null("SomHeavyCharge")
+	if c is SomFx.Anim:
+		(c as SomFx.Anim).finish_now()
+		c.free()
+
+
+## Skill -> lichaamsanimatie (data/mp/skill_anims.json) op host en gast. Breekt nooit een lopende slag/hurt/dodge af
+## (dan zou de treffer van die slag te vroeg vallen); puur visueel.
+func _pd_skill(body: Node2D, skill_id: String) -> void:
+	if _pd_of(body) == null or _pd_busy(body):
+		return
+	_pd_clear_extra(body)
+	if _pd_pose(body, MpPaperdollSeatC.skill_anim(skill_id), "SomSkillAnim") != null:
+		pd_skill_plays += 1
