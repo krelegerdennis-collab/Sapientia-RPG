@@ -622,6 +622,7 @@ func _refresh_detail() -> void:
 	var id := str(selected["id"])
 	var kind := str(selected["kind"])
 	var can := false
+	var can_off := false
 	detail_icon.texture = null
 	if kind == "":
 		detail_name.text = ""
@@ -647,18 +648,27 @@ func _refresh_detail() -> void:
 			if kind == "bag":
 				var worn := str(c.equip.get(str(it["slot"]), ""))
 				txt += "  (equipped: %s)" % (Sheet.gear_stats(worn) if worn != "" else "none")
-				can = Rules.can_wear(c.class_id, c.level, id)
-				set_hint(HINT_EQUIP if can else str(REASONS[Rules.R_CLASS if not (c.class_id in (it["wie"] as Array)) else Rules.R_LEVEL]))
+				var why := Rules.can_equip(c, id)
+				can = why == Rules.OK
+				set_hint(HINT_EQUIP if can else str(REASONS.get(why, REASONS[Rules.R_UNKNOWN])))
 			else:
-				set_hint(HINT_WORN)
+				# Fase 8e: Unequip uit als can_unequip faalt (20 soorten of stapel 99); hint "Your bag is full."
+				var why_off := Rules.can_unequip(c, str(selected["slot"]))
+				can_off = why_off == Rules.OK
+				set_hint(str(REASONS[Rules.R_BAG_FULL]) if why_off == Rules.R_BAG_FULL else HINT_WORN)
 			detail_stats.text = txt
-	equip_button.disabled = not can
-	equip_button.focus_mode = Control.FOCUS_ALL if can else Control.FOCUS_NONE
-	equip_button.modulate = Color(1, 1, 1, 1.0 if can else 0.45)
-	var can_off := kind == "slot" and id != ""
-	unequip_button.disabled = not can_off
-	unequip_button.focus_mode = Control.FOCUS_ALL if can_off else Control.FOCUS_NONE
-	unequip_button.modulate = Color(1, 1, 1, 1.0 if can_off else 0.45)
+	_set_action(equip_button, equip_frame, can)
+	_set_action(unequip_button, unequip_frame, can_off)
+
+
+## Zichtbaar uit: bestaande chrome (9-slice-kader + gouden lijnen) mee gedimd, tikvlak blijft 48x26.
+func _set_action(b: Button, frame: NinePatchRect, on: bool) -> void:
+	b.disabled = not on
+	b.focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
+	var m := Color(1, 1, 1, 1.0 if on else 0.45)
+	b.modulate = m
+	if frame != null:
+		frame.modulate = m
 
 
 ## Equip-knop: het gekozen tas-stuk uitrusten.
