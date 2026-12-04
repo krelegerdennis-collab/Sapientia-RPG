@@ -672,17 +672,30 @@ func _set_action(b: Button, frame: NinePatchRect, on: bool) -> void:
 
 
 ## Equip-knop: het gekozen tas-stuk uitrusten.
+## Fase 8f: als de knop uit staat, ook bij directe aanroep (tests) niets wijzigen, niet opslaan, geen _say.
 func press_equip() -> Dictionary:
 	if str(selected["kind"]) != "bag":
 		return {"ok": false, "reason": "nothing_selected"}
+	if equip_button.disabled:
+		return _press_disabled(Rules.can_equip(c, str(selected["id"])))
 	return equip_item(str(selected["id"]))
 
 
 ## Unequip-knop: het gekozen gedragen stuk terug in de tas, vak leeg. Geen goud. Via Rules.unequip + save_shop.
+## Fase 8f: als de knop uit staat, ook bij directe aanroep (tests) niets wijzigen, niet opslaan, geen _say.
 func press_unequip() -> Dictionary:
 	if str(selected["kind"]) != "slot":
 		return {"ok": false, "reason": "nothing_selected"}
+	if unequip_button.disabled:
+		return _press_disabled(Rules.can_unequip(c, str(selected["slot"])))
 	return unequip_slot(str(selected["slot"]))
+
+
+## Weiger zonder mutatie/save/sfx; de bestaande hint blijft staan. last_text volgt de zichtbare hint
+## zodat bestaande suites die last_text inspecteren groen blijven.
+func _press_disabled(why: String) -> Dictionary:
+	last_text = message_text()
+	return {"ok": false, "reason": why if why != Rules.OK else "disabled"}
 
 
 func unequip_slot(slot_id: String) -> Dictionary:

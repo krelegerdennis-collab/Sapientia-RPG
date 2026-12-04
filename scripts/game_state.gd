@@ -1023,6 +1023,7 @@ func _ready() -> void:
 	# MP-split fase 8c unequip-naar-leeg + Archive Gate HUD tikhoogte (runner-only): of godot -- --mpcharscreentouchtest (scripts/tests/mp_char_screen_touch_tests.gd).
 	# MP-split fase 8d tas weigert bij stapel BAG_MAX_STACK (99) op unequip/equip-swap (runner-only): of godot -- --mpbagstackcaptest (scripts/tests/mp_bag_stackcap_tests.gd).
 	# MP-split fase 8e Unequip/Equip uit bij tas vol (20 soorten of stapel 99) + hint (runner-only): of godot -- --mpbaguxtest (scripts/tests/mp_bag_ux_tests.gd).
+	# MP-split fase 8f press_equip/press_unequip wacht bij uitgeschakelde knop + can_equip/equip-behoud (runner-only): of godot -- --mppressguardtest (scripts/tests/mp_press_guard_tests.gd).
 	# Online-run opruimen na sessie-einde (host-pauze / titel; runner-only): of  godot -- --onlineruncleanuptest  (scripts/tests/online_run_cleanup_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# MP-split fase 11 merchant-scherm in de Archive Gate (runner-only): of  godot -- --mpmerchantshoptest  (scripts/tests/mp_merchant_shop_tests.gd).
@@ -1260,6 +1261,7 @@ func _ready() -> void:
 			["--mpcharscreentouchtest", "res://scripts/tests/mp_char_screen_touch_tests.gd", "MpCharScreenTouchTest", "mpcharscreentouchtest"],
 			["--mpbagstackcaptest", "res://scripts/tests/mp_bag_stackcap_tests.gd", "MpBagStackcapTest", "mpbagstackcaptest"],
 			["--mpbaguxtest", "res://scripts/tests/mp_bag_ux_tests.gd", "MpBagUxTest", "mpbaguxtest"],
+			["--mppressguardtest", "res://scripts/tests/mp_press_guard_tests.gd", "MpPressGuardTest", "mppressguardtest"],
 			["--mpdungeonmodetest", "res://scripts/tests/mp_dungeon_mode_tests.gd", "MpDungeonModeTest", "mpdungeonmodetest"],
 			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"],
 			["--sessionendracetest", "res://scripts/tests/session_end_race_tests.gd", "SessionEndRaceTest", "sessionendracetest"],
