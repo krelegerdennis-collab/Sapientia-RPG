@@ -4912,6 +4912,7 @@ func apply_coop_snapshot(snap: Dictionary) -> void:
 		return
 	# MP fase 9c: host met anim-staart -> exacte hurt uit de staart; zonder (oude host) het 9b-gedrag (HP-daling).
 	var anim_tail := snap.has("anim_seats")
+	_pd_tail_live = anim_tail
 	for row in snap.get("players", []):
 		var slot := int(row.get("slot", Protocol.NO_SLOT))
 		var body: Node2D = _coop_body(slot)
@@ -5308,6 +5309,8 @@ func _mp_fx_start(slot: int, skill_id: String) -> void:
 	if idx <= 0:
 		return
 	_mp_fx[slot] = {"idx": idx, "ticks": MpSkillRulesC.FX_PULSE_TICKS}
+	if not _pd_seats.is_empty():
+		_pd_note_skill(slot, idx)          # MP fase 9c: skill-act in de anim-staart (gast speelt de lichaamsanimatie)
 	_mp_fx_play(slot, skill_id)
 	_mp_notify_quick()                 # knop dimt meteen na een geslaagde cast
 
@@ -5346,8 +5349,10 @@ func _mp_fx_play(slot: int, skill_id: String) -> void:
 	mp_skill_fx.emit(slot, skill_id)
 	var path := MpClassData.fx_path(skill_id)
 	var body: Node2D = _coop_body(slot)
-	if body != null and not _pd_seats.is_empty():
-		_pd_skill(body, skill_id)        # MP fase 9b: lichaamsanimatie (data/mp/skill_anims.json), host + gast-flank
+	# MP fase 9b: lichaamsanimatie (data/mp/skill_anims.json), host + gast-flank. Fase 9c: een gast die een anim-staart
+	# ontvangt speelt de lichaamsanimatie uit de skill-act van de staart (_pd_guest_act), niet ook nog uit de FX-nibble.
+	if body != null and not _pd_seats.is_empty() and not (_pd_tail_live and not coop_sim_host):
+		_pd_skill(body, skill_id)
 	if path == "" or body == null or room == null or not room.has_node("Objects"):
 		return
 	var tex: Texture2D = mp_fx_tex(skill_id)      # cache (voorgeladen in setup_coop); geen load() bij de first-cast
@@ -5936,6 +5941,8 @@ func _pd_skill(body: Node2D, skill_id: String) -> void:
 # Host: vult per stoel de actie (slag/zware slag/dodge + volgnummer), opladen, Bulwark-guard, revive_channel en exacte
 # treffers uit de authoritatieve staat (NetCodec.ANIM_WIRE_BYTES, layout daar). Gast: speelt die af in het 9b-pad
 # (_pd_*); zonder staart (oude host) blijft alles zoals in 9b. Solo/Classic/LAN: _pd_seats leeg, nooit een staart.
+## Gast: de laatste snapshot droeg een anim-staart (dan komt de skill-lichaamsanimatie uit de staart).
+var _pd_tail_live := false
 const PD_LOOP_GUARD := "SomGuardAnim"
 const PD_LOOP_CHANNEL := "SomReviveChannel"
 ## Tests/diagnose (gast): afgespeelde acties en treffers uit de staart.
@@ -5956,6 +5963,14 @@ func _pd_note_act(n: Node2D, step: int, heavy: int) -> void:
 	elif step == SomChainData.STEP_FINISHER:
 		kind = Codec.ANIM_ACT_FINISHER
 	seat.note_act(kind)
+
+
+## Host: klasse-skill op positie idx (1..5) van deze stoel (zelfde idx als de FX-nibble).
+func _pd_note_skill(slot: int, idx: int) -> void:
+	var seat: MpPaperdollSeatC = _pd_seats.get(slot)
+	var kind := Codec.anim_kind_for_skill(idx)
+	if seat != null and kind != Codec.ANIM_ACT_NONE:
+		seat.note_act(kind)
 
 
 func _pd_note_dodge(n: Node2D) -> void:
@@ -6028,6 +6043,12 @@ func _pd_apply_tail(rows: Array) -> void:
 func _pd_guest_act(slot: int, body: Node2D, kind: int) -> void:
 	var hid := str(_coop_slots.get(slot, ""))
 	pd_tail_acts += 1
+	var sidx := Codec.anim_skill_idx(kind)
+	if sidx > 0:
+		var sid := mp_skill_id_at(slot, sidx)      # zelfde klasse-lijst als de host (GameState.mp.seat_hero)
+		if sid != "":
+			_pd_skill(body, sid)
+		return
 	if kind == Codec.ANIM_ACT_DODGE:
 		if _pd_pose(body, "dodge", "SomDodgeAnim", [int(SomData.DODGE_TIME * 1000.0)]) == null:
 			var dt := pose_tex(hid, "dodge")

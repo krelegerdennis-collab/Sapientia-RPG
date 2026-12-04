@@ -128,13 +128,19 @@ const MP_SEAT_WIRE_BYTES := 3
 # Classic) wordt hij nooit geschreven: geen enkel extra byte.
 #
 # Layout: [n] + n × [slot, act, st]   (n <= MAX_PLAYERS, ANIM_WIRE_BYTES = 3 per stoel; 4 stoelen = 13 bytes)
-#   slot  u8   0..3
-#   act   u8   bits 0-3 = actie-soort (ANIM_ACT_*; 6..15 gereserveerd = geen), bits 4-7 = volgnummer mod 16.
+#   slot  u8   0..3 (de decoder slaat een rij met slot > 3 over)
+#   act   u8   bits 0-3 = actie-soort (ANIM_ACT_*; 11..15 gereserveerd = geen), bits 4-7 = volgnummer mod 16.
+#              Soort 1..5 = slag/zware slag/dodge, soort 6..10 = klasse-skill op positie 1..5 (ANIM_ACT_SKILL_1 + idx - 1;
+#              idx = positie in de klasse-lijst, dezelfde als de FX-nibble; de gast leest het skill-id uit mp_skill_id_at).
 #              Het volgnummer telt op bij elke nieuwe actie van de stoel (ook dezelfde soort), zodat de gast de start
 #              ziet als flank; een gemist pakket verliest niets zolang er < 16 acties tussen twee snapshots zitten.
 #   st    u8   bits 0-1 = opladen (0 = niet, 1..3 = heavy-niveau 0..2), bit 2 = Bulwark-guard actief,
 #              bit 3 = revive_channel (deze stoel kanaliseert), bits 4-6 = hurt-volgnummer mod 8 (exacte treffer),
 #              bit 7 = de laatste treffer was guard_hit (Bulwark).
+# Alles-of-niets in de decoder: een afgekapte staart (minder bytes dan n records, of n > MAX_PLAYERS) geeft géén
+# "anim_seats"-sleutel, zodat de gast op 9b-gedrag terugvalt i.p.v. een half beeld te spelen.
+# Kosten per snapshot (max): 1 + 4 x 3 = 13 bytes (SNAPSHOT_ANIM_TAIL_MAX_BYTES); de skill-acts zitten in dezelfde act-byte
+# en kosten dus 0 extra bytes. Zonder MP-stoelen 0 bytes. Elke snapshot (geen change-only sending): 13 B x 20 Hz = 260 B/s per gast.
 # Uitbreiden: niet de recordgrootte wijzigen (dan verschuift een 9c-decoder), maar weer een staart erachter.
 const ANIM_WIRE_BYTES := 3
 const ANIM_ACT_NONE := 0
@@ -143,12 +149,24 @@ const ANIM_ACT_HIT2 := 2
 const ANIM_ACT_FINISHER := 3
 const ANIM_ACT_HEAVY_RELEASE := 4
 const ANIM_ACT_DODGE := 5
-const ANIM_ACT_MAX := 5
+## Klasse-skill op positie 1..5 (= soort 6..10); zie mp_skill_id_at.
+const ANIM_ACT_SKILL_1 := 6
+const ANIM_ACT_SKILL_5 := 10
+const ANIM_ACT_MAX := 10
 const ANIM_SEQ_MOD := 16
 const ANIM_HURT_SEQ_MOD := 8
 const ANIM_ST_GUARD := 4
 const ANIM_ST_CHANNEL := 8
 const ANIM_ST_GUARD_HIT := 128
+
+
+static func anim_kind_for_skill(idx: int) -> int:
+	return ANIM_ACT_SKILL_1 + idx - 1 if idx >= 1 and idx <= 5 else ANIM_ACT_NONE
+
+
+## Skillpositie 1..5 van een actie-soort, of 0 als het geen skill-act is.
+static func anim_skill_idx(kind: int) -> int:
+	return kind - ANIM_ACT_SKILL_1 + 1 if kind >= ANIM_ACT_SKILL_1 and kind <= ANIM_ACT_SKILL_5 else 0
 
 
 ## Eén anim-record als 2 bytes (act, st) uit een rij {kind, seq, charge, guard, channel, hurt_seq, guard_hit}.
@@ -196,15 +214,18 @@ static func anim_rows_of(mp_seats: Array) -> Array:
 
 
 static func _pack_anim_tail(buf: PackedByteArray, anim_seats: Array) -> void:
-	var n := mini(anim_seats.size(), Protocol.MAX_PLAYERS)
+	var rows: Array = []
+	for r in anim_seats:
+		var slot := int((r as Dictionary).get("slot", -1))
+		if slot >= 0 and slot < Protocol.MAX_PLAYERS and rows.size() < Protocol.MAX_PLAYERS:
+			rows.append(r)          # ongeldige slot: niet verzenden (de decoder slaat hem ook over)
 	var off := buf.size()
-	buf.resize(off + 1 + n * ANIM_WIRE_BYTES)
-	buf[off] = n
+	buf.resize(off + 1 + rows.size() * ANIM_WIRE_BYTES)
+	buf[off] = rows.size()
 	off += 1
-	for i in n:
-		var r: Dictionary = anim_seats[i]
+	for r in rows:
 		var b := pack_anim_bytes(r)
-		buf[off] = clampi(int(r.get("slot", 0)), 0, Protocol.MAX_PLAYERS - 1)
+		buf[off] = int(r["slot"])
 		buf[off + 1] = b.x
 		buf[off + 2] = b.y
 		off += ANIM_WIRE_BYTES
@@ -302,17 +323,19 @@ static func unpack_snapshot(raw: PackedByteArray) -> Dictionary:
 			off += MP_SEAT_WIRE_BYTES
 		out["mp_seats"] = mp_seats
 		# MP fase 9c: optionele anim-staart (zie ANIM_WIRE_BYTES). Alleen na een volledig mp_seats-blok; de sleutel
-		# "anim_seats" bestaat alleen als de host hem stuurde (oude host: geen sleutel = 9b-gedrag op de gast).
+		# "anim_seats" bestaat alleen als de host hem stuurde EN hij compleet is (oude host of afgekapt: geen sleutel =
+		# 9b-gedrag op de gast). Rijen met een ongeldige slot worden overgeslagen.
 		if mp_seats.size() == mc and raw.size() > off:
-			var ac := mini(int(raw[off]), Protocol.MAX_PLAYERS)
+			var ac := int(raw[off])
 			off += 1
-			var anim_seats: Array = []
-			for i in ac:
-				if raw.size() < off + ANIM_WIRE_BYTES:
-					break
-				anim_seats.append(unpack_anim_bytes(int(raw[off]), int(raw[off + 1]), int(raw[off + 2])))
-				off += ANIM_WIRE_BYTES
-			out["anim_seats"] = anim_seats
+			if ac <= Protocol.MAX_PLAYERS and raw.size() >= off + ac * ANIM_WIRE_BYTES:
+				var anim_seats: Array = []
+				for i in ac:
+					var aslot := int(raw[off])
+					if aslot < Protocol.MAX_PLAYERS:
+						anim_seats.append(unpack_anim_bytes(aslot, int(raw[off + 1]), int(raw[off + 2])))
+					off += ANIM_WIRE_BYTES
+				out["anim_seats"] = anim_seats
 	return out
 
 

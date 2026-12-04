@@ -63,8 +63,12 @@ const MODES_OPEN_FIELD := "modes_open"
 const COLO_OPEN_FIELD := "colo_open"
 ## MP fase 9c: zelfde additieve patroon in de binaire snapshot: optionele anim-staart ná het mp_seats-blok
 ## ([n] + n × 3 bytes, NetCodec.ANIM_WIRE_BYTES). VERSION_ONLINE en SNAPSHOT_CODEC_VERSION blijven 2; oude decoders
-## stoppen na mp_seats en negeren hem. Alleen met MP-stoelen. Plafond per snapshot:
+## stoppen na mp_seats en negeren hem. Alleen met MP-stoelen. Plafond per snapshot (incl. de skill-acts, die in dezelfde
+## act-byte zitten; elke snapshot, geen change-only sending):
 const SNAPSHOT_ANIM_TAIL_MAX_BYTES := 1 + 3 * MAX_PLAYERS
+## MP-staarten samen: mp_seats-blok ([n] + n x 3, fase 5b-2) + anim-staart. Alleen in snapshot_payload_bytes(…, true).
+const SNAPSHOT_MP_SEATS_MAX_BYTES := 1 + 3 * MAX_PLAYERS
+const SNAPSHOT_MP_TAILS_MAX_BYTES := SNAPSHOT_MP_SEATS_MAX_BYTES + SNAPSHOT_ANIM_TAIL_MAX_BYTES
 
 const JOIN_TIMEOUT_SEC := 5.0
 const JOIN_TICK_CAP_SEC := 0.1
@@ -428,7 +432,9 @@ static func parse_announce(raw: PackedByteArray) -> Dictionary:
 	}
 
 
-static func snapshot_payload_bytes(codec_version: int = SNAPSHOT_CODEC_VERSION) -> int:
+## mp_tails = true: reken de MP-staarten mee (mp_seats + anim-staart, +26 bytes). De standaard (false) blijft de
+## solo/LAN-schatting (218 bytes) waar bestaande tests op staan.
+static func snapshot_payload_bytes(codec_version: int = SNAPSHOT_CODEC_VERSION, mp_tails := false) -> int:
 	var enemy_sz := SNAPSHOT_ENEMY_BYTES_V0
 	if codec_version >= 2:
 		enemy_sz = SNAPSHOT_ENEMY_BYTES_V2
@@ -438,12 +444,15 @@ static func snapshot_payload_bytes(codec_version: int = SNAPSHOT_CODEC_VERSION) 
 	if codec_version <= 0:
 		return base
 	# T4b: zone_count-byte (records alleen wanneer er zones zijn; bandbreedte-schatting = leeg).
-	return base + 1
+	var total := base + 1
+	if mp_tails:
+		total += SNAPSHOT_MP_TAILS_MAX_BYTES
+	return total
 
 
 ## Bytes per seconde die de host uitzendt als elk snapshot een eigen datagram is.
-static func host_uplink_bytes_per_sec() -> int:
-	return (snapshot_payload_bytes() + UDP_OVERHEAD_BYTES) * SNAPSHOT_HZ * MAX_REMOTE
+static func host_uplink_bytes_per_sec(mp_tails := false) -> int:
+	return (snapshot_payload_bytes(SNAPSHOT_CODEC_VERSION, mp_tails) + UDP_OVERHEAD_BYTES) * SNAPSHOT_HZ * MAX_REMOTE
 
 
 static func host_input_bytes_per_sec() -> int:

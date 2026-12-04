@@ -14,6 +14,7 @@ const Codec := preload("res://scripts/net/net_codec.gd")
 const Protocol := preload("res://scripts/net/net_protocol.gd")
 const RelayPeerC := preload("res://scripts/net/relay_peer.gd")
 const MpClassDataC := preload("res://scripts/mp/mp_class_data.gd")
+const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
 const MpSessionC := preload("res://scripts/mp/mp_session.gd")
 const BuilderC := preload("res://scripts/mp/mp_party_builder.gd")
 const SomData := preload("res://scripts/data/som_data.gd")
@@ -98,6 +99,8 @@ func _run() -> void:
 	_host_loop_tests()
 	for cls in CLASSES:
 		_guest_tail_tests(cls)
+	for cls in CLASSES:
+		_skill_act_tests(cls)
 	_wire_roundtrip_tests()
 	_old_host_tests()
 	_alloc_tests()
@@ -249,9 +252,16 @@ func _codec_field_tests() -> void:
 	check("bits: st = charge | guard 4 | channel 8 | hurt<<4 | guard_hit 128",
 			Codec.pack_anim_bytes(_anim_row(0, 0, 0, 2, true, true, 5, true)).y == (2 | 4 | 8 | (5 << 4) | 128))
 	check("volgnummers lopen rond (seq 17 -> 1, hurt 9 -> 1)", Codec.pack_anim_bytes(_anim_row(0, 1, 17, 0, false, false, 9)) == Vector2i(1 | (1 << 4), 1 << 4))
-	check("onbekende soort (6..15) leest als geen actie", int(Codec.unpack_anim_bytes(0, 0x37, 0)["kind"]) == Codec.ANIM_ACT_NONE
+	check("onbekende soort (11..15) leest als geen actie", int(Codec.unpack_anim_bytes(0, 0x3B, 0)["kind"]) == Codec.ANIM_ACT_NONE
 			and int(Codec.unpack_anim_bytes(0, 0x0F, 0)["kind"]) == Codec.ANIM_ACT_NONE)
-	check("ongeldige soort bij pack -> geen actie", Codec.pack_anim_bytes(_anim_row(0, 12, 0)).x & 0x0F == 0)
+	check("ongeldige soort bij pack -> geen actie", Codec.pack_anim_bytes(_anim_row(0, 12, 0)).x & 0x0F == 0
+			and Codec.pack_anim_bytes(_anim_row(0, Codec.ANIM_ACT_MAX + 1, 0)).x & 0x0F == 0)
+	var skill_map_ok := Codec.ANIM_ACT_MAX == 10 and Codec.anim_kind_for_skill(0) == Codec.ANIM_ACT_NONE and Codec.anim_kind_for_skill(6) == Codec.ANIM_ACT_NONE
+	for idx in range(1, 6):
+		skill_map_ok = skill_map_ok and Codec.anim_kind_for_skill(idx) == 5 + idx and Codec.anim_skill_idx(5 + idx) == idx
+	for k in range(0, 6):
+		skill_map_ok = skill_map_ok and Codec.anim_skill_idx(k) == 0
+	check("skill-act: soort 6..10 = skillpositie 1..5 (0 extra bytes), 0/6+ en slag-soorten = geen skill", skill_map_ok)
 	check("charge geklemd op 0..3", Codec.pack_anim_bytes(_anim_row(0, 0, 0, 9)).y & 3 == 3)
 	# volledige snapshot met staart (expliciete parameter én de host-route via mp_seats-rij "anim")
 	var anim := [_anim_row(0, 1, 3, 0, false, false, 2), _anim_row(1, 4, 15, 3, true, false, 7, true),
@@ -281,10 +291,37 @@ func _codec_field_tests() -> void:
 	var raw_plain := Codec.pack_snapshot(77, _players(4), _enemies(3), _zones(2), [], _mp_rows(4))
 	check("zonder anim: pre-9c bytes (geen staart)", raw_plain.size() == raw.size() - (1 + 4 * Codec.ANIM_WIRE_BYTES)
 			and raw.slice(0, raw_plain.size()) == raw_plain and not Codec.unpack_snapshot(raw_plain).has("anim_seats"))
-	# afgekapte staart: geen crash, alleen volledige records
+	# afgekapte staart: alles-of-niets (geen half beeld); de rest van de snapshot blijft intact
 	var cut := raw.slice(0, raw.size() - 2)
 	var dc := Codec.unpack_snapshot(cut)
-	check("afgekapt: 3 volledige anim-records, rest genegeerd", (dc.get("anim_seats", []) as Array).size() == 3 and dc.get("players") == d.get("players"))
+	check("afgekapt (-2 bytes): geen anim_seats-sleutel (alles-of-niets), rest intact", not dc.has("anim_seats") and dc.get("players") == d.get("players")
+			and dc.get("mp_seats") == d.get("mp_seats"))
+	var short_ok := true
+	for cut_n in range(1, 1 + 4 * Codec.ANIM_WIRE_BYTES):
+		var dd := Codec.unpack_snapshot(raw.slice(0, raw.size() - cut_n))
+		short_ok = short_ok and not dd.has("anim_seats") and dd.get("mp_seats") == d.get("mp_seats")
+	check("afgekapt met 1..%d bytes: nooit een anim_seats die korter is dan n" % (4 * Codec.ANIM_WIRE_BYTES), short_ok)
+	var n_only := raw.slice(0, raw_plain.size() + 1)
+	check("alleen de n-byte (n = 4, geen records): geen anim_seats", not Codec.unpack_snapshot(n_only).has("anim_seats"))
+	var trail := raw.duplicate()
+	trail.append_array(PackedByteArray([9, 9, 9]))
+	check("volledige staart + extra bytes erachter (latere uitbreiding): anim_seats volledig", (Codec.unpack_snapshot(trail).get("anim_seats", []) as Array).size() == 4)
+	var bad_n := raw_plain.duplicate()
+	bad_n.append_array(PackedByteArray([5, 0, 1, 0, 1, 1, 0, 2, 1, 0, 3, 1, 0, 0, 0, 0]))
+	check("n > MAX_PLAYERS (5): ongeldig, geen anim_seats", not Codec.unpack_snapshot(bad_n).has("anim_seats"))
+	# ongeldige slot: rij overslaan (pack klemt/zendt nooit zo'n rij; decoder is robuust tegen een kapotte host)
+	var bad_slot := raw_plain.duplicate()
+	bad_slot.append_array(PackedByteArray([3, 0, 1 | (1 << 4), 0, 7, 2 | (2 << 4), 0, 255, 3, 0]))
+	var ds := Codec.unpack_snapshot(bad_slot)
+	var slots: Array = []
+	for r in ds.get("anim_seats", []):
+		slots.append(int(r["slot"]))
+	check("decoder: slot 7 en 255 overgeslagen, slot 0 behouden (%s)" % str(slots), ds.has("anim_seats") and slots == [0])
+	var pk := Codec.pack_snapshot(1, [], [], [], [], [], [_anim_row(9, 1, 1), _anim_row(-3, 1, 1), _anim_row(2, 1, 1)])
+	var pks: Array = []
+	for r in Codec.unpack_snapshot(pk).get("anim_seats", []):
+		pks.append(int(r["slot"]))
+	check("pack: ongeldige slots niet verzonden (%s)" % str(pks), pks == [2])
 	var cut_mp := raw_plain.slice(0, raw_plain.size() - 1)
 	check("afgekapt mp_seats-blok: geen anim-staart gelezen", not Codec.unpack_snapshot(cut_mp).has("anim_seats"))
 
@@ -362,7 +399,22 @@ func _codec_budget_tests() -> void:
 	check("budget: staart kost %d B/s per gast op %d Hz (<= 300)" % [bps, Protocol.SNAPSHOT_HZ], bps <= 300)
 	check("budget: meer dan 4 rijen wordt geklemd op MAX_PLAYERS", Codec.pack_snapshot(1, [], [], [], [], [], anim + anim).size()
 			== Codec.pack_snapshot(1, [], [], [], [], [], anim).size())
-	check("budget: snapshot_payload_bytes (bandbreedte-schatting) ongewijzigd", Protocol.snapshot_payload_bytes() == 5 + 44 + 168 + 1)
+	check("budget: snapshot_payload_bytes() standaard (solo/LAN, 218 B waar bestaande tests op staan) ongewijzigd", Protocol.snapshot_payload_bytes() == 5 + 44 + 168 + 1)
+	var with_tails := Protocol.snapshot_payload_bytes(Protocol.SNAPSHOT_CODEC_VERSION, true)
+	check("budget: snapshot_payload_bytes(mp_tails) = %d = 218 + mp_seats 13 + anim-staart 13" % with_tails,
+			with_tails == 218 + Protocol.SNAPSHOT_MP_SEATS_MAX_BYTES + Protocol.SNAPSHOT_ANIM_TAIL_MAX_BYTES and with_tails == 244
+			and Protocol.SNAPSHOT_MP_TAILS_MAX_BYTES == 26)
+	# elke MP-snapshot (vol: 4 stoelen, 8 vijanden, alle skill-acts) valt binnen de schatting mét staart
+	var skill_anim: Array = []
+	for i in 4:
+		skill_anim.append(_anim_row(i, Codec.ANIM_ACT_SKILL_5, 15, 3, true, true, 7, true))
+	var skill_full := Codec.pack_snapshot(901, _players(4), _enemies(8), [], [], _mp_rows(4), skill_anim)
+	var skill_tail := skill_full.size() - Codec.pack_snapshot(901, _players(4), _enemies(8), [], [], _mp_rows(4)).size()
+	check("budget: 4 skill-acts kosten %d bytes (= max %d, geen extra byte voor de skill)" % [skill_tail, Protocol.SNAPSHOT_ANIM_TAIL_MAX_BYTES],
+			skill_tail == Protocol.SNAPSHOT_ANIM_TAIL_MAX_BYTES and skill_full.size() <= with_tails + 1 + 7 * 4)
+	check("budget: uplink met MP-staarten %d B/s" % Protocol.host_uplink_bytes_per_sec(true),
+			Protocol.host_uplink_bytes_per_sec(true) == (244 + Protocol.UDP_OVERHEAD_BYTES) * Protocol.SNAPSHOT_HZ * Protocol.MAX_REMOTE
+			and Protocol.host_uplink_bytes_per_sec() == 15960 and Protocol.host_uplink_bytes_per_sec(true) < 16 * 1024 + 2048)
 
 
 # ------------------------------------------------------------------------------------------------- opbouw arena
@@ -612,6 +664,153 @@ func _host_loop_tests() -> void:
 	arena._pd_tick()
 	check("lussen: liggend -> geen guard-lus", _anim(av, arena.PD_LOOP_GUARD) == null and _anim(av, "SomKO") != null)
 	_drop(pack)
+
+
+# ------------------------------------------------------------------------------------------------- skill-act in de staart
+
+
+func _skill_act_tests(cls: String) -> void:
+	var tag := "skill-act/%s" % cls
+	var ids: Array = []
+	for sk in MpClassDataC.skills(cls):
+		ids.append(str(sk.get("id", "")))
+	# host: elke cast zet de skill-act (soort 5 + idx, volgnummer loopt op) en laat de rest van de staart staan
+	var hp := _boot(true, "mage" if cls == "warrior" else "warrior", cls)
+	var host: SomArena = hp["arena"]
+	var hav := host._coop_body(1) as CoopAvatar
+	if hav == null or hav.pd == null or ids.size() < 5:
+		check("%s: opbouw" % tag, false)
+		_drop(hp)
+		return
+	_bake_all(host)
+	var hseat: Seat = hav.pd
+	var before := _tail_of(host, 1)
+	check("%s host: geen cast -> geen skill-act" % tag, int(before.get("kind", -1)) == Codec.ANIM_ACT_NONE)
+	var seq_prev := int(before.get("seq", 0))
+	var host_ok := true
+	for i in 5:
+		host._mp_fx_start(1, ids[i])
+		var t := _tail_of(host, 1, 2 + i)
+		var seq_now := int(t.get("seq", -1))
+		host_ok = host_ok and int(t.get("kind", -1)) == 6 + i and Codec.anim_skill_idx(int(t["kind"])) == i + 1 and seq_now == (seq_prev + 1) % 16
+		seq_prev = seq_now
+	check("%s host: _mp_fx_start(%s) -> soort 6..10, volgnummer +1 per cast" % [tag, str(ids)], host_ok)
+	var one := host.coop_encode_snapshot(9)
+	check("%s host: snapshot met skill-act <= relay-payload en staart <= 13 B" % tag, one.size() < RelayPeerC.MAX_PAYLOAD_BYTES
+			and one.size() < Protocol.MAX_PACKET_BYTES)
+	# echte cast via mp_cast (host-pad zoals in het spel): meter/MP vol, daarna staat de act er
+	var st: Dictionary = host._mp_st(1)
+	st["meter_ticks"] = MpSkillRulesC.METER_FULL_TICKS
+	st["spell_cd"] = 0
+	var hero := host._mp_hero(1)
+	hero["mp"] = 999
+	var seq0 := int(_tail_of(host, 1, 20).get("seq", 0))
+	var cast_ok := false
+	var cast_id := ""
+	for id in ids:
+		st["meter_ticks"] = MpSkillRulesC.METER_FULL_TICKS
+		st["spell_cd"] = 0
+		var before_casts := int(host.mp_cast_count.get(1, 0))
+		host.mp_cast(1, id)
+		if int(host.mp_cast_count.get(1, 0)) > before_casts:
+			cast_ok = true
+			cast_id = id
+			break
+	var tc := _tail_of(host, 1, 21)
+	# zonder vijand in de run slaagt alleen een zelf-buff echt (Warrior: Bulwark); de rest is al via _mp_fx_start gedekt
+	if cls == "warrior":
+		check("%s host: echte mp_cast(%s) zet de skill-act + guard-bit in de staart" % [tag, cast_id], cast_ok and int(tc.get("kind", -1)) == 5 + host._mp_skill_idx(1, cast_id)
+				and int(tc.get("seq", -1)) == (seq0 + 1) % 16 and cast_id == "bolwerk" and bool(tc.get("guard", false)))
+	_drop(hp)
+	# gast: speelt de lichaamsanimatie uit de staart, één keer (de FX-nibble in dezelfde snapshot speelt hem niet óók)
+	var gp := _boot(false, "mage" if cls == "warrior" else "warrior", cls)
+	var arena: SomArena = gp["arena"]
+	var av := arena._coop_body(1) as CoopAvatar
+	if av == null or av.pd == null:
+		check("%s gast: opbouw" % tag, false)
+		_drop(gp)
+		return
+	_bake_all(arena)
+	var seat: Seat = av.pd
+	var pos := Vector2(200, 200)
+	arena.apply_coop_snapshot(_snap([_row(1, pos, Vector2i.DOWN, 150)], [_wire_row(1, Codec.ANIM_ACT_NONE, 3)]))
+	var seq := 3
+	var seen: Dictionary = {}
+	var guest_ok := true
+	var once_ok := true
+	var fx0: int = arena.mp_fx_log.size()
+	for i in 5:
+		_clear_poses(av)
+		seq = (seq + 1) % 16
+		var plays := arena.pd_skill_plays
+		var ta := arena.pd_tail_acts
+		arena.apply_coop_snapshot(_snap([_row(1, pos, DIRS[i % 4], 150, 0, i + 1)], [_wire_row(1, 6 + i, seq, 0, false, false, 0)]))
+		var want_anim := Seat.skill_anim(ids[i])
+		var sa := _anim(av, "SomSkillAnim") as SomFx.Anim
+		var want := seat.tex(want_anim)
+		seen[want_anim] = true
+		guest_ok = guest_ok and sa != null and want != null and sa.texture == want and arena.pd_tail_acts == ta + 1
+		once_ok = once_ok and arena.pd_skill_plays == plays + 1
+	check("%s gast: skill-act -> SomSkillAnim met de skill-sheet (%s)" % [tag, str(seen.keys())], guest_ok)
+	check("%s gast: lichaamsanimatie 1x per cast (staart + FX-nibble dubbelen niet), FX-flank blijft draaien" % tag,
+			once_ok and arena.mp_fx_log.size() > fx0)
+	# zelfde act-byte: geen herstart; busy (lopende slag) wordt niet onderbroken
+	_clear_poses(av)
+	var again := arena.pd_skill_plays
+	arena.apply_coop_snapshot(_snap([_row(1, pos, Vector2i.DOWN, 150, 0, 5)], [_wire_row(1, 10, seq, 0, false, false, 0)]))
+	check("%s gast: zelfde skill-byte -> geen herstart" % tag, arena.pd_skill_plays == again and _anim(av, "SomSkillAnim") == null)
+	seq = (seq + 1) % 16
+	arena._swing(str(arena._coop_slots[1]), av, 1.0, SomChainData.STEP_HIT1)
+	arena.apply_coop_snapshot(_snap([_row(1, pos, Vector2i.DOWN, 150, 0, 4)], [_wire_row(1, 9, seq, 0, false, false, 0)]))
+	check("%s gast: skill tijdens een lopende slag onderbreekt die niet" % tag, _anim(av, "SomSkillAnim") == null and _anim(av, "SomAttackAnim") != null
+			and not (_anim(av, "SomAttackAnim") as SomFx.Anim).hit_done)
+	# nieuw volgnummer = precies één keer afspelen, ook als hetzelfde pakket nog eens binnenkomt
+	_clear_poses(av)
+	seq = (seq + 1) % 16
+	var plays2 := arena.pd_skill_plays
+	arena.apply_coop_snapshot(_snap([_row(1, pos, Vector2i.DOWN, 150)], [_wire_row(1, 6, seq, 0, false, false, 0)]))
+	arena.apply_coop_snapshot(_snap([_row(1, pos, Vector2i.DOWN, 150)], [_wire_row(1, 6, seq, 0, false, false, 0)]))
+	check("%s gast: skill-act speelt precies 1x per nieuw volgnummer (herhaald pakket = geen tweede keer)" % tag, arena.pd_skill_plays == plays2 + 1)
+	if cls == "warrior":
+		_bolwerk_guest_tests(arena, av, seat, ids, pos, (seq + 1) % 16)
+	_drop(gp)
+	# oude host (geen staart): de FX-nibble speelt de lichaamsanimatie nog (9b)
+	var op := _boot(false, "mage" if cls == "warrior" else "warrior", cls)
+	var oa: SomArena = op["arena"]
+	var oav := oa._coop_body(1) as CoopAvatar
+	if oav != null and oav.pd != null:
+		_bake_all(oa)
+		oa.apply_coop_snapshot({"players": [_row(1, pos, Vector2i.DOWN, 150)], "mp_seats": []})
+		_clear_poses(oav)
+		var p0 := oa.pd_skill_plays
+		oa.apply_coop_snapshot({"players": [_row(1, pos, Vector2i.DOWN, 150, 0, 2)], "mp_seats": []})
+		check("%s oude host (geen staart): FX-nibble speelt de lichaamsanimatie (9b-gedrag)" % tag, oa.pd_skill_plays == p0 + 1 and _anim(oav, "SomSkillAnim") != null
+				and not oa._pd_tail_live)
+	_drop(op)
+
+
+## Bolwerk (Warrior): skill-act 'guard' speelt als eenmalige inzet; de guard-lus komt uit de guard-bit en neemt het over.
+func _bolwerk_guest_tests(arena: SomArena, av: CoopAvatar, seat: Seat, ids: Array, pos: Vector2, seq: int) -> void:
+	var idx := ids.find("bolwerk") + 1
+	if idx <= 0:
+		check("skill-act/warrior: bolwerk staat in de klasse-lijst", false)
+		return
+	_clear_poses(av)
+	arena.apply_coop_snapshot(_snap([_row(1, pos, Vector2i.RIGHT, 150, 0, idx)], [_wire_row(1, 5 + idx, seq, 0, true, false, 0)]))
+	var sa := _anim(av, "SomSkillAnim") as SomFx.Anim
+	arena._pd_tick()
+	var g := _anim(av, arena.PD_LOOP_GUARD) as SomFx.Anim
+	check("bolwerk gast: skill-act = guard-sheet (SomSkillAnim), guard-lus bestaat maar wacht verborgen", sa != null and sa.texture == seat.tex("guard")
+			and g != null and g.loop and not g.visible)
+	_clear_poses_except(av, arena.PD_LOOP_GUARD)
+	arena._pd_tick()
+	var gf := int(Look.FRAMES["guard"]["frames"])
+	check("bolwerk gast: na de inzet draait de guard-lus (rij rechts, vanaf loop_from) zolang de guard-bit staat",
+			g != null and is_instance_valid(g) and g.visible and g.texture == seat.tex("guard") and int(g.seq[0]) == 2 * gf + int(Look.FRAMES["guard"]["loop_from"]))
+	arena.apply_coop_snapshot(_snap([_row(1, pos, Vector2i.RIGHT, 150)], [_wire_row(1, 5 + idx, seq, 0, false, false, 0)]))
+	arena._pd_tick()
+	check("bolwerk gast: guard-bit uit -> lus weg", _anim(av, arena.PD_LOOP_GUARD) == null and av.sprite.visible)
+
 
 
 func _clear_poses_except(n: Node, keep: String) -> void:
