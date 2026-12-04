@@ -43,6 +43,10 @@ const COLO_BOARD_MS := 400
 const COLO_BOARD_POS := Vector2(336, 48)
 ## Waar de speler staat om het bord te gebruiken (onder het bord, rechts van het archivarisbureau).
 const COLO_POINT := Vector2(340, 64)
+## TEMPORARY ASSUMPTION: bij overlap van interact-cirkels (BOARD_REACH) wint
+## het dichtstbijzijnde doel. Bij gelijke afstand geldt deze volgorde (de
+## oude first-match-keten).
+const INTERACT_TARGETS: Array[String] = ["gate", "colo", "merchant", "archivist"]
 const COLO_MODES: Array[String] = ["easy", "normal", "hard"]
 const MSG_COLO_LOCKED := "The Colosseum is locked."
 const MSG_COLO_GUEST := "The host picks the circuit."
@@ -122,6 +126,33 @@ func _tile_solid(_at: Vector2) -> bool:
 	return false
 
 
+func interact_anchor(kind: String) -> Vector2:
+	match kind:
+		"gate":
+			return GATE_POINT
+		"colo":
+			return COLO_POINT
+		"merchant":
+			return MERCHANT_POINT
+		"archivist":
+			return ARCHIVIST_POINT
+		_:
+			return Vector2.INF
+
+
+## Dichtstbijzijnde doel binnen BOARD_REACH; "" als er niets in bereik is.
+## Gelijke afstand: eerste in INTERACT_TARGETS.
+func interact_target(at: Vector2) -> String:
+	var best := ""
+	var best_d := INF
+	for kind in INTERACT_TARGETS:
+		var d := at.distance_to(interact_anchor(kind))
+		if d <= BOARD_REACH and d < best_d:
+			best = kind
+			best_d = d
+	return best
+
+
 func interact() -> void:
 	if merchant_open() or character_open():
 		return
@@ -130,22 +161,18 @@ func interact() -> void:
 		if near_board():
 			open_picker()
 		return
-	var at: Vector2 = body.position
-	if at.distance_to(GATE_POINT) <= BOARD_REACH:
-		open_picker()
-		return
-	if at.distance_to(COLO_POINT) <= BOARD_REACH:
-		open_colo_panel()
-		return
-	if at.distance_to(MERCHANT_POINT) <= BOARD_REACH:
-		if not open_merchant():
-			_last_notice_kind = "merchant"
-			show_notice(MSG_MERCHANT)
-		return
-	if at.distance_to(ARCHIVIST_POINT) <= BOARD_REACH:
-		_last_notice_kind = "archivist"
-		show_notice(MSG_ARCHIVIST)
-		return
+	match interact_target(body.position):
+		"gate":
+			open_picker()
+		"colo":
+			open_colo_panel()
+		"merchant":
+			if not open_merchant():
+				_last_notice_kind = "merchant"
+				show_notice(MSG_MERCHANT)
+		"archivist":
+			_last_notice_kind = "archivist"
+			show_notice(MSG_ARCHIVIST)
 
 
 func open_picker() -> void:
