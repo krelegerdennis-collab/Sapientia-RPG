@@ -1142,8 +1142,10 @@ func _heavy_release(id: String, n: Node2D, base_mult: float, lv: int) -> void:
 	heavy_releases += 1
 	last_heavy_level = lv
 	var mult := base_mult * SomHeavyData.damage_mult(lv)
+	# 740 ms alleen op een paper-doll-MP-stoel; solo / geen sheet = base (finisher 890 ms).
+	var pd := is_instance_valid(n) and _pd_attack_tex(n, -1, lv) != null
 	if id == active_id:
-		swing_lock = _anim_seconds_def(id, _attack_def(id, SomChainData.STEP_FINISHER))
+		swing_lock = _anim_seconds_def(id, _swing_anim_def(id, -1, lv, pd))
 	_swing(id, n, mult, -1, lv)
 
 
@@ -1215,6 +1217,23 @@ func _attack_def(id: String, step: int) -> Dictionary:
 	return SomChainData.anim_def(base, step, id)
 
 
+## Definitie voor _swing / swing_lock. Zonder paper-doll (solo, terugvalpad) identiek aan
+## _attack_def (heavy: finisher, 890 ms) — byte-gelijk aan feature/mp-split zonder 9d.
+## Alleen op een paper-doll-MP-stoel (host én gast, paperdoll=true) krijgt heavy het
+## heavy_release-tempo uit MpPaperdollLook.FRAMES (740 ms). Texture en hit_frame 4 blijven
+## die van de finisher. Lege def: ongewijzigd, _anim_seconds_def valt terug op SomData.ATTACK_MS.
+func _swing_anim_def(id: String, step: int, heavy := 0, paperdoll := false) -> Dictionary:
+	var def := _attack_def(id, SomChainData.STEP_FINISHER if heavy > 0 else step)
+	if heavy <= 0 or def.is_empty() or not paperdoll:
+		return def
+	var ms: Array = MpPaperdollLook.FRAMES.get("heavy_release", {}).get("ms", [])
+	if ms.is_empty():
+		return def
+	def = def.duplicate()
+	def["ms"] = ms.duplicate()
+	return def
+
+
 ## T26: laad de eigen hit2/finisher-sheets van held 'id' (SomChainData.STEP_SHEETS); ontbreekt er een: terugval.
 func _laad_step_sheets(id: String) -> void:
 	for step in [SomChainData.STEP_HIT2, SomChainData.STEP_FINISHER]:
@@ -1273,10 +1292,11 @@ func _swing(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
 	if not attack_texs.has(id) and (coop_mode or not _held_ids_nodig().has(id)):
 		_ensure_attack_sheets(id)
 	if attack_texs.has(id):
-		# zware slag: placeholder = de finisher-placeholder (TODO RPG ART: <held>_heavy.png)
-		var def := _attack_def(id, SomChainData.STEP_FINISHER if heavy > 0 else step)
+		# zware slag: textuur blijft de finisher-placeholder (TODO RPG ART: <held>_heavy.png).
+		# Tempo: solo/geen paper-doll = finisher 890 ms (base); paper-doll-MP = 740 ms.
+		var pd_tex := _pd_attack_tex(n, step, heavy)     # MP fase 9b: paper-doll-sheet van de stoel
+		var def := _swing_anim_def(id, step, heavy, pd_tex != null)
 		var tex: Texture2D = attack_tex_for(id, def)
-		var pd_tex := _pd_attack_tex(n, step, heavy)     # MP fase 9b: paper-doll-sheet van de stoel; timing blijft def
 		if pd_tex != null:
 			tex = pd_tex
 		if tex == null:
@@ -4910,8 +4930,10 @@ func apply_coop_snapshot(snap: Dictionary) -> void:
 	_coop_snap = snap
 	if coop_sim_host:
 		return
-	# MP fase 9c: host met anim-staart -> exacte hurt uit de staart; zonder (oude host) het 9b-gedrag (HP-daling).
-	var anim_tail := snap.has("anim_seats")
+	# MP fase 9c: host met anim-staart -> exacte hurt uit de staart; zonder (oude host) of met een lege
+	# anim_seats-lijst (gefilterde staart, [n=0]) het 9b-gedrag (HP-daling). Alleen een niet-lege staart
+	# zet de heuristiek uit.
+	var anim_tail := not (snap.get("anim_seats", []) as Array).is_empty()
 	_pd_tail_live = anim_tail
 	for row in snap.get("players", []):
 		var slot := int(row.get("slot", Protocol.NO_SLOT))
@@ -5804,7 +5826,10 @@ func _pd_pose(n: Node2D, anim: String, anim_name: String, ms := [], loop := fals
 		return null
 	if SomFx.HELD_POSES.has(anim_name):
 		_pd_clear_extra(n)
-	return SomFx.pd_anim(n, t, int(fr["hf"]), int(fr["vf"]), fr["seq"], ms if not ms.is_empty() else fr["ms"], anim_name, loop)
+	var lf := 0
+	if loop:
+		lf = maxi(0, int((MpPaperdollLook.FRAMES.get(anim, {}) as Dictionary).get("loop_from", 0)))
+	return SomFx.pd_anim(n, t, int(fr["hf"]), int(fr["vf"]), fr["seq"], ms if not ms.is_empty() else fr["ms"], anim_name, loop, lf)
 
 
 ## Ruimt de MP-only overlays (skill, heavy_charge) op vóór een held-pose; lichaam terug als er niets meer loopt.
@@ -5929,11 +5954,14 @@ func _pd_charge_stop(n: Node) -> void:
 
 ## Skill -> lichaamsanimatie (data/mp/skill_anims.json) op host en gast. Breekt nooit een lopende slag/hurt/dodge af
 ## (dan zou de treffer van die slag te vroeg vallen); puur visueel.
+## Guard/victory (FRAMES.loop_from >= 0) lopen door via Anim.loop_from (wind-up één keer, daarna de lus).
 func _pd_skill(body: Node2D, skill_id: String) -> void:
 	if _pd_of(body) == null or _pd_busy(body):
 		return
 	_pd_clear_extra(body)
-	if _pd_pose(body, MpPaperdollSeatC.skill_anim(skill_id), "SomSkillAnim") != null:
+	var anim := MpPaperdollSeatC.skill_anim(skill_id)
+	var lf := int((MpPaperdollLook.FRAMES.get(anim, {}) as Dictionary).get("loop_from", -1))
+	if _pd_pose(body, anim, "SomSkillAnim", [], lf >= 0) != null:
 		pd_skill_plays += 1
 
 
@@ -6061,7 +6089,7 @@ func _pd_guest_act(slot: int, body: Node2D, kind: int) -> void:
 		step = SomChainData.STEP_HIT2
 	elif kind == Codec.ANIM_ACT_FINISHER or heavy > 0:
 		step = SomChainData.STEP_FINISHER
-	var def := _attack_def(hid, step)
+	var def := _swing_anim_def(hid, step, heavy, true)
 	var tex := _pd_attack_tex(body, step if heavy == 0 else -1, heavy)
 	if tex == null and attack_texs.has(hid):
 		tex = attack_tex_for(hid, def)
@@ -6105,6 +6133,10 @@ func _pd_loops(slot: int, seat: MpPaperdollSeatC, b: Node2D) -> void:
 ## Eén lus-overlay aan/uit. Start nooit over een lopende slag/hurt/dodge heen (SomFx._hero_anim zou die afronden en de
 ## treffer te vroeg laten vallen); tijdens zo'n pose of een skill-anim is de lus verborgen en loopt hij daarna door.
 ## De lus begint op loop_from van MpPaperdollLook.FRAMES (guard: f1-f3; het opheffen f0 speelt niet).
+## 9c snijdt seq/ms vanaf loop_from (--mpanimtailtest pinnt seq[0] == dir * hframes + loop_from) en
+## roept SomFx.pd_anim(..., loop=true) aan zonder Anim.loop_from (default 0, wrap op het al-afgesneden
+## eerste frame). Het 9d-pad _pd_pose / _pd_skill geeft de volledige seq door plus Anim.loop_from;
+## die twee paden niet mengen.
 func _pd_loop(b: Node2D, seat: MpPaperdollSeatC, node: Node, anim: String, anim_name: String, on: bool) -> Node:
 	var a: SomFx.Anim = null
 	if node != null and is_instance_valid(node) and not node.is_queued_for_deletion() and node.get_parent() == b:

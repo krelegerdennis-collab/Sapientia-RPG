@@ -1026,6 +1026,7 @@ func _ready() -> void:
 	# MP-split fase 8e Unequip/Equip uit bij tas vol (20 soorten of stapel 99) + hint (runner-only): of godot -- --mpbaguxtest (scripts/tests/mp_bag_ux_tests.gd).
 	# MP-split fase 8f press_equip/press_unequip wacht bij uitgeschakelde knop + can_equip/equip-behoud (runner-only): of godot -- --mppressguardtest (scripts/tests/mp_press_guard_tests.gd).
 	# MP-split fase 10 Archive Gate interact-pads (RAAD-19 option B; runner-only): of godot -- --mpgatepadstest (scripts/tests/mp_gate_pads_tests.gd).
+	# MP-split P10 option A: Archive Gate HUD verborgen bij open Colosseum-/moduspaneel (runner-only): of godot -- --mpgatehudboardtest (scripts/tests/mp_gate_hud_board_tests.gd).
 	# Online-run opruimen na sessie-einde (host-pauze / titel; runner-only): of  godot -- --onlineruncleanuptest  (scripts/tests/online_run_cleanup_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# MP-split fase 11 merchant-scherm in de Archive Gate (runner-only): of  godot -- --mpmerchantshoptest  (scripts/tests/mp_merchant_shop_tests.gd).
@@ -1035,6 +1036,7 @@ func _ready() -> void:
 	# MP-split fase 9a paper-doll baker levert de MP-anims (maten, frames, hub-bake byte-identiek, cache; runner-only): of  godot -- --mppaperdoll9atest  (scripts/tests/mp_paperdoll_9a_tests.gd).
 	# MP-split fase 9b paper-doll-avatar in de run (staten -> sheet/frame/richting, host + gast, terugval, solo ongewijzigd; runner-only): of  godot -- --mppaperdoll9btest  (scripts/tests/mp_paperdoll_9b_tests.gd).
 	# MP-split fase 9c optionele anim-staart in de snapshot (round-trip, oude decoder, [n=0], oude host = 9b, budget, solo; runner-only): of  godot -- --mpanimtailtest  (scripts/tests/mp_anim_tail_tests.gd).
+	# MP-split 9d anim-timing (heavy_release 740 ms, Anim.loop_from; runner-only): of  godot -- --mpanimtimingtest  (scripts/tests/mp_anim_timing_tests.gd).
 	# SESSION_END wint van link-lost bij een trage gast (data-frame + host_left tegelijk klaar; runner-only): of  godot -- --sessionendracetest  (scripts/tests/session_end_race_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
@@ -1267,6 +1269,7 @@ func _ready() -> void:
 			["--mpbaguxtest", "res://scripts/tests/mp_bag_ux_tests.gd", "MpBagUxTest", "mpbaguxtest"],
 			["--mppressguardtest", "res://scripts/tests/mp_press_guard_tests.gd", "MpPressGuardTest", "mppressguardtest"],
 			["--mpgatepadstest", "res://scripts/tests/mp_gate_pads_tests.gd", "MpGatePadsTest", "mpgatepadstest"],
+			["--mpgatehudboardtest", "res://scripts/tests/mp_gate_hud_board_tests.gd", "MpGateHudBoardTest", "mpgatehudboardtest"],
 			["--mpdungeonmodetest", "res://scripts/tests/mp_dungeon_mode_tests.gd", "MpDungeonModeTest", "mpdungeonmodetest"],
 			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"],
 			["--sessionendracetest", "res://scripts/tests/session_end_race_tests.gd", "SessionEndRaceTest", "sessionendracetest"],
@@ -1275,7 +1278,8 @@ func _ready() -> void:
 			["--coopavatarfacingtest", "res://scripts/tests/coop_avatar_facing_tests.gd", "CoopAvatarFacingTest", "coopavatarfacingtest"],
 			["--mppaperdoll9atest", "res://scripts/tests/mp_paperdoll_9a_tests.gd", "MpPaperdoll9aTest", "mppaperdoll9atest"],
 			["--mppaperdoll9btest", "res://scripts/tests/mp_paperdoll_9b_tests.gd", "MpPaperdoll9bTest", "mppaperdoll9btest"],
-			["--mpanimtailtest", "res://scripts/tests/mp_anim_tail_tests.gd", "MpAnimTailTest", "mpanimtailtest"]]:
+			["--mpanimtailtest", "res://scripts/tests/mp_anim_tail_tests.gd", "MpAnimTailTest", "mpanimtailtest"],
+			["--mpanimtimingtest", "res://scripts/tests/mp_anim_timing_tests.gd", "MpAnimTimingTest", "mpanimtimingtest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):

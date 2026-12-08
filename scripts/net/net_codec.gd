@@ -95,7 +95,10 @@ static func unpack_input(raw: PackedByteArray) -> Dictionary:
 
 static func pack_snapshot(tick: int, players: Array, enemies: Array, zones: Array = [], roots: Array = [], mp_seats: Array = [], anim_seats: Array = []) -> PackedByteArray:
 	var buf := _pack_snapshot_version(tick, players, enemies, CODEC_VERSION, zones, roots)
-	if mp_seats.is_empty() and anim_seats.is_empty():
+	# Ongeldige slots eruit vóór de beslissing of er een staart volgt, anders blijft een [n=0]-mp_seats
+	# achter zonder anim (en _pack_anim_tail zou anders [n=0] schrijven).
+	var anim_rows := _valid_anim_rows(anim_seats if not anim_seats.is_empty() else anim_rows_of(mp_seats))
+	if mp_seats.is_empty() and anim_rows.is_empty():
 		return buf
 	# MP fase 9c: met een anim-staart komt het [n]-blok van mp_seats er altijd vóór (ook n = 0), zodat een oude
 	# decoder de anim-staart nooit als mp_seats leest.
@@ -112,7 +115,6 @@ static func pack_snapshot(tick: int, players: Array, enemies: Array, zones: Arra
 		buf[off + 1] = clampi(int(r.get("meter", 0)), 0, 255)
 		buf[off + 2] = clampi(int(r.get("spell_cd", 0)), 0, 255)
 		off += MP_SEAT_WIRE_BYTES
-	var anim_rows := anim_seats if not anim_seats.is_empty() else anim_rows_of(mp_seats)
 	if anim_rows.is_empty():
 		return buf
 	_pack_anim_tail(buf, anim_rows)
@@ -213,12 +215,21 @@ static func anim_rows_of(mp_seats: Array) -> Array:
 	return out
 
 
-static func _pack_anim_tail(buf: PackedByteArray, anim_seats: Array) -> void:
+static func _valid_anim_rows(anim_seats: Array) -> Array:
 	var rows: Array = []
 	for r in anim_seats:
+		if not r is Dictionary:
+			continue
 		var slot := int((r as Dictionary).get("slot", -1))
 		if slot >= 0 and slot < Protocol.MAX_PLAYERS and rows.size() < Protocol.MAX_PLAYERS:
 			rows.append(r)          # ongeldige slot: niet verzenden (de decoder slaat hem ook over)
+	return rows
+
+
+static func _pack_anim_tail(buf: PackedByteArray, anim_seats: Array) -> void:
+	var rows := _valid_anim_rows(anim_seats)
+	if rows.is_empty():
+		return                     # geen [n=0]: gast zou anders een lege anim_seats als staart zien
 	var off := buf.size()
 	buf.resize(off + 1 + rows.size() * ANIM_WIRE_BYTES)
 	buf[off] = rows.size()

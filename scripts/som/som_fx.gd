@@ -212,9 +212,10 @@ static func set_ko(p: Node2D, t: Texture2D, on: bool) -> void:
 
 ## MP fase 9b: paper-doll-pose (gebakken sheet, 48x48-cellen; zelfde anker als de held-poses hierboven). Alleen de
 ## MP-paper-doll-stoelen roepen dit aan (SomArena._pd_*); solo gebruikt de bestaande functies.
-static func pd_anim(p: Node2D, t: Texture2D, hf: int, vf: int, frames: Array, ms: Array, anim_name: String, loop := false) -> Anim:
+static func pd_anim(p: Node2D, t: Texture2D, hf: int, vf: int, frames: Array, ms: Array, anim_name: String, loop := false, loop_from := 0) -> Anim:
 	var a := _hero_anim(p, t, hf, vf, frames, ms, anim_name)
 	a.loop = loop
+	a.loop_from = loop_from
 	return a
 
 
@@ -593,6 +594,12 @@ class Anim extends Sprite2D:
 	var _done := false
 	## Lus (castcirkel): na het laatste frame weer van voren.
 	var loop := false
+	## Index in seq waar de lus herstart; 0 of kleiner = vanaf frame 0 (oud gedrag, solo ongewijzigd).
+	## Guard (loop_from 1): wind-up speelt één keer, daarna frames 1..eind.
+	## 9c _pd_loop (SomArena._pd_loop) gebruikt dit niet: die snijdt seq/ms al af en start
+	## pd_anim met loop_from 0, zodat de wrap op het al-afgesneden eerste frame blijft.
+	## _pd_pose / _pd_skill (9d) geven de volledige seq plus loop_from door.
+	var loop_from := 0
 	## true = SomArena stuurt de tijd via step() op de vaste 60 Hz-stap (treffer niet op frametijd).
 	var sim_driven := false
 
@@ -629,12 +636,34 @@ class Anim extends Sprite2D:
 				_hit()
 		if elapsed_ms >= total_ms():
 			if loop:
-				elapsed_ms = fmod(elapsed_ms, maxf(1.0, total_ms()))
-				index = 0
-				frame = int(seq[0])
+				_restart_loop()
 				return
 			finish_now()
 			queue_free()
+
+	## loop_from <= 0: exact het oude wrap (elapsed = fmod, index 0, geen extra advance).
+	func _restart_loop() -> void:
+		var from := 0
+		if loop_from > 0 and seq.size() > 0:
+			from = clampi(loop_from, 0, seq.size() - 1)
+		if from <= 0:
+			elapsed_ms = fmod(elapsed_ms, maxf(1.0, total_ms()))
+			index = 0
+			frame = int(seq[0])
+			return
+		var prefix := start_of(from)
+		var cycle := total_ms() - prefix
+		if cycle <= 0.0:
+			elapsed_ms = fmod(elapsed_ms, maxf(1.0, total_ms()))
+			index = 0
+			frame = int(seq[0])
+			return
+		elapsed_ms = prefix + fmod(elapsed_ms - prefix, cycle)
+		index = from
+		frame = int(seq[index])
+		while index < seq.size() - 1 and elapsed_ms >= start_of(index + 1):
+			index += 1
+			frame = int(seq[index])
 
 	func _andere_pose_actief() -> bool:
 		var p := get_parent()
