@@ -34,6 +34,11 @@ const MSG_MERCHANT := "The merchant isn't open yet."
 const MENU_BTN_SIZE := Vector2(44, 25)
 ## Onder de knoppenrij (x-marge 2). y wordt in _build_menu_button van de rij-onderkant genomen.
 const MENU_BTN_POS := Vector2(2, 22)
+## P10 HUD variant B (RAAD-19): ButtonRow + Menu in de Archive Gate naar links, zodat het 32x32 Colosseum-muurbord
+## vrij blijft als geen colo-/moduspaneel open is. De verschuiving wordt bij runtime berekend (zie _shift_gate_hud).
+## Marges in stage-px: tussen HUD-rechts en bord-links, en tussen HUD-links en de linkerrand van de viewport.
+const GATE_HUD_BOARD_MARGIN := 2.0
+const GATE_HUD_EDGE_MARGIN := 2.0
 const MSG_ARCHIVIST := "The archivist has nothing for you yet."
 const COLO_BOARD_PATH := "res://assets/sprites/mp_hub/colosseum_board.png"
 const COLO_BOARD_FRAME := Vector2i(32, 32)
@@ -104,6 +109,13 @@ var _pad_pulse_frame := 0
 var _panel_dismiss: Control
 ## Laatst toegepaste verberg-staat van _sync_panel_hud; null = nog niet toegepast.
 var _panel_hud_hide_applied: Variant = null
+## Basis-offsets (vóór verschuiving) van ButtonRow en Menu; x = offset_left, y = offset_right.
+var _gate_hud_base: Dictionary = {}
+var _gate_hud_shift := 0.0
+## TEMPORARY ASSUMPTION: past de HUD niet tussen linkerrand/touch-knoppen en het bord, dan wint "op het scherm
+## blijven" (en joystick/A/B vrij): de verschuiving wordt begrensd en er blijft bord-overlap over.
+var _gate_hud_shift_clamped := false
+var _gate_hud_shift_queued := false
 
 
 func _ready() -> void:
@@ -117,6 +129,7 @@ func _ready() -> void:
 	_build_panel_dismiss()
 	_fit_hud_touch()
 	_build_menu_button()
+	_queue_gate_hud_shift()
 	_sync_panel_hud()
 	MpHubResetC.apply_game_state()
 
@@ -437,6 +450,120 @@ func _build_menu_button() -> void:
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu_btn.add_child(lab)
 	root.add_child(_menu_btn)
+
+
+## Plant een herberekening aan het eind van het frame, zodat offsets, viewport en bord dezelfde maat hebben.
+## Meerdere aanvragen in één frame worden samengevoegd. Ook bij viewport size_changed.
+func _queue_gate_hud_shift() -> void:
+	if _gate_hud_shift_queued:
+		return
+	_gate_hud_shift_queued = true
+	_run_queued_gate_hud_shift.call_deferred()
+
+
+func _run_queued_gate_hud_shift() -> void:
+	# De canvas-transformatie van het bord (camera) is pas na het tekenen van het frame bijgewerkt.
+	_gate_hud_shift_queued = false
+	await RenderingServer.frame_post_draw
+	if is_inside_tree():
+		_shift_gate_hud()
+
+
+
+## P10 HUD variant B: verschuif ButtonRow en Menu naar links (alleen deze gate; OnlineHal ongewijzigd).
+## Doel: HUD-rechts <= bord-links - GATE_HUD_BOARD_MARGIN, maar HUD-links >= viewportrand + GATE_HUD_EDGE_MARGIN
+## en geen overlap met joystick/A/B. Geen verticale overlap met het bord, of HUD al links van het bord => verschuiving 0.
+func _shift_gate_hud() -> void:
+	if _row == null and _menu_btn == null:
+		return
+	if _gate_hud_base.is_empty():
+		for c: Control in [_row, _menu_btn]:
+			if c != null:
+				_gate_hud_base[c] = Vector2(c.offset_left, c.offset_right)
+		var vp := get_viewport()
+		if vp != null and not vp.size_changed.is_connected(_queue_gate_hud_shift):
+			vp.size_changed.connect(_queue_gate_hud_shift)
+	var shift := 0.0
+	_gate_hud_shift_clamped = false
+	var hud := _gate_hud_base_rect()
+	var board := _gate_board_screen_rect()
+	if hud.has_area() and board.has_area() and _gate_ranges_overlap(hud.position.y, hud.end.y, board.position.y, board.end.y):
+		var need := hud.end.x - (board.position.x - GATE_HUD_BOARD_MARGIN)
+		if need > 0.0:
+			var limit := _gate_hud_left_limit(hud)
+			shift = minf(need, maxf(0.0, limit))
+			_gate_hud_shift_clamped = shift < need - 0.01
+	_gate_hud_shift = shift
+	for c: Control in _gate_hud_base:
+		var base: Vector2 = _gate_hud_base[c]
+		c.offset_left = base.x - shift
+		c.offset_right = base.y - shift
+
+
+## Huidige verschuiving (stage-px naar links) en of die begrensd is.
+func gate_hud_shift() -> float:
+	return _gate_hud_shift
+
+
+func gate_hud_shift_clamped() -> bool:
+	return _gate_hud_shift_clamped
+
+
+## HUD-rechthoek (rij + Menu) in stage-coördinaten zoals zonder verschuiving.
+func _gate_hud_base_rect() -> Rect2:
+	var acc := Rect2()
+	var any := false
+	for c: Control in _gate_hud_base:
+		var base: Vector2 = _gate_hud_base[c]
+		var cur := c.get_global_rect()
+		var parent := c.get_parent() as Control
+		var pr := parent.get_global_rect() if parent != null else get_viewport().get_visible_rect()
+		var left := pr.position.x + pr.size.x * c.anchor_left + base.x
+		var right := pr.position.x + pr.size.x * c.anchor_right + base.y
+		var r := Rect2(left, cur.position.y, right - left, cur.size.y)
+		acc = r if not any else acc.merge(r)
+		any = true
+	return acc
+
+
+## Hoeveel de HUD naar links mag: tot linkerrand + marge, en tot rechts van joystick/A/B als die verticaal overlappen.
+func _gate_hud_left_limit(hud: Rect2) -> float:
+	var vp := get_viewport().get_visible_rect()
+	# Notch/safe area links: zelfde API als de Menu-knop (_build_menu_button gebruikt UiTouch.insets(...).z rechts).
+	var ins := UiTouch.insets(get_viewport())
+	var min_left := vp.position.x + ins.x + GATE_HUD_EDGE_MARGIN
+	var touch := get_node_or_null("TouchControls/Control") as Control
+	if touch != null and touch.has_method("button_rects"):
+		var xf := touch.get_global_transform_with_canvas()
+		for tr in touch.button_rects():
+			var r: Rect2 = tr
+			var sr := Rect2(xf * r.position, r.size * xf.get_scale())
+			if _gate_ranges_overlap(hud.position.y, hud.end.y, sr.position.y, sr.end.y) and sr.position.x < hud.end.x:
+				min_left = maxf(min_left, sr.end.x + GATE_HUD_EDGE_MARGIN)
+	return hud.position.x - min_left
+
+
+func _gate_ranges_overlap(a0: float, a1: float, b0: float, b1: float) -> bool:
+	return a0 < b1 and b0 < a1
+
+
+## Het Colosseum-muurbord in stage-coördinaten (canvas-transformatie inclusief camera).
+func _gate_board_screen_rect() -> Rect2:
+	var s := _colo_board
+	if s == null or not is_instance_valid(s):
+		s = get_node_or_null("Objects/colosseum_board") as Sprite2D
+	if s == null:
+		return Rect2()
+	var r := s.get_rect()
+	var xf := s.get_global_transform_with_canvas()
+	var pts := [xf * r.position, xf * (r.position + Vector2(r.size.x, 0.0)),
+			xf * (r.position + Vector2(0.0, r.size.y)), xf * r.end]
+	var mn: Vector2 = pts[0]
+	var mx: Vector2 = pts[0]
+	for p in pts:
+		mn = Vector2(minf(mn.x, p.x), minf(mn.y, p.y))
+		mx = Vector2(maxf(mx.x, p.x), maxf(mx.y, p.y))
+	return Rect2(mn, mx - mn)
 
 
 ## Alleen zichtbaar als er een eigen personage in de lobby is (zelfde voorwaarde als open_character), niet tijdens een scherm.
