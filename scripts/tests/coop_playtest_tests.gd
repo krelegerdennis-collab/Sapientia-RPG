@@ -394,14 +394,16 @@ func _spawn_guest(code: String, via: String) -> void:
 	_cmds.clear()
 	_last_guest = {}
 	# Eigen user:// voor de gast: Linux/macOS via XDG_DATA_HOME, Windows via %APPDATA%
-	# (Godot legt user:// daar onder %APPDATA%\Godot\app_userdata\). Beide zetten, zodat host en gast
-	# op geen enkel platform user:// delen. --coophooktest erft deze _spawn_guest (extends).
+	# (Godot legt user:// daar onder %APPDATA%\Godot\app_userdata\). APPDATA alleen op Windows zetten en
+	# terugzetten, zodat host en gast op geen enkel platform user:// delen. --coophooktest erft deze _spawn_guest (extends).
+	var windows := OS.get_name() == "Windows"
 	var xdg_before := OS.get_environment("XDG_DATA_HOME")
-	var appdata_before := OS.get_environment("APPDATA")
+	var appdata_before := OS.get_environment("APPDATA") if windows else ""
 	var guest_home := _dir.path_join("guest_xdg_%s" % via)
 	DirAccess.make_dir_recursive_absolute(guest_home)
 	OS.set_environment("XDG_DATA_HOME", guest_home)
-	OS.set_environment("APPDATA", guest_home)
+	if windows:
+		OS.set_environment("APPDATA", guest_home)
 	var args := PackedStringArray([
 		"--headless", "--path", ProjectSettings.globalize_path("res://"), "--",
 		"--coopplaytestgast", "--relay=%s" % _url, "--code=%s" % code,
@@ -412,10 +414,11 @@ func _spawn_guest(code: String, via: String) -> void:
 		OS.unset_environment("XDG_DATA_HOME")
 	else:
 		OS.set_environment("XDG_DATA_HOME", xdg_before)
-	if appdata_before == "":
-		OS.unset_environment("APPDATA")
-	else:
-		OS.set_environment("APPDATA", appdata_before)
+	if windows:
+		if appdata_before == "":
+			OS.unset_environment("APPDATA")
+		else:
+			OS.set_environment("APPDATA", appdata_before)
 	check("gast-proces gestart (%s)" % via, _guest_pid > 0)
 
 
