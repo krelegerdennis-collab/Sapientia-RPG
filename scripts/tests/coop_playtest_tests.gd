@@ -68,6 +68,15 @@ func _frames(n: int) -> void:
 		await get_tree().process_frame
 
 
+## Wacht (per frame) tot het verwachte resultaat er is, met STEP als maximum. Bij een timeout een duidelijke
+## INFO-regel; de check die erna komt beoordeelt het resultaat en geeft dan FAIL (geen dubbele FAIL).
+func _wait_for(what: String, pred: Callable, seconds: float = STEP) -> bool:
+	var ok := await wait_until(pred, seconds)
+	if not ok:
+		print("INFO  timeout na %.0f s wachten op: %s" % [seconds, what])
+	return ok
+
+
 func _run() -> void:
 	_dir = ProjectSettings.globalize_path("user://coopplaytest")
 	DirAccess.make_dir_recursive_absolute(_dir)
@@ -98,11 +107,11 @@ func _unit_checks() -> void:
 	# LAN-route: na hand-off overleeft de lobby het vrijgeven van het lobby-scherm.
 	var screen := LobbyScreen.new()
 	add_child(screen)
-	await _frames(2)
+	await _wait_for("lobby-scherm heeft zijn lobby aangemaakt", func() -> bool: return screen.lobby != null)
 	var lob := screen.lobby
 	screen._persist_net_nodes()
 	screen.queue_free()
-	await _frames(2)
+	await _wait_for("lobby-scherm is vrijgegeven", func() -> bool: return not is_instance_valid(screen))
 	check("lobby-scherm: na hand-off blijft de lobby bij GameState", is_instance_valid(lob) and GameState.coop_lobby() == lob and lob.get_parent() == GameState)
 	GameState.coop_clear_lobby_refs()
 	if is_instance_valid(lob):
@@ -111,7 +120,7 @@ func _unit_checks() -> void:
 	var disc: Node = GameState.get_node_or_null("CoopDiscovery")
 	if disc != null:
 		disc.queue_free()
-	await _frames(2)
+		await _wait_for("CoopDiscovery is vrijgegeven", func() -> bool: return not is_instance_valid(disc))
 	# Verse installatie (APK met title.tscn): geen M1-profiel. Online maakt er een, met geldige v2-HELLO.
 	var store := Profile.new()
 	var had := store.has_slot(0)
@@ -128,7 +137,10 @@ func _playtest() -> void:
 	if not store.has_slot(0):
 		store.create_slot(0, "Host", "priest")
 	get_tree().change_scene_to_file(HAL_SCENE)
-	await _frames(4)
+	await _wait_for("online hal is geladen met het code-scherm", func() -> bool:
+		var h := _hal()
+		return h != null and h.find_child("CodeScreen", true, false) != null
+	)
 	var hal := _hal()
 	check("host: online hal is de hoofdscène", hal != null)
 	if hal == null:
@@ -237,8 +249,10 @@ func _playtest() -> void:
 	, 20.0)
 	check("ronde C: gast weer in de hal", again)
 	(hal.button_named("LeaveButton") as Button).pressed.emit()
-	await _frames(2)
-	check("hal: host Verlaten -> Host/Join-menu, kamer dicht", _menu_open(hal) and hal.lobby == null)
+	var host_left := await _wait_for("host Verlaten -> Host/Join-menu, kamer dicht", func() -> bool:
+		return is_instance_valid(hal) and _menu_open(hal) and hal.lobby == null
+	)
+	check("hal: host Verlaten -> Host/Join-menu, kamer dicht", host_left)
 	var guest_told := await wait_until(func() -> bool:
 		var g := _guest()
 		return not bool(g.get("folded", true)) and str(g.get("message", "")) != "" and int(g.get("phase", -1)) == LanLobby.Phase.IDLE
@@ -380,14 +394,16 @@ func _spawn_guest(code: String, via: String) -> void:
 	_cmds.clear()
 	_last_guest = {}
 	# Eigen user:// voor de gast: Linux/macOS via XDG_DATA_HOME, Windows via %APPDATA%
-	# (Godot legt user:// daar onder %APPDATA%\Godot\app_userdata\). Beide zetten, zodat host en gast
-	# op geen enkel platform user:// delen. --coophooktest erft deze _spawn_guest (extends).
+	# (Godot legt user:// daar onder %APPDATA%\Godot\app_userdata\). APPDATA alleen op Windows zetten en
+	# terugzetten, zodat host en gast op geen enkel platform user:// delen. --coophooktest erft deze _spawn_guest (extends).
+	var windows := OS.get_name() == "Windows"
 	var xdg_before := OS.get_environment("XDG_DATA_HOME")
-	var appdata_before := OS.get_environment("APPDATA")
+	var appdata_before := OS.get_environment("APPDATA") if windows else ""
 	var guest_home := _dir.path_join("guest_xdg_%s" % via)
 	DirAccess.make_dir_recursive_absolute(guest_home)
 	OS.set_environment("XDG_DATA_HOME", guest_home)
-	OS.set_environment("APPDATA", guest_home)
+	if windows:
+		OS.set_environment("APPDATA", guest_home)
 	var args := PackedStringArray([
 		"--headless", "--path", ProjectSettings.globalize_path("res://"), "--",
 		"--coopplaytestgast", "--relay=%s" % _url, "--code=%s" % code,
@@ -398,10 +414,11 @@ func _spawn_guest(code: String, via: String) -> void:
 		OS.unset_environment("XDG_DATA_HOME")
 	else:
 		OS.set_environment("XDG_DATA_HOME", xdg_before)
-	if appdata_before == "":
-		OS.unset_environment("APPDATA")
-	else:
-		OS.set_environment("APPDATA", appdata_before)
+	if windows:
+		if appdata_before == "":
+			OS.unset_environment("APPDATA")
+		else:
+			OS.set_environment("APPDATA", appdata_before)
 	check("gast-proces gestart (%s)" % via, _guest_pid > 0)
 
 
