@@ -48,7 +48,8 @@ jobs:
                 mpgateinteracttest, mpgatepadstest, mphosttest, mpmerchantshoptest, mppaperdoll9atest, mppaperdoll9btest,
                 mppartytest, mppressguardtest, mpquicknitstest, mpquickswaptest, mprewardtest, mpringhidetest,
                 mpskillfxtimingtest, mpskilliconstest, mpsolobaselinetest, mpstoretest, mpswitchtest,
-                onlineruncleanuptest, sessionendracetest, sessionstopdraintest, sessionstopframetest]
+                onlineruncleanuptest, sessionendracetest, sessionstopdraintest, sessionstopframetest,
+                playerstatefacadetest, worldstatefacadetest]
     steps:
       - uses: actions/checkout@v4
 
