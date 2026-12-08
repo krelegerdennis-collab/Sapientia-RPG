@@ -34,6 +34,10 @@ const MSG_MERCHANT := "The merchant isn't open yet."
 const MENU_BTN_SIZE := Vector2(44, 25)
 ## Onder de knoppenrij (x-marge 2). y wordt in _build_menu_button van de rij-onderkant genomen.
 const MENU_BTN_POS := Vector2(2, 22)
+## P10 HUD variant B (RAAD-19): ButtonRow + Menu in de Archive Gate naar links, zodat het 32x32 Colosseum-muurbord
+## vrij blijft als geen colo-/moduspaneel open is. Berekend voor 20:9 (breedste van 16:9/19.5:9/20:9):
+## HUD-rechts = W-2, bord-links = 320 + (W-384)/2 => nodig 110 + marge. TEMPORARY ASSUMPTION: vaste 112.
+const GATE_HUD_SHIFT_LEFT := 112.0
 const MSG_ARCHIVIST := "The archivist has nothing for you yet."
 const COLO_BOARD_PATH := "res://assets/sprites/mp_hub/colosseum_board.png"
 const COLO_BOARD_FRAME := Vector2i(32, 32)
@@ -117,6 +121,7 @@ func _ready() -> void:
 	_build_panel_dismiss()
 	_fit_hud_touch()
 	_build_menu_button()
+	_shift_gate_hud()
 	_sync_panel_hud()
 	MpHubResetC.apply_game_state()
 
@@ -437,6 +442,15 @@ func _build_menu_button() -> void:
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu_btn.add_child(lab)
 	root.add_child(_menu_btn)
+
+
+## P10 HUD variant B: schuif ButtonRow en Menu GATE_HUD_SHIFT_LEFT naar links (alleen deze gate; OnlineHal ongewijzigd).
+## Beide zijn TOP_RIGHT verankerd, dus de afstand tot de rechterrand groeit met dezelfde waarde op elke aspectratio.
+func _shift_gate_hud() -> void:
+	for c: Control in [_row, _menu_btn]:
+		if c != null:
+			c.offset_left -= GATE_HUD_SHIFT_LEFT
+			c.offset_right -= GATE_HUD_SHIFT_LEFT
 
 
 ## Alleen zichtbaar als er een eigen personage in de lobby is (zelfde voorwaarde als open_character), niet tijdens een scherm.
