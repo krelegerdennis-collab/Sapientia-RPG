@@ -1018,10 +1018,28 @@ func _ready() -> void:
 	# MP-split fase 7-voorbereiding (Archive Gate allow-list; runner-only): of  godot -- --mpp7preptest  (scripts/tests/mp_p7_prep_tests.gd).
 	# MP-split #624-nits (gast-wipe MSG_WIPE, guest discard, Q2-ephemera op het echte pad, SESSION_END; runner-only): of  godot -- --mpp7nitstest  (scripts/tests/mp_p7_nits_tests.gd).
 	# MP-split fase 12 PR C Colosseum-bord in de Archive Gate (host-record, caps, gast volgt colo_open; runner-only): of  godot -- --mpcoloboardtest  (scripts/tests/mp_colo_board_tests.gd).
+	# MP-split fase 7b overlap Colosseum/archivaris: dichtstbijzijnde doel (runner-only): of godot -- --mpgateinteracttest (scripts/tests/mp_gate_interact_tests.gd).
+	# MP-split fase 8 personagescherm via de Menu-knop in de Archive Gate (stats, uitrusten T1-T5, tas; runner-only): of godot -- --mpcharscreentest (scripts/tests/mp_char_screen_tests.gd).
+	# MP-split fase 8b personagescherm-iconen (ART charscreen2; runner-only): of godot -- --mpcharscreeniconstest (scripts/tests/mp_char_screen_icon_tests.gd).
+	# MP-split fase 8c unequip-naar-leeg + Archive Gate HUD tikhoogte (runner-only): of godot -- --mpcharscreentouchtest (scripts/tests/mp_char_screen_touch_tests.gd).
+	# MP-split fase 8d tas weigert bij stapel BAG_MAX_STACK (99) op unequip/equip-swap (runner-only): of godot -- --mpbagstackcaptest (scripts/tests/mp_bag_stackcap_tests.gd).
+	# MP-split fase 8e Unequip/Equip uit bij tas vol (20 soorten of stapel 99) + hint (runner-only): of godot -- --mpbaguxtest (scripts/tests/mp_bag_ux_tests.gd).
+	# MP-split fase 8f press_equip/press_unequip wacht bij uitgeschakelde knop + can_equip/equip-behoud (runner-only): of godot -- --mppressguardtest (scripts/tests/mp_press_guard_tests.gd).
+	# MP-split fase 10 Archive Gate interact-pads (RAAD-19 option B; runner-only): of godot -- --mpgatepadstest (scripts/tests/mp_gate_pads_tests.gd).
+	# MP-split P10 option A: Archive Gate HUD verborgen bij open Colosseum-/moduspaneel (runner-only): of godot -- --mpgatehudboardtest (scripts/tests/mp_gate_hud_board_tests.gd).
 	# Online-run opruimen na sessie-einde (host-pauze / titel; runner-only): of  godot -- --onlineruncleanuptest  (scripts/tests/online_run_cleanup_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# MP-split fase 11 merchant-scherm in de Archive Gate (runner-only): of  godot -- --mpmerchantshoptest  (scripts/tests/mp_merchant_shop_tests.gd).
 	# MP-split fase 12 PR C gast-stat-refresh midden in de lobby (HELLO hergebruikt, runner-only): of  godot -- --mpgueststatrefreshtest  (scripts/tests/mp_guest_stat_refresh_tests.gd).
+	# Gestopte co-op-sessie tikt de arena niet meer (zelfde frame als de scènewissel; runner-only): of  godot -- --sessionstopframetest  (scripts/tests/session_stop_frame_tests.gd).
+	# shutdown tijdens _drain_packets/_drop_peer stopt de rest van het frame (runner-only): of godot -- --sessionstopdraintest (scripts/tests/session_stop_drain_tests.gd).
+	# Kijkrichting van een remote CoopAvatar-stoel (host-sim, slagrichting, gast-decode; runner-only): of  godot -- --coopavatarfacingtest  (scripts/tests/coop_avatar_facing_tests.gd).
+	# MP-split fase 9a paper-doll baker levert de MP-anims (maten, frames, hub-bake byte-identiek, cache; runner-only): of  godot -- --mppaperdoll9atest  (scripts/tests/mp_paperdoll_9a_tests.gd).
+	# MP-split fase 9b paper-doll-avatar in de run (staten -> sheet/frame/richting, host + gast, terugval, solo ongewijzigd; runner-only): of  godot -- --mppaperdoll9btest  (scripts/tests/mp_paperdoll_9b_tests.gd).
+	# MP-split fase 9c optionele anim-staart in de snapshot (round-trip, oude decoder, [n=0], oude host = 9b, budget, solo; runner-only): of  godot -- --mpanimtailtest  (scripts/tests/mp_anim_tail_tests.gd).
+	# MP-split 9d anim-timing (heavy_release 740 ms, Anim.loop_from; runner-only): of  godot -- --mpanimtimingtest  (scripts/tests/mp_anim_timing_tests.gd).
+	# MP-split 9e skill-FX op release-frame, Archer-volleys op cast, remote heavy-lock, [n=0]-nit (runner-only): of  godot -- --mpskillfxtimingtest  (scripts/tests/mp_skill_fx_timing_tests.gd).
+	# SESSION_END wint van link-lost bij een trage gast (data-frame + host_left tegelijk klaar; runner-only): of  godot -- --sessionendracetest  (scripts/tests/session_end_race_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
 	# RC-checklist WM1 (alleen lezen, bekende OPEN-punten als OPEN-regel): of  godot -- --rcchecktest  (scripts/tests/rc_check_tests.gd).
@@ -1143,6 +1161,7 @@ func _ready() -> void:
 			["--chaintest", "res://scripts/tests/chain_tests.gd", "ChainTest", "chaintest"],
 			["--chainfeeltest", "res://scripts/tests/chain_feel_tests.gd", "ChainFeelTest", "chainfeeltest"],
 			["--t26sheettest", "res://scripts/tests/t26_sheet_tests.gd", "T26SheetTest", "t26sheettest"],
+			["--heroattackanimtest", "res://scripts/tests/hero_attack_anim_tests.gd", "HeroAttackAnimTest", "heroattackanimtest"],
 			["--chargetest", "res://scripts/tests/charge_tests.gd", "ChargeTest", "chargetest"],
 			["--staggertest", "res://scripts/tests/stagger_tests.gd", "StaggerTest", "staggertest"],
 			["--perfectdodgetest", "res://scripts/tests/perfect_dodge_tests.gd", "PerfectDodgeTest", "perfectdodgetest"],
@@ -1218,6 +1237,7 @@ func _ready() -> void:
 			["--coopplaytesttest", "res://scripts/tests/coop_playtest_tests.gd", "CoopPlaytestTest", "coopplaytesttest"],
 			["--coopguesthudsynctest", "res://scripts/tests/coop_guest_hud_sync_tests.gd", "CoopGuestHudSyncTest", "coopguesthudsynctest"],
 			["--coopplaytestgast", "res://scripts/tests/coop_playtest_guest.gd", "CoopPlaytestGast", "coopplaytestgast"],
+			["--coophooktest", "res://scripts/tests/coop_hook_tests.gd", "CoopHookTest", "coophooktest"],
 			["--liveseatloottest", "res://scripts/tests/live_seat_loot_tests.gd", "LiveSeatLootTest", "liveseatloottest"],
 			["--mpsolobaselinetest", "res://scripts/tests/mp_solo_baseline_tests.gd", "MpSoloBaselineTest", "mpsolobaselinetest"],
 			["--playerstatefacadetest", "res://scripts/tests/player_state_facade_tests.gd", "PlayerStateFacadeTest", "playerstatefacadetest"],
@@ -1243,9 +1263,27 @@ func _ready() -> void:
 			["--mpgueststatrefreshtest", "res://scripts/tests/mp_guest_stat_refresh_tests.gd", "MpGuestStatRefreshTest", "mpgueststatrefreshtest"],
 			["--mpcolosseumtest", "res://scripts/tests/mp_colosseum_tests.gd", "MpColosseumTest", "mpcolosseumtest"],
 			["--mpcoloboardtest", "res://scripts/tests/mp_colo_board_tests.gd", "MpColoBoardTest", "mpcoloboardtest"],
+			["--mpgateinteracttest", "res://scripts/tests/mp_gate_interact_tests.gd", "MpGateInteractTest", "mpgateinteracttest"],
 			["--mpcoloruntest", "res://scripts/tests/mp_colo_run_tests.gd", "MpColoRunTest", "mpcoloruntest"],
+			["--mpcharscreentest", "res://scripts/tests/mp_char_screen_tests.gd", "MpCharScreenTest", "mpcharscreentest"],
+			["--mpcharscreeniconstest", "res://scripts/tests/mp_char_screen_icon_tests.gd", "MpCharScreenIconTest", "mpcharscreeniconstest"],
+			["--mpcharscreentouchtest", "res://scripts/tests/mp_char_screen_touch_tests.gd", "MpCharScreenTouchTest", "mpcharscreentouchtest"],
+			["--mpbagstackcaptest", "res://scripts/tests/mp_bag_stackcap_tests.gd", "MpBagStackcapTest", "mpbagstackcaptest"],
+			["--mpbaguxtest", "res://scripts/tests/mp_bag_ux_tests.gd", "MpBagUxTest", "mpbaguxtest"],
+			["--mppressguardtest", "res://scripts/tests/mp_press_guard_tests.gd", "MpPressGuardTest", "mppressguardtest"],
+			["--mpgatepadstest", "res://scripts/tests/mp_gate_pads_tests.gd", "MpGatePadsTest", "mpgatepadstest"],
+			["--mpgatehudboardtest", "res://scripts/tests/mp_gate_hud_board_tests.gd", "MpGateHudBoardTest", "mpgatehudboardtest"],
 			["--mpdungeonmodetest", "res://scripts/tests/mp_dungeon_mode_tests.gd", "MpDungeonModeTest", "mpdungeonmodetest"],
-			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"]]:
+			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"],
+			["--sessionendracetest", "res://scripts/tests/session_end_race_tests.gd", "SessionEndRaceTest", "sessionendracetest"],
+			["--sessionstopframetest", "res://scripts/tests/session_stop_frame_tests.gd", "SessionStopFrameTest", "sessionstopframetest"],
+			["--sessionstopdraintest", "res://scripts/tests/session_stop_drain_tests.gd", "SessionStopDrainTest", "sessionstopdraintest"],
+			["--coopavatarfacingtest", "res://scripts/tests/coop_avatar_facing_tests.gd", "CoopAvatarFacingTest", "coopavatarfacingtest"],
+			["--mppaperdoll9atest", "res://scripts/tests/mp_paperdoll_9a_tests.gd", "MpPaperdoll9aTest", "mppaperdoll9atest"],
+			["--mppaperdoll9btest", "res://scripts/tests/mp_paperdoll_9b_tests.gd", "MpPaperdoll9bTest", "mppaperdoll9btest"],
+			["--mpanimtailtest", "res://scripts/tests/mp_anim_tail_tests.gd", "MpAnimTailTest", "mpanimtailtest"],
+			["--mpanimtimingtest", "res://scripts/tests/mp_anim_timing_tests.gd", "MpAnimTimingTest", "mpanimtimingtest"],
+			["--mpskillfxtimingtest", "res://scripts/tests/mp_skill_fx_timing_tests.gd", "MpSkillFxTimingTest", "mpskillfxtimingtest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):

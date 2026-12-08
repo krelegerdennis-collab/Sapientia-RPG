@@ -44,8 +44,10 @@ Eén WebSocket per speler (`ws://` lokaal, `wss://` online; elk pad werkt, `GET 
 - relay -> client: `[afzender u16 BE][payload]`.
 - Peer-ids: host = 1, gasten 2, 3, 4, ... per kamer oplopend en **nooit hergebruikt**. Een gast die terugkomt is dus een nieuwe peer.
 
-De relay stuurt `closed` en sluit pas ~300 ms later (`closeLingerMs`): Godots `WebSocketPeer` gooit
-ontvangen berichten weg als het sluiten in dezelfde poll binnenkomt, en dan haalt de laatste reden de speler niet.
+De relay stuurt `closed` en sluit pas later: Godots `WebSocketPeer` gooit ontvangen berichten weg als het
+sluiten in dezelfde poll binnenkomt (een trage frame van de speler is genoeg), en dan haalt de laatste reden of
+een `SESSION_END` de speler niet. Na `closed` (host weg, kick, kamer verlopen) wacht de relay daarom tot de client
+zelf sluit, met `roomClosedLingerMs` (10 s) als plafond. Fouten (`error`) sluiten na `closeLingerMs` (300 ms).
 
 ### Kamercodes
 

@@ -20,6 +20,10 @@ const noop = () => {};
 
 function createRelay(userConfig = {}) {
   const cfg = { ...DEFAULTS, ...userConfig };
+  // Wie alleen closeLingerMs instelt (tests) krijgt dezelfde tijd voor 'closed'.
+  if (userConfig.roomClosedLingerMs === undefined && userConfig.closeLingerMs !== undefined) {
+    cfg.roomClosedLingerMs = userConfig.closeLingerMs;
+  }
   const rooms = new Map();
   const conns = new Set();
   const connsPerIp = new Map();
@@ -78,22 +82,28 @@ function createRelay(userConfig = {}) {
 
   function closeConn(conn, code, reason) {
     clearTimeout(conn.handshakeTimer);
+    clearTimeout(conn.lingerTimer);
     if (conn.ws.readyState === WebSocket.OPEN || conn.ws.readyState === WebSocket.CONNECTING) {
       conn.ws.close(code, reason);
     }
   }
 
-  // Sluit pas na een korte wachttijd: Godot (WebSocketPeer) gooit de ontvangstrij weg zodra
-  // de verbinding in dezelfde poll sluit, en dan komt de laatste melding (reden) nooit aan.
-  function lingerClose(conn, code, reason) {
-    if (cfg.closeLingerMs <= 0) {
+  // Sluit pas na een wachttijd: Godot (WebSocketPeer) gooit de ontvangstrij weg zodra de verbinding
+  // in dezelfde poll sluit, en dan komt de laatste melding (reden) nooit aan. Bij 'closed' (host weg,
+  // kick) is dat de wachttijd voor een trage speler (roomClosedLingerMs), anders closeLingerMs.
+  function lingerClose(conn, code, reason, lingerMs = cfg.closeLingerMs) {
+    // Al dicht (bv. de host-verbinding zelf bij closeRoom na zijn eigen close): niets te sluiten, geen timer.
+    if (conn.ws.readyState !== WebSocket.OPEN && conn.ws.readyState !== WebSocket.CONNECTING) return;
+    if (lingerMs <= 0) {
       closeConn(conn, code, reason);
       return;
     }
     clearTimeout(conn.handshakeTimer);
+    clearTimeout(conn.lingerTimer);
     conn.lingering = true;
-    const t = setTimeout(() => closeConn(conn, code, reason), cfg.closeLingerMs);
+    const t = setTimeout(() => closeConn(conn, code, reason), lingerMs);
     t.unref();
+    conn.lingerTimer = t;
   }
 
   function fail(conn, reason, code = 1000) {
@@ -145,7 +155,7 @@ function createRelay(userConfig = {}) {
     for (const conn of room.members.values()) {
       conn.room = null;
       sendJson(conn, { t: 'closed', reason });
-      lingerClose(conn, 1000, reason);
+      lingerClose(conn, 1000, reason, cfg.roomClosedLingerMs);
     }
     room.members.clear();
     log('room_closed', { reason });
@@ -193,7 +203,7 @@ function createRelay(userConfig = {}) {
     if (!target || target === conn) return undefined;
     leaveRoom(target);
     sendJson(target, { t: 'closed', reason: 'kicked' });
-    lingerClose(target, 1000, 'kicked');
+    lingerClose(target, 1000, 'kicked', cfg.roomClosedLingerMs);
     return undefined;
   }
 
@@ -289,6 +299,8 @@ function createRelay(userConfig = {}) {
 
   function onClose(conn) {
     clearTimeout(conn.handshakeTimer);
+    // Sloot de client zelf (de gast na 'closed'), dan hoeft de linger-timer (tot roomClosedLingerMs) niet meer te wachten.
+    clearTimeout(conn.lingerTimer);
     conns.delete(conn);
     const n = (connsPerIp.get(conn.ip) || 1) - 1;
     if (n <= 0) connsPerIp.delete(conn.ip);
@@ -309,6 +321,7 @@ function createRelay(userConfig = {}) {
       msgBucket: new TokenBucket(cfg.msgRate, cfg.msgBurst),
       byteBucket: new TokenBucket(cfg.byteRate, cfg.byteBurst),
       handshakeTimer: null,
+      lingerTimer: null,
     };
     ws.on('error', (err) => {
       log('ws_error', { ip, err: err && err.message ? err.message : String(err) });

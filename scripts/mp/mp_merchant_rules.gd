@@ -215,26 +215,83 @@ static func _weapons_in_bag(c: MpCharacter) -> int:
 	return n
 
 
-## Uitrusten uit de tas: het oude stuk gaat terug in de tas. Zelfde klasse- en tier-poort als kopen.
-static func equip(c: MpCharacter, id: String) -> Dictionary:
+## Kan dit uit de tas worden uitgerust (zonder iets te wijzigen)? "" = ja, anders de reden.
+## Swap: het oude stuk moet in de tas passen (21e soort of stapel al BAG_MAX_STACK = tas vol).
+## Zelfde id: eerst -1, dus altijd plaats. Leeg vak: geen oud stuk terug in de tas.
+static func can_equip(c: MpCharacter, id: String) -> String:
 	if not c.bag.has(id):
-		return {"ok": false, "reason": R_NOT_OWNED}
+		return R_NOT_OWNED
 	var it := item(id)
 	if it.is_empty():
-		return {"ok": false, "reason": R_UNKNOWN}
+		return R_UNKNOWN
 	if not (c.class_id in (it["wie"] as Array)):
-		return {"ok": false, "reason": R_CLASS}
+		return R_CLASS
 	if not can_wear(c.class_id, c.level, id):
-		return {"ok": false, "reason": R_LEVEL}
+		return R_LEVEL
+	var old := str(c.equip.get(str(it["slot"]), ""))
+	# Na bag_remove(id) moet old in de tas passen. Zelfde id: eerst -1, dus altijd plaats.
+	if old != "" and old != id:
+		if int(c.bag.get(old, 0)) >= MpCharacterC.BAG_MAX_STACK:
+			return R_BAG_FULL
+		if not c.bag.has(old) and int(c.bag[id]) > 1 and c.bag.size() >= MpCharacterC.BAG_MAX_KINDS:
+			return R_BAG_FULL
+	return OK
+
+
+## Uitrusten uit de tas: het oude stuk gaat terug in de tas. Zelfde klasse- en tier-poort als kopen.
+## Geen plaats (21e soort of stapel al BAG_MAX_STACK) = weigeren, niets wijzigen. bag_add-fout = terugdraaien.
+static func equip(c: MpCharacter, id: String) -> Dictionary:
+	var r := can_equip(c, id)
+	if r != OK:
+		return {"ok": false, "reason": r}
+	var it := item(id)
 	var slot := str(it["slot"])
 	var old := str(c.equip.get(slot, ""))
-	if old != "" and not c.bag.has(old) and int(c.bag[id]) > 1 and c.bag.size() >= MpCharacterC.BAG_MAX_KINDS:
-		return {"ok": false, "reason": R_BAG_FULL}
 	c.bag_remove(id, 1)
 	if old != "":
-		c.bag_add(old, 1)
+		if not c.bag_add(old, 1):
+			c.bag_add(id, 1)
+			return {"ok": false, "reason": R_BAG_FULL}
 	c.equip[slot] = id
 	return {"ok": true, "reason": OK}
+
+
+## Uittrekken naar een leeg vak: het gedragen stuk gaat terug in de tas als er plaats is
+## (max BAG_MAX_KINDS soorten; stapelen telt als plaats, tenzij de stapel al BAG_MAX_STACK is). Geen goud.
+## Tas vol = niets wijzigen. T1 mag uit (geen verkoop; T1 blijft onverkoopbaar).
+static func can_unequip(c: MpCharacter, slot: String) -> String:
+	if slot not in MpCharacterC.EQUIP_SLOTS:
+		return R_UNKNOWN
+	var id := str(c.equip.get(slot, ""))
+	if id == "":
+		return R_NOT_OWNED
+	if not _bag_can_take(c, id):
+		return R_BAG_FULL
+	return OK
+
+
+static func unequip(c: MpCharacter, slot: String) -> Dictionary:
+	var r := can_unequip(c, slot)
+	if r != OK:
+		return {"ok": false, "reason": r}
+	var id := str(c.equip[slot])
+	var gold := c.gold
+	c.equip[slot] = ""
+	if not c.bag_add(id, 1):
+		c.equip[slot] = id
+		c.gold = gold
+		return {"ok": false, "reason": R_BAG_FULL}
+	c.gold = gold
+	return {"ok": true, "reason": OK, "id": id}
+
+
+## true als id in de tas past: bestaande stapel onder BAG_MAX_STACK, of een nieuwe soort onder BAG_MAX_KINDS.
+static func _bag_can_take(c: MpCharacter, id: String) -> bool:
+	if int(c.bag.get(id, 0)) >= MpCharacterC.BAG_MAX_STACK:
+		return false
+	if not c.bag.has(id) and c.bag.size() >= MpCharacterC.BAG_MAX_KINDS:
+		return false
+	return true
 
 
 ## Personage voor de merchant: slot + opgeslagen voortgang (ook de volledige uitrusting, gecontroleerd op klasse en
@@ -248,8 +305,12 @@ static func load_character(slot: Dictionary) -> MpCharacter:
 	var eq_v: Variant = rec.get("equip", null)
 	if eq_v is Dictionary:
 		for s in MpCharacterC.EQUIP_SLOTS:
+			if not (eq_v as Dictionary).has(s):
+				continue
 			var id := str((eq_v as Dictionary).get(s, ""))
-			if id != "" and str(item(id).get("slot", "")) == s and can_wear(c.class_id, c.level, id):
+			if id == "":
+				c.equip[s] = ""
+			elif str(item(id).get("slot", "")) == s and can_wear(c.class_id, c.level, id):
 				c.equip[s] = id
 	return c
 

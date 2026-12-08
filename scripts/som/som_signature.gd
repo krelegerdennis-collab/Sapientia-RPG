@@ -65,6 +65,9 @@ static func aggro_target(arena, m: Node) -> String:
 	if int(ag.get("until", 0)) > arena.sim_tick:
 		var hid := str(ag.get("hero", ""))
 		if hid != "" and arena.is_alive(hid):
+			# MP: alleen een stoel met een levend lichaam (node_of != null). Solo/Classic/LAN ongewijzigd.
+			if arena.coop_mode and arena.mp_seats_live() and arena.node_of(hid) == null:
+				return ""
 			return hid
 	return ""
 
@@ -119,6 +122,9 @@ static func try_seren_heal(arena, caster_id: String, step: int, hits: int) -> vo
 	if not icd_ready(arena._sig_icd, caster_id):
 		return
 	var from: Vector2 = arena.body_of(caster_id)
+	# MP: caster zonder lichaam — geen Seren-heal vanaf / op INF.
+	if from == Vector2.INF:
+		return
 	var tgt := _lowest_ally_within(arena, from, SomSignatureData.SEREN_HEAL_RADIUS_PX)
 	if tgt.is_empty():
 		return
@@ -131,8 +137,11 @@ static func try_seren_heal(arena, caster_id: String, step: int, hits: int) -> vo
 	arena._sig_icd[caster_id] = SomSignatureData.SEREN_ICD_TICKS
 	if arena.room != null and arena.has_method("heal_glow") and arena.room.has_node("Objects"):
 		var tid := str(tgt.get("id", ""))
-		SomFx.number(arena.room.get_node("Objects"), arena.body_of(tid) + Vector2(0, -22), "+%d" % got.x, Color(0.4, 1, 0.5))
-		arena.heal_glow(tid)
+		var at: Vector2 = arena.body_of(tid)
+		# MP: geen lichaam — geen heal-FX op INF (doel zou al overgeslagen moeten zijn).
+		if at != Vector2.INF:
+			SomFx.number(arena.room.get_node("Objects"), at + Vector2(0, -22), "+%d" % got.x, Color(0.4, 1, 0.5))
+			arena.heal_glow(tid)
 
 
 ## Signatuur-hook: arena._sig_is als die bestaat (SomArena), anders de oude id-vergelijking.
@@ -143,12 +152,18 @@ static func _sig(arena, id: String, story: String) -> bool:
 
 
 static func _lowest_ally_within(arena, from: Vector2, radius: float) -> Dictionary:
+	if from == Vector2.INF:
+		return {}
 	var best := {}
 	var best_r := 2.0
 	for hid in arena.party_ids():
 		if not arena.is_alive(hid):
 			continue
-		if arena.body_of(hid).distance_to(from) > radius:
+		var at: Vector2 = arena.body_of(hid)
+		# MP: geen lichaam — sla over, zodat heal-FX nooit op INF landt.
+		if at == Vector2.INF:
+			continue
+		if at.distance_to(from) > radius:
 			continue
 		var h: Dictionary = arena.member(hid)
 		var r := float(h["hp"]) / maxf(1.0, float(h["max_hp"]))
