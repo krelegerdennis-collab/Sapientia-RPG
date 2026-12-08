@@ -26,12 +26,53 @@ const SHEETS: Dictionary = {
 	"hurt": {"w": 192, "h": 48, "cw": 48, "ch": 48, "cols": 4, "rows": 1},
 	"dodge": {"w": 192, "h": 48, "cw": 48, "ch": 48, "cols": 4, "rows": 1},
 	"ko": {"w": 48, "h": 48, "cw": 48, "ch": 48, "cols": 1, "rows": 1},
+	# MP fase 9a: extra sheets (P7-frames, #609). Niet in SHEET_LIST: de hub-bake blijft 5 sheets; deze bakken lazy (bake_sheets).
+	# Rij-volgorde 4-rijsheets: down, left, right, up. downed/revive_getup/victory zijn 1-rij-sheets (frames, geen richtingen).
+	"hit2_swing": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"finisher_swing": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"heavy_charge_swing": {"w": 192, "h": 192, "cw": 48, "ch": 48, "cols": 4, "rows": 4},
+	"heavy_release_swing": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"guard_swing": {"w": 192, "h": 192, "cw": 48, "ch": 48, "cols": 4, "rows": 4},
+	"guard_hit_swing": {"w": 48, "h": 192, "cw": 48, "ch": 48, "cols": 1, "rows": 4},
+	"victory_swing": {"w": 288, "h": 48, "cw": 48, "ch": 48, "cols": 6, "rows": 1},
+	"hit1_bow": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"hit2_bow": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"finisher_bow": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"heavy_charge_bow": {"w": 192, "h": 192, "cw": 48, "ch": 48, "cols": 4, "rows": 4},
+	"heavy_release_bow": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"guard_bow": {"w": 192, "h": 192, "cw": 48, "ch": 48, "cols": 4, "rows": 4},
+	"guard_hit_bow": {"w": 48, "h": 192, "cw": 48, "ch": 48, "cols": 1, "rows": 4},
+	"victory_bow": {"w": 288, "h": 48, "cw": 48, "ch": 48, "cols": 6, "rows": 1},
+	"hit1_prism": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"hit2_prism": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"finisher_prism": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"heavy_charge_prism": {"w": 192, "h": 192, "cw": 48, "ch": 48, "cols": 4, "rows": 4},
+	"heavy_release_prism": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"guard_prism": {"w": 192, "h": 192, "cw": 48, "ch": 48, "cols": 4, "rows": 4},
+	"guard_hit_prism": {"w": 48, "h": 192, "cw": 48, "ch": 48, "cols": 1, "rows": 4},
+	"victory_prism": {"w": 288, "h": 48, "cw": 48, "ch": 48, "cols": 6, "rows": 1},
+	"cast_caster": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"downed": {"w": 192, "h": 48, "cw": 48, "ch": 48, "cols": 4, "rows": 1},
+	"revive_channel": {"w": 96, "h": 192, "cw": 48, "ch": 48, "cols": 2, "rows": 4},
+	"revive_getup": {"w": 240, "h": 48, "cw": 48, "ch": 48, "cols": 5, "rows": 1},
 }
 
 const ANCHOR := Vector2i(12, 16)
 const OUTLINE_MAX_SUM := 156
 const TONE_COUNT := 5
 const SHEET_LIST: PackedStringArray = ["walk", "attack", "hurt", "dodge", "ko"]
+## MP fase 9a: lazy sheets (niet in SHEET_LIST). hit1 voor de swing-familie is de bestaande sheet "attack".
+const MP_SHEET_LIST: PackedStringArray = [
+	"hit2_swing", "finisher_swing", "heavy_charge_swing",
+	"heavy_release_swing", "guard_swing", "guard_hit_swing",
+	"victory_swing", "hit1_bow", "hit2_bow",
+	"finisher_bow", "heavy_charge_bow", "heavy_release_bow",
+	"guard_bow", "guard_hit_bow", "victory_bow",
+	"hit1_prism", "hit2_prism", "finisher_prism",
+	"heavy_charge_prism", "heavy_release_prism", "guard_prism",
+	"guard_hit_prism", "victory_prism", "cast_caster",
+	"downed", "revive_channel", "revive_getup",
+]
 
 const SKIN_ORDER: PackedStringArray = ["licht", "midden", "getint", "donker"]
 const HAIR_ORDER: PackedStringArray = [
@@ -72,6 +113,10 @@ static var _layer_paint_cache: Dictionary = {}
 static var _compose_bufs: Dictionary = {}
 static var _images: Dictionary = {}
 static var _layer_mutex: Mutex = Mutex.new()
+## MP fase 9a: lazy bakes lopen ook buiten de hub-warmup; asset-caches en compose-buffers zijn daarom beschermd.
+static var _asset_mutex: Mutex = Mutex.new()
+static var _compose_mutex: Mutex = Mutex.new()
+static var _overlays: Dictionary = {}
 static var _textures: Dictionary = {}
 static var _avatars: Dictionary = {}
 static var bakes: int = 0
@@ -322,6 +367,47 @@ static func bake(look: Dictionary, sheet: String = "") -> Variant:
 	return _bake_sheet(look, sheet, true)
 
 
+## MP fase 9a: bakt een lijst (lazy) sheets achter elkaar en geeft {sheet: ImageTexture}. Al gebakken sheets zijn een
+## cache-hit. Seriele volgorde met de laag-parallelle compose per sheet: geen gedeelde buffers, geen tweede bake-taak.
+static func bake_sheets(look: Dictionary, sheets: PackedStringArray) -> Dictionary:
+	var out := {}
+	for sid in sheets:
+		if sid == "" or not SHEETS.has(sid):
+			continue
+		out[sid] = _bake_sheet(look, sid, true)
+	return out
+
+
+## Zelfde als bake_sheets, op een WorkerThreadPool-taak (hub/lobby, niet in de run). Geeft het taak-id terug; poll met
+## WorkerThreadPool.is_task_completed(id) en lees daarna met peek_sheet. Telt niet mee in bakes/cache_hits.
+static func bake_sheets_async(look: Dictionary, sheets: PackedStringArray) -> int:
+	_ensure()   # manifest/recolor op de aanroepende thread laden, niet racen op de worker
+	var cap_look := look.duplicate()
+	var cap_sheets := sheets.duplicate()
+	return WorkerThreadPool.add_task(
+		func() -> void:
+			for sid in cap_sheets:
+				if sid != "" and SHEETS.has(sid):
+					_bake_sheet(cap_look, sid, false)
+	)
+
+
+## Alleen kijken: de gebakken textuur van deze look+sheet, of null als die nog niet klaar is. Bakt nooit, wacht nooit
+## (60 fps-pad; de aanroeper valt dan terug op een bestaande sheet, nooit null doorgeven aan SomFx).
+static func peek_sheet(look: Dictionary, sheet: String) -> Texture2D:
+	return peek_key(look_key(look), sheet)
+
+
+## Zelfde als peek_sheet met een vooraf berekende look_key (goedkoper per frame).
+static func peek_key(key: String, sheet: String) -> Texture2D:
+	_layer_mutex.lock()
+	var hit: Variant = _textures.get("%s#%s" % [key, sheet])
+	_layer_mutex.unlock()
+	if hit is Texture2D:
+		return hit
+	return null
+
+
 static func _bake_avatar(look: Dictionary) -> Dictionary:
 	_ensure()
 	var key := look_key(look)
@@ -358,7 +444,8 @@ static func _bake_sheet(look: Dictionary, sheet: String, count: bool) -> ImageTe
 			cache_hits += 1
 		return hit
 	var t0 := Time.get_ticks_usec()
-	var image := image_for(look, sheet)
+	# MP-sheets houden geen CPU-Image vast (_images): alleen de textuur blijft in de cache.
+	var image: Image = image_for(look, sheet) if SHEET_LIST.has(sheet) else _compose(look, sheet)
 	var texture := ImageTexture.create_from_image(image)
 	apply_nearest(texture)
 	_layer_mutex.lock()
@@ -600,6 +687,9 @@ static func _load_layers() -> void:
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	if parsed is Dictionary and parsed.get("layers", {}) is Dictionary:
 		_layers = parsed["layers"]
+	_overlays = {}
+	if parsed is Dictionary and parsed.get("overlays", {}) is Dictionary:
+		_overlays = parsed["overlays"]
 
 
 static func _compose(look: Dictionary, sheet: String) -> Image:
@@ -607,12 +697,16 @@ static func _compose(look: Dictionary, sheet: String) -> Image:
 	var size := sheet_size(sheet)
 	if size == Vector2i.ZERO:
 		return Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	# Lagen eerst (parallel, buiten het slot); daarna de gedeelde compose-buffers onder het slot, zodat twee sheets van
+	# dezelfde maat (hurt/dodge, of lazy MP-sheets op een worker) elkaar niet overschrijven. Uitvoer is ongewijzigd.
+	var prepared := _prepare_layers_parallel(look, sheet, size)
+	var overlays := _overlay_images(look, sheet, size)
+	_compose_mutex.lock()
 	var bufs := _compose_bufs_for(size)
 	var figure: Image = bufs["figure"]
 	var outlined: Image = bufs["outlined"]
 	var dest: Image = bufs["dest"]
 	figure.fill(Color(0, 0, 0, 0))
-	var prepared := _prepare_layers_parallel(look, sheet, size)
 	var shadow: Image = null
 	for layer in ORDER:
 		var painted: Variant = prepared.get(layer)
@@ -623,12 +717,45 @@ static func _compose(look: Dictionary, sheet: String) -> Image:
 			shadow = painted
 		else:
 			figure.blend_rect(painted, Rect2i(0, 0, size.x, size.y), Vector2i.ZERO)
+	# Overlay-lagen (schild): bovenop alle lagen, vóór de buitenrand.
+	for overlay in overlays:
+		figure.blend_rect(overlay, Rect2i(0, 0, size.x, size.y), Vector2i.ZERO)
 	_outline_into(figure, outlined)
 	dest.fill(Color(0, 0, 0, 0))
 	if shadow != null:
 		dest.blend_rect(shadow, Rect2i(0, 0, size.x, size.y), Vector2i.ZERO)
 	dest.blend_rect(outlined, Rect2i(0, 0, size.x, size.y), Vector2i.ZERO)
-	return dest.duplicate()
+	var result := dest.duplicate()
+	_compose_mutex.unlock()
+	return result
+
+
+## Overlay-lagen die niet in ORDER staan (ORDER blijft 10 lagen: bestaande tests). Nu alleen "schild" voor
+## guard_swing/guard_hit_swing, en alleen als de look het zwaard (Warrior) draagt. Leeg voor elke andere sheet.
+static func _overlay_images(look: Dictionary, sheet: String, size: Vector2i) -> Array:
+	var out: Array = []
+	for name in _overlays:
+		var spec: Variant = _overlays[name]
+		if not (spec is Dictionary):
+			continue
+		var when: Variant = (spec as Dictionary).get("when_option", {})
+		var ok := when is Dictionary
+		if ok:
+			for layer in (when as Dictionary):
+				if layer_option(look, str(layer)) != str((when as Dictionary)[layer]):
+					ok = false
+		if not ok:
+			continue
+		var sheets: Variant = (spec as Dictionary).get("sheets", {})
+		if not (sheets is Dictionary):
+			continue
+		var path := str((sheets as Dictionary).get(sheet, ""))
+		if path == "" or not FileAccess.file_exists(path):
+			continue
+		var img := _layer_image_transient(path, "", "")
+		if img != null and img.get_width() == size.x and img.get_height() == size.y:
+			out.append(img)
+	return out
 
 
 static func _compose_bufs_for(size: Vector2i) -> Dictionary:
@@ -690,13 +817,19 @@ static func _prepare_layer(look: Dictionary, spec: Dictionary, sheet: String, si
 	if group != "":
 		color_name = _color_name(look, str(spec.get("color_key", "")), group)
 		cache_key = "%s@%s:%s" % [path, group, color_name]
-	if _layer_paint_cache.has(cache_key):
-		var warm: Variant = _layer_paint_cache[cache_key]
-		if warm is Image:
-			return warm
+	if not SHEET_LIST.has(sheet):
+		# MP fase 9a: lazy sheets laden hun lagen eenmalig en houden niets vast (geen laag-, kleur- of bytes-cache):
+		# 28 sheets x ~8 lagen x 4 stoelen zou tientallen MB kosten; alleen de afgewerkte sheet-textuur wordt gecachet.
+		var once := _layer_image_transient(path, group, color_name)
+		if once == null or once.get_width() != size.x or once.get_height() != size.y:
+			return null
+		return once
 	_layer_mutex.lock()
+	var warm: Variant = _layer_paint_cache.get(cache_key)
 	var cached: Variant = _recolored.get(cache_key)
 	_layer_mutex.unlock()
+	if warm is Image:
+		return warm
 	if cached is Image:
 		return cached
 	var painted := _layer_image_colored(path, group, color_name)
@@ -708,16 +841,37 @@ static func _prepare_layer(look: Dictionary, spec: Dictionary, sheet: String, si
 	else:
 		painted = _recolored[cache_key]
 	_layer_mutex.unlock()
+	_layer_mutex.lock()
 	if not _layer_paint_cache.has(cache_key):
 		_layer_paint_cache[cache_key] = painted
+	_layer_mutex.unlock()
 	return painted
 
 
+## Zelfde uitvoer als _layer_image_colored, maar zonder iets in de warme caches te laten staan.
+static func _layer_image_transient(path: String, group: String, color_name: String) -> Image:
+	var image := _load_png(path)
+	if image == null:
+		return null
+	if group == "":
+		return image
+	var table := _recolor_table(group, color_name)
+	if table.is_empty():
+		return null
+	var data := image.get_data()
+	var touch := PackedInt32Array()
+	for i in int(data.size() / 4):
+		if int(data[i * 4 + 3]) != 0:
+			touch.append(i)
+	var out := _recolor_bytes_with_table(data, touch, table)
+	return Image.create_from_data(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8, out)
+
+
 static func _layer_image_colored(path: String, group: String, color_name: String) -> Image:
+	_ensure_layer_assets(path)
+	_asset_mutex.lock()
 	var sz: Variant = _layer_size_cache.get(path)
-	if not (sz is Vector2i):
-		_ensure_layer_assets(path)
-		sz = _layer_size_cache.get(path)
+	_asset_mutex.unlock()
 	if not (sz is Vector2i):
 		return null
 	var size: Vector2i = sz
@@ -732,12 +886,16 @@ static func _layer_bytes_colored(path: String, group: String, color_name: String
 		var table := _recolor_table(group, color_name)
 		if table.is_empty():
 			return PackedByteArray()
+		_asset_mutex.lock()
 		var raw: PackedByteArray = _layer_bytes_cache.get(path, PackedByteArray())
+		_asset_mutex.unlock()
 		if raw.is_empty():
 			return PackedByteArray()
 		var touch: PackedInt32Array = _opaque_list_for(path, raw)
 		return _recolor_bytes_with_table(raw, touch, table)
+	_asset_mutex.lock()
 	var raw_img: PackedByteArray = _layer_bytes_cache.get(path, PackedByteArray())
+	_asset_mutex.unlock()
 	if raw_img.is_empty():
 		return PackedByteArray()
 	return raw_img.duplicate()
@@ -810,16 +968,20 @@ static func _layer_rgba(path: String) -> Image:
 
 
 static func _ensure_layer_assets(path: String) -> void:
+	_asset_mutex.lock()
 	if _layer_bytes_cache.has(path):
+		_asset_mutex.unlock()
 		return
 	var image := _load_png(path)
 	if image == null:
+		_asset_mutex.unlock()
 		return
 	_layer_rgba_cache[path] = image
 	var data := image.get_data()
 	_layer_bytes_cache[path] = data
 	_layer_size_cache[path] = Vector2i(image.get_width(), image.get_height())
 	_opaque_list_for(path, data)
+	_asset_mutex.unlock()
 
 
 static func _layer_bytes(path: String) -> PackedByteArray:
@@ -1007,7 +1169,9 @@ static func _index_of(r: int, g: int, b: int, plte: PackedByteArray, count: int)
 
 
 static func _opaque_list_for(path: String, data: PackedByteArray) -> PackedInt32Array:
+	_asset_mutex.lock()
 	var cached: Variant = _opaque_pixels.get(path)
+	_asset_mutex.unlock()
 	if cached is PackedInt32Array:
 		return cached
 	var pixels := int(data.size() / 4)
@@ -1015,7 +1179,9 @@ static func _opaque_list_for(path: String, data: PackedByteArray) -> PackedInt32
 	for i in pixels:
 		if int(data[i * 4 + 3]) != 0:
 			list.append(i)
+	_asset_mutex.lock()
 	_opaque_pixels[path] = list
+	_asset_mutex.unlock()
 	return list
 
 

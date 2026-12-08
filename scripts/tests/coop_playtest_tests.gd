@@ -11,6 +11,7 @@ const UiMenu := preload("res://scripts/ui/ui_menu.gd")
 const LobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
 const Codec := preload("res://scripts/net/net_codec.gd")
 const Floor := preload("res://scripts/online/online_dls_floor.gd")
+const Hook := preload("res://scripts/tests/coop_playtest_hook.gd")
 const HAL_SCENE := "res://scenes/coop/online_hal.tscn"
 const RELAY_DIR := "res://relay"
 const STEP := 10.0
@@ -28,6 +29,9 @@ var _cmd_path := ""
 var _cmds: PackedStringArray = []
 var _shots := ""
 var _last_guest: Dictionary = {}
+## Mid-run opdrachten (pause/kill/rejoin/back_to_lobby, syntax bovenaan coop_playtest_hook.gd).
+## Alleen aan met --hookcmd=<bestand>, env COOPPLAY_HOOKCMD of een aanroep van hook_cmd(); anders onzichtbaar.
+var _hook: Node
 
 
 func _ready() -> void:
@@ -35,6 +39,10 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if str(arg).begins_with("--shots="):
 			_shots = str(arg).get_slice("=", 1)
+		elif str(arg).begins_with("--hookcmd="):
+			OS.set_environment(Hook.ENV_PATH, str(arg).get_slice("=", 1))
+	if Hook.env_path() != "":
+		_ensure_hook()
 	_run.call_deferred()
 
 
@@ -417,6 +425,41 @@ func _cmd(c: String) -> void:
 func _cmd_ack(c: String) -> void:
 	_cmd(c)
 	await _await_guest_cmd(c)
+
+
+## Eén hook-regel (syntax: coop_playtest_hook.gd), voor host en/of gast naar gelang het target.
+## Let op: elke regel gaat ALTIJD (1) naar de host-hook (submit; die voert hem alleen uit als hij voor de host is, of
+## als hij een dode gast opnieuw moet starten) en, bij een target dat de gast raakt (guest/both), (2) óók als
+## gast-cmd-regel (_cmd) naar het gast-proces. Dus een "both"-regel draait in beide processen.
+## Voorbeeld: hook_cmd("back_to_lobby both @colo_wave_started:2"); hook_cmd("kill guest @floor_started+1").
+func hook_cmd(line: String) -> void:
+	_ensure_hook().submit(line)
+	var e := Hook.parse(line)
+	if not e.is_empty() and str(e["target"]) != "host":
+		_cmd(line)
+
+
+func _ensure_hook() -> Node:
+	if _hook == null:
+		_hook = Hook.new()
+		_hook.name = "CoopPlaytestHook"
+		add_child(_hook)
+		_hook.guest_alive = func() -> bool: return _guest_pid > 0 and OS.is_process_running(_guest_pid)
+		_hook.guest_respawn = _hook_respawn_guest
+		_hook.setup("host", Hook.env_path())
+	return _hook
+
+
+## Hook "rejoin" met een dood gast-proces: wacht tot de host de oude stoel losliet en start een verse gast
+## (zelfde route als ronde A: titel > Co-op > Join online) in de huidige kamer.
+func _hook_respawn_guest() -> void:
+	var lob := GameState.coop_lobby()
+	if lob == null or not is_instance_valid(lob) or lob.room_code == "":
+		print("INFO  hook[host]: rejoin: geen kamer om naar terug te keren")
+		return
+	var code := lob.room_code
+	await wait_until(func() -> bool: return is_instance_valid(lob) and lob.player_count() <= 1, 8.0)
+	_spawn_guest(code, "title")
 
 
 func _stop_guest() -> void:

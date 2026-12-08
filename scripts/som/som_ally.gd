@@ -12,6 +12,7 @@ const GameData := preload("res://scripts/data/game_data.gd")
 const SomFx := preload("res://scripts/som/som_fx.gd")
 const CoopRevive := preload("res://scripts/coop/coop_revive.gd")
 const SeatCtrl := preload("res://scripts/coop/seat_controller.gd")
+const MpPaperdollSeatC := preload("res://scripts/mp/mp_paperdoll_seat.gd")
 const DIR_ROW := {Vector2i.DOWN: 0, Vector2i.LEFT: 1, Vector2i.RIGHT: 2, Vector2i.UP: 3}
 const WALK_CYCLE := [1, 0, 2, 0]  # 3-koloms; 5-koloms via MapSprite.walk_cycle(hframes)
 
@@ -40,6 +41,8 @@ var coop_row: Dictionary = {}
 ## Co-op-stoel (alleen host). Solo/WM1 laat dit uit: tick() blijft het oude pad.
 var seat_ai := false
 var seat_slot := -1
+## MP fase 9b: paper-doll-set van de AI-stoel (alleen host, alleen MP). null = solo/WM1: alles zoals voorheen.
+var pd: MpPaperdollSeatC = null
 
 
 func setup(p_arena: Node, id: String, p_slot: int) -> void:
@@ -273,10 +276,30 @@ func coop_virtual_input(senses: Dictionary, rng: RandomNumberGenerator) -> Dicti
 
 
 ## PLACEHOLDER: grijs-cyaan tint op de standaard sheet (SeatCtrl.AI_TINT).
+## TEMPORARY ASSUMPTION (fase 9b, P9 vraag 2, niet ontworpen): op de paper-doll blijft de tint alleen als
+## MpPaperdollSeat.AI_KEEP_TINT aan staat.
 func apply_ai_placeholder_look() -> void:
 	seat_ai = true
 	if sprite != null:
+		if pd != null and pd.ready and sprite.texture == pd.walk and not MpPaperdollSeatC.AI_KEEP_TINT:
+			sprite.modulate = Color.WHITE
+			return
 		sprite.modulate = SeatCtrl.AI_TINT
+
+
+## MP fase 9b: koppel de paper-doll-set van deze AI-stoel (SomArena). Wisselt pas als de set gebakken is.
+func set_paperdoll(seat: MpPaperdollSeatC) -> void:
+	pd = seat
+	if pd != null:
+		pd.ai_seat = true
+	pd_tick()
+
+
+## Per frame vanuit SomArena._pd_tick (host, MP): de stoel wordt via posities bestuurd (velocity blijft 0), dus de
+## loopkolom komt uit het positieverschil.
+func pd_tick() -> void:
+	if pd != null:
+		pd.drive(sprite, position, facing)
 
 
 func _frame() -> void:

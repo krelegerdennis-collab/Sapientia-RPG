@@ -19,6 +19,10 @@ const DEFAULTS = Object.freeze({
   joinPerMinute: 30,
   handshakeMs: 10000,
   closeLingerMs: 300,
+  // Na 'closed' (host weg, kick, kamer verlopen) mag een trage speler de laatste berichten nog lezen:
+  // Godots WebSocketPeer gooit alles weg wat nog ongelezen ligt zodra het sluiten in één poll binnenkomt.
+  // Een gast sluit zelf zodra hij 'closed' las; dit is alleen het plafond voor een client die dat niet doet.
+  roomClosedLingerMs: 10000,
   roomIdleMs: 10 * 60 * 1000,
   roomMaxAgeMs: 4 * 60 * 60 * 1000,
   pingMs: 15000,
