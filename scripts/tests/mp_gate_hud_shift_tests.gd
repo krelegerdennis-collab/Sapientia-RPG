@@ -18,7 +18,11 @@ const ASPECTS := [
 	{"name": "16x9", "stage": Vector2i(384, 216)},
 	{"name": "19_5x9", "stage": Vector2i(468, 216)},
 	{"name": "20x9", "stage": Vector2i(480, 216)},
+	{"name": "21x9", "stage": Vector2i(504, 216)},
+	{"name": "16x10", "stage": Vector2i(384, 240)},
+	{"name": "4x3", "stage": Vector2i(384, 288)},
 ]
+const BOARD_MARGIN := 2.0
 
 var failures := 0
 var passes := 0
@@ -46,6 +50,7 @@ func _run() -> void:
 	await _overlap_closed_all_aspects()
 	await _hud_a_hide_restore_all_aspects()
 	await _buttons_still_fire()
+	await _runtime_resize_16_to_21()
 	await _board_and_point_unchanged()
 	print("RESULT %s (%d goed, %d fouten)" % ["OK" if failures == 0 else "FAIL", passes, failures])
 	get_tree().quit(0 if failures == 0 else 1)
@@ -66,12 +71,25 @@ func _overlap_closed_all_aspects() -> void:
 		print("MEASURE %s visible=%s board=%s row=%s menu=%s hud=%s overlap_px=%.1f" % [
 				nm, str(vp), str(board_r), str(row.get_global_rect()), str(menu.get_global_rect()),
 				str(hud_r), ov])
-		check("%s: zichtbare stage %dx216" % [nm, (spec["stage"] as Vector2i).x],
-				is_equal_approx(vp.size.x, float((spec["stage"] as Vector2i).x)) and is_equal_approx(vp.size.y, 216.0))
+		var st: Vector2i = spec["stage"]
+		var want_aspect := float(st.x) / float(st.y)
+		check("%s: zichtbare stage heeft aspect %.3f (%.0fx%.0f)" % [nm, want_aspect, vp.size.x, vp.size.y],
+				absf(vp.size.x / vp.size.y - want_aspect) < 0.01)
+		var shift: float = gate.gate_hud_shift()
+		var clamped: bool = gate.gate_hud_shift_clamped()
+		print("SHIFT %s shift=%.1f clamped=%s overlap_px=%.1f hud_left=%.1f hud_right=%.1f board_left=%.1f vp=%s" % [
+				nm, shift, str(clamped), ov, hud_r.position.x, hud_r.end.x, board_r.position.x, str(vp.size)])
+		if clamped:
+			check("%s: begrensde verschuiving (gedocumenteerde uitzondering), HUD links >= %d px" % [nm, int(EDGE_MARGIN)],
+					hud_r.position.x >= vp.position.x + EDGE_MARGIN - 0.01)
+		else:
+			check("%s gesloten: overlap bord vs HUD (rij + Menu) is 0 (%.1f px), verschuiving %.1f" % [nm, ov, shift], ov <= 0.0)
+			if shift > 0.0:
+				check("%s: HUD-rechts <= bord-links - %d (%.1f <= %.1f)" % [nm, int(BOARD_MARGIN), hud_r.end.x, board_r.position.x - BOARD_MARGIN],
+						hud_r.end.x <= board_r.position.x - BOARD_MARGIN + 0.01)
 		check("%s gesloten: geen paneel, rij en Menu zichtbaar, bord 32x32" % nm,
 				not gate.colo_panel_open() and not gate.picker_open() and row.visible and menu.visible
 				and board_r.size == Vector2(32, 32))
-		check("%s gesloten: overlap bord vs HUD (rij + Menu) is 0 (%.1f px)" % [nm, ov], ov <= 0.0)
 		var inside := true
 		for b in _buttons(gate):
 			var r: Rect2 = (b as Control).get_global_rect()
@@ -134,7 +152,7 @@ func _buttons_still_fire() -> void:
 	ready.pressed.connect(func() -> void: fired["ready"] += 1)
 	leave.pressed.connect(func() -> void: fired["leave"] += 1)
 	menu.pressed.connect(func() -> void: fired["menu"] += 1)
-	for spec in [ASPECTS[0], ASPECTS[2]]:
+	for spec in ASPECTS:
 		var nm: String = spec["name"]
 		await _set_stage(spec["stage"] as Vector2i)
 		await _frames(2)
@@ -153,6 +171,38 @@ func _buttons_still_fire() -> void:
 			gate.close_picker()
 			await _frames(2)
 	await _set_stage(Vector2i(384, 216))
+	_free_ctx(ctx)
+
+
+func _runtime_resize_16_to_21() -> void:
+	var ctx := await _boot()
+	var gate = ctx["gate"]
+	var row := _row(gate)
+	var menu: Button = gate.menu_button()
+	await _set_stage(Vector2i(384, 216))
+	var s16: float = gate.gate_hud_shift()
+	var row16 := row.get_global_rect()
+	var right_gap16: float = gate.get_viewport().get_visible_rect().end.x - row16.end.x
+	var menu_dx16: float = row16.end.x - menu.get_global_rect().end.x
+	await _set_stage(Vector2i(504, 216))
+	var vp: Rect2 = gate.get_viewport().get_visible_rect()
+	var s21: float = gate.gate_hud_shift()
+	var board_r := _board_screen(gate)
+	var hud_r := _hud_union(gate)
+	var right_gap21: float = vp.end.x - row.get_global_rect().end.x
+	print("RESIZE 16x9->21x9 shift %.1f -> %.1f visible=%s hud=%s board=%s" % [s16, s21, str(vp.size), str(hud_r), str(board_r)])
+	check("size_changed 16:9 -> 21:9: zichtbaar 21:9 (%.0fx%.0f)" % [vp.size.x, vp.size.y],
+			absf(vp.size.x / vp.size.y - 21.0 / 9.0) < 0.01 and vp.size.x > 384.0)
+	check("size_changed 16:9 -> 21:9: verschuiving herberekend (%.1f -> %.1f)" % [s16, s21], s21 > s16 + 0.5)
+	check("size_changed 16:9 -> 21:9: afstand HUD-rechts tot rechterrand = basis + verschuiving",
+			absf(right_gap21 - (right_gap16 - s16 + s21)) < 0.01)
+	check("size_changed 16:9 -> 21:9: overlap bord vs HUD 0", _area(board_r.intersection(hud_r)) <= 0.0)
+	check("size_changed 16:9 -> 21:9: Menu volgt de rij (zelfde rechterrand-verschil als op 16:9)",
+			absf((row.get_global_rect().end.x - menu.get_global_rect().end.x) - menu_dx16) < 0.01)
+	# Terug naar 16:9: verschuiving terug naar de 16:9-waarde.
+	await _set_stage(Vector2i(384, 216))
+	check("size_changed terug 21:9 -> 16:9: verschuiving weer %.1f (nu %.1f)" % [s16, gate.gate_hud_shift()],
+			absf(gate.gate_hud_shift() - s16) < 0.01)
 	_free_ctx(ctx)
 
 

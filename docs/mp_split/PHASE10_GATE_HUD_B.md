@@ -3,43 +3,49 @@
 Branch `mp-split/p10-gate-hud-b`, gebaseerd op `feature/mp-split` @ `79c41a08` (na #676 en #677). HUD-A (#675, HUD verborgen bij open bord-paneel) en de interact-pads (#677) zitten in de basis en blijven werken. Bestaande suites zijn niet gewijzigd.
 
 ## Probleem
-Als geen Colosseum- of dungeon-moduspaneel open is, staat de top-right HUD (`ButtonRow` 218×25 met emotes + Ready/Start/Leave, en `Menu` 44×25 eronder) over het 32×32 Colosseum-muurbord. Gemeten vóór deze wijziging (stage-coördinaten, viewport + expand):
+Als geen Colosseum- of dungeon-moduspaneel open is, staat de top-right HUD (`ButtonRow` 218×25 met emotes + Ready/Start/Leave, en `Menu` 44×25 eronder) over het 32×32 Colosseum-muurbord. Vóór variant B (stage-coördinaten, viewport + expand): 16:9 70,1 %, 19.5:9 46,9 %, 20:9 46,9 % van het bord bedekt.
 
-| aspect | bord [x, y, w, h] | ButtonRow | Menu | overlap bord vs HUD |
-|---|---|---|---|---|
-| 16:9 | [320, 12, 32, 32] | [164, 2, 218, 25] | [338, 27, 44, 25] | 70,1 % |
-| 19.5:9 | [362, 12, 32, 32] | [248, 2, 218, 25] | [422, 27, 44, 25] | 46,9 % |
-| 20:9 | [368, 12, 32, 32] | [260, 2, 218, 25] | [434, 27, 44, 25] | 46,9 % |
+De HUD is aan de rechterrand verankerd en schuift mee met de extra breedte; het bord zit in de wereld en schuift maar de helft mee. Bij extra hoogte (16:10, 4:3) schuift het bord omlaag.
 
-De HUD is aan de rechterrand verankerd en schuift mee met de extra breedte; het bord zit in de wereld en schuift maar de helft mee. Daarom is 20:9 het ongunstigste geval.
+## Oplossing (runtime-verschuiving)
+Alleen `scripts/mp/archive_gate.gd`. De vaste `GATE_HUD_SHIFT_LEFT = 112` is vervangen door een berekening bij runtime (`_shift_gate_hud`):
 
-## Oplossing
-Alleen `scripts/mp/archive_gate.gd`: `_shift_gate_hud()` (aangeroepen in `_ready` na `_build_menu_button`) trekt `GATE_HUD_SHIFT_LEFT = 112` af van `offset_left`/`offset_right` van `ButtonRow` en `MenuButton`. Beide zijn TOP_RIGHT verankerd, dus de HUD schuift 112 stage-px naar links op elke aspectratio. `OnlineHal._build_hud` is ongewijzigd; andere scènes blijven pixel-identiek.
+1. Basis-offsets van `ButtonRow` en `Menu` (vóór verschuiving) worden één keer bewaard; de basis-HUD-rechthoek volgt daaruit en uit de huidige parent-maat.
+2. Het bord wordt in stage-coördinaten gelezen (canvas-transformatie inclusief camera).
+3. Overlappen HUD en bord verticaal niet → verschuiving 0. Anders: nodig = basis-HUD-rechts − (bord-links − `GATE_HUD_BOARD_MARGIN`).
+4. Begrenzing: de HUD-links blijft ≥ viewportrand + `GATE_HUD_EDGE_MARGIN`, en rechts van joystick/A/B als die verticaal met de HUD overlappen.
+5. `ButtonRow` en `Menu` krijgen dezelfde verschuiving (beide TOP_RIGHT verankerd).
 
-Benodigde verschuiving = HUD-rechts − bord-links = (W − 2) − (320 + (W − 384)/2) = 62 + (W − 384)/2:
-16:9 → 62, 19.5:9 → 104, 20:9 → 110. Met 112 blijft er op 20:9 2 px tussen HUD-rechts en bord-links.
+Marges (stage-px): `GATE_HUD_BOARD_MARGIN = 2`, `GATE_HUD_EDGE_MARGIN = 2`.
 
-Resultaat na verschuiving (berekend uit de meting hierboven; zie testlog voor de gemeten waarden):
+Herberekend bij `Viewport.size_changed`. De canvas-transformatie van het bord is pas na het tekenen van het frame bijgewerkt, dus de herberekening gebeurt na `RenderingServer.frame_post_draw` (samengevoegd per frame).
 
-| aspect | ButtonRow | Menu | overlap bord vs HUD |
-|---|---|---|---|
-| 16:9 | [52, 2, 218, 25] | [226, 27, 44, 25] | 0 |
-| 19.5:9 | [136, 2, 218, 25] | [310, 27, 44, 25] | 0 |
-| 20:9 | [148, 2, 218, 25] | [322, 27, 44, 25] | 0 |
+`OnlineHal._build_hud` is ongewijzigd → andere scènes pixel-identiek.
 
-De HUD blijft bovenin op de boekenkast-muur, links van het bord; joystick (linksonder) en A/B (rechtsonder) liggen er ver onder.
+## Verschuiving en overlap per aspectratio (gemeten, `--mpgatehudshifttest`)
 
-## TEMPORARY ASSUMPTION: gekozen positie
-- Vaste verschuiving van 112 px naar links voor ButtonRow + Menu, alleen in de Archive Gate. Geen verschuiving omlaag (dat zou de vloer en de pads kunnen raken).
-- Berekend voor 20:9 als breedste van de drie gevraagde ratio's. Op nog bredere schermen (bijv. 21:9, W = 504) zou 112 te weinig zijn (nodig 122); niet getest.
-- Safe-area-insets: Menu gebruikt al `UiTouch.insets`; de verschuiving komt daar bovenop.
+| aspect | zichtbaar | verschuiving | HUD [links, rechts] | bord-links | overlap bord vs HUD |
+|---|---|---|---|---|---|
+| 16:9 | 384×216 | 64 | [100, 318] | 320 | 0 px |
+| 19.5:9 | 468×216 | 106 | [142, 360] | 362 | 0 px |
+| 20:9 | 480×216 | 112 | [148, 366] | 368 | 0 px |
+| 21:9 | 503×216 | 123,5 | [159,5, 377,5] | 379,5 | 0 px |
+| 16:10 | 384×240 | 64 | [100, 318] | 320 | 0 px |
+| 4:3 | 384×288 | 64 | [100, 318] | 320 | 0 px |
+
+21:9: het venster 504×216×3 geeft een zichtbare stage van 503×216 (afronding in de viewport-stretch); de berekening gebruikt de echte zichtbare maat.
+Runtime-wissel 16:9 → 21:9: verschuiving 64 → 123,5; terug naar 16:9: weer 64.
+Op geen van deze ratio's was de begrenzing nodig (HUD-links ≥ 100 ≥ 2; joystick en A/B liggen onderin).
+
+## TEMPORARY ASSUMPTION
+- Past de HUD op een (extremere) ratio niet tussen linkerrand/touch-knoppen en het bord, dan wint "op het scherm blijven" (en joystick/A/B vrij): de verschuiving wordt begrensd en er blijft bord-overlap over. Niet voorgekomen bij de zes geteste ratio's.
+- Marges van 2 px (bord en rand), gelijk aan de bestaande 2 px rechtermarge van de knoppenrij.
 
 ## Tests
-Nieuwe runner-only suite `--mpgatehudshifttest` (`scripts/tests/mp_gate_hud_shift_tests.gd`) + 1 dispatch-rij in `scripts/game_state.gd`. Niet in `tests.yml`.
-- overlap bord vs HUD (rij + Menu) = 0 op 16:9, 19.5:9 en 20:9, paneel dicht;
+Runner-only suite `--mpgatehudshifttest` (`scripts/tests/mp_gate_hud_shift_tests.gd`) + 1 dispatch-rij in `scripts/game_state.gd`. Niet in `tests.yml`. Per ratio (16:9, 19.5:9, 20:9, 21:9, 16:10, 4:3):
+- overlap bord vs HUD (rij + Menu) = 0, of de gedocumenteerde begrensde uitzondering; HUD-rechts ≤ bord-links − 2;
 - alle HUD-knoppen zichtbaar en ≥ 2 px binnen de viewportrand; geen overlap met joystick/A/B;
-- Menu onder de rij, geen overlap met de rij, tikvlak ≥ TOUCH_MIN;
 - HUD-A: colo- en moduspaneel verbergen rij + Menu, na sluiten terug op dezelfde verschoven plek;
-- tik op verschoven Ready en Menu vuurt de knop (16:9 en 20:9);
-- bord blijft op COLO_BOARD_POS (336, 48).
-Screenshots: `/workspace/f6/hudshift_shots/B_*.png`.
+- tik op verschoven Ready en Menu vuurt de knop.
+Plus: size_changed 16:9 → 21:9 → 16:9 herberekent de verschuiving.
+Screenshots: `/workspace/f6/hudshift_shots/B_*_closed.png`.
