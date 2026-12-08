@@ -11,7 +11,6 @@ const BuilderC := preload("res://scripts/mp/mp_party_builder.gd")
 
 const GATE := "res://scenes/mp/archive_gate.tscn"
 const UID := "p10-gate-hud-b"
-const SHOTS_FIXED := "/workspace/f6/hudshift_shots"
 const SCALE := 3
 const EDGE_MARGIN := 2.0
 const ASPECTS := [
@@ -52,6 +51,8 @@ func _run() -> void:
 	await _buttons_still_fire()
 	await _runtime_resize_16_to_21()
 	await _board_and_point_unchanged()
+	await _clamped_with_mocked_board()
+	await _left_inset_respected()
 	print("RESULT %s (%d goed, %d fouten)" % ["OK" if failures == 0 else "FAIL", passes, failures])
 	get_tree().quit(0 if failures == 0 else 1)
 
@@ -206,6 +207,86 @@ func _runtime_resize_16_to_21() -> void:
 	_free_ctx(ctx)
 
 
+## Synthetisch: bord naar links verplaatst zodat de HUD niet tussen linkerrand en bord past => clamped.
+func _clamped_with_mocked_board() -> void:
+	await _set_stage(Vector2i(384, 216))
+	var ctx := await _boot()
+	var gate = ctx["gate"]
+	var board: Node2D = gate.get_node_or_null("Objects/colosseum_board") as Node2D
+	check("clamp-test: bord gevonden", board != null)
+	if board == null:
+		_free_ctx(ctx)
+		return
+	var orig: Vector2 = board.position
+	# Bord-links op ~100 (was 320): nodig = 382 - (100 - 2) = 284 > ruimte links (164 - 2).
+	board.position = Vector2(orig.x - 220.0, orig.y)
+	gate._shift_gate_hud()
+	await _frames(2)
+	var vp: Rect2 = gate.get_viewport().get_visible_rect()
+	var ins := UiTouch.insets(gate.get_viewport())
+	var hud_r := _hud_union(gate)
+	var board_r := _board_screen(gate)
+	print("CLAMP mocked board=%s hud=%s shift=%.1f clamped=%s" % [str(board_r), str(hud_r), gate.gate_hud_shift(), str(gate.gate_hud_shift_clamped())])
+	check("clamp-test: clamped=true gemeld", gate.gate_hud_shift_clamped())
+	check("clamp-test: HUD links >= linkerrand + marge %d + inset (%.1f >= %.1f)" % [int(EDGE_MARGIN), hud_r.position.x, vp.position.x + ins.x + EDGE_MARGIN],
+			hud_r.position.x >= vp.position.x + ins.x + EDGE_MARGIN - 0.01)
+	check("clamp-test: alle HUD-knoppen binnen de viewportrand", _buttons_inside(gate, vp, ins))
+	check("clamp-test: bord-overlap blijft (begrensd), verschuiving > 0",
+			gate.gate_hud_shift() > 0.0 and _area(board_r.intersection(hud_r)) > 0.0)
+	# Terugzetten: niet meer begrensd, overlap 0.
+	board.position = orig
+	gate._shift_gate_hud()
+	await _frames(2)
+	hud_r = _hud_union(gate)
+	board_r = _board_screen(gate)
+	check("clamp-test: bord terug -> clamped=false, overlap 0",
+			not gate.gate_hud_shift_clamped() and _area(board_r.intersection(hud_r)) <= 0.0)
+	_free_ctx(ctx)
+
+
+## Niet-nul notch-inset links (synthetisch via UiTouch.insets_override): HUD blijft >= rand + inset.
+func _left_inset_respected() -> void:
+	await _set_stage(Vector2i(384, 216))
+	var inset_left := 20.0
+	UiTouch.insets_override = Vector4(inset_left, 0, 0, 0)
+	var ctx := await _boot()
+	var gate = ctx["gate"]
+	var ins := UiTouch.insets(gate.get_viewport())
+	check("inset-test: UiTouch.insets links = %.0f" % inset_left, is_equal_approx(ins.x, inset_left))
+	# 1) Bord op normale plek: verschuiving 64, HUD links 100 >= 22.
+	var vp: Rect2 = gate.get_viewport().get_visible_rect()
+	var hud_r := _hud_union(gate)
+	check("inset-test normaal bord: HUD links >= rand + inset (%.1f >= %.1f), clamped=false" % [hud_r.position.x, vp.position.x + ins.x + EDGE_MARGIN],
+			hud_r.position.x >= vp.position.x + ins.x + EDGE_MARGIN - 0.01 and not gate.gate_hud_shift_clamped())
+	# 2) Bord zo ver naar links dat zonder inset nog ruimte was, met inset niet: HUD-links stopt op 22.
+	var board: Node2D = gate.get_node_or_null("Objects/colosseum_board") as Node2D
+	var orig: Vector2 = board.position
+	board.position = Vector2(orig.x - 160.0, orig.y)
+	gate._shift_gate_hud()
+	await _frames(2)
+	hud_r = _hud_union(gate)
+	var board_r := _board_screen(gate)
+	print("INSET mocked board=%s hud=%s shift=%.1f clamped=%s ins=%s" % [str(board_r), str(hud_r), gate.gate_hud_shift(), str(gate.gate_hud_shift_clamped()), str(ins)])
+	check("inset-test gemockt bord: clamped=true", gate.gate_hud_shift_clamped())
+	check("inset-test gemockt bord: HUD links == linkerrand + inset + marge (%.1f == %.1f)" % [hud_r.position.x, vp.position.x + ins.x + EDGE_MARGIN],
+			absf(hud_r.position.x - (vp.position.x + ins.x + EDGE_MARGIN)) < 0.01)
+	check("inset-test gemockt bord: alle HUD-knoppen >= rand + inset", _buttons_inside(gate, vp, ins))
+	board.position = orig
+	_free_ctx(ctx)
+	UiTouch.insets_override = null
+
+
+func _buttons_inside(gate, vp: Rect2, ins: Vector4) -> bool:
+	for b in _buttons(gate):
+		var c := b as Control
+		var r := c.get_global_rect()
+		if not c.is_visible_in_tree():
+			return false
+		if r.position.x < vp.position.x + ins.x + EDGE_MARGIN - 0.01 or r.end.x > vp.end.x - ins.z - EDGE_MARGIN + 0.01:
+			return false
+	return true
+
+
 func _board_and_point_unchanged() -> void:
 	var ctx := await _boot()
 	var gate = ctx["gate"]
@@ -274,11 +355,10 @@ func _shot(gate, name: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	if img == null:
 		return
-	DirAccess.make_dir_recursive_absolute(SHOTS_FIXED)
-	img.save_png(SHOTS_FIXED.path_join(name))
-	if _shots != "" and _shots != SHOTS_FIXED:
-		DirAccess.make_dir_recursive_absolute(_shots)
-		img.save_png(_shots.path_join(name))
+	if _shots == "":
+		return
+	DirAccess.make_dir_recursive_absolute(_shots)
+	img.save_png(_shots.path_join(name))
 	print("SHOT ", name, " ", img.get_width(), "x", img.get_height())
 
 

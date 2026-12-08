@@ -13,7 +13,7 @@ Alleen `scripts/mp/archive_gate.gd`. De vaste `GATE_HUD_SHIFT_LEFT = 112` is ver
 1. Basis-offsets van `ButtonRow` en `Menu` (vóór verschuiving) worden één keer bewaard; de basis-HUD-rechthoek volgt daaruit en uit de huidige parent-maat.
 2. Het bord wordt in stage-coördinaten gelezen (canvas-transformatie inclusief camera).
 3. Overlappen HUD en bord verticaal niet → verschuiving 0. Anders: nodig = basis-HUD-rechts − (bord-links − `GATE_HUD_BOARD_MARGIN`).
-4. Begrenzing: de HUD-links blijft ≥ viewportrand + `GATE_HUD_EDGE_MARGIN`, en rechts van joystick/A/B als die verticaal met de HUD overlappen.
+4. Begrenzing: de HUD-links blijft ≥ viewportrand + notch-inset links (`UiTouch.insets(get_viewport()).x`, dezelfde API als de Menu-knop) + `GATE_HUD_EDGE_MARGIN`, en rechts van joystick/A/B als die verticaal met de HUD overlappen.
 5. `ButtonRow` en `Menu` krijgen dezelfde verschuiving (beide TOP_RIGHT verankerd).
 
 Marges (stage-px): `GATE_HUD_BOARD_MARGIN = 2`, `GATE_HUD_EDGE_MARGIN = 2`.
@@ -48,4 +48,6 @@ Runner-only suite `--mpgatehudshifttest` (`scripts/tests/mp_gate_hud_shift_tests
 - HUD-A: colo- en moduspaneel verbergen rij + Menu, na sluiten terug op dezelfde verschoven plek;
 - tik op verschoven Ready en Menu vuurt de knop.
 Plus: size_changed 16:9 → 21:9 → 16:9 herberekent de verschuiving.
-Screenshots: `/workspace/f6/hudshift_shots/B_*_closed.png`.
+Screenshots: alleen met `--shots=<map>` (`B_<aspect>_closed.png`); zonder dat argument wordt niets geschreven.
+Forge-review c3597f46 (8,5): vaste screenshotmap verwijderd; linker notch-inset meegenomen in de begrenzing.
+Extra tests: gemockt bord naar links (bord-links 100) → `clamped=true`, HUD-links 2; niet-nul inset links 20 met gemockt bord (bord-links 160) → `clamped=true`, HUD-links 22 (= 0 + 20 + 2).

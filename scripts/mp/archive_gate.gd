@@ -529,7 +529,9 @@ func _gate_hud_base_rect() -> Rect2:
 ## Hoeveel de HUD naar links mag: tot linkerrand + marge, en tot rechts van joystick/A/B als die verticaal overlappen.
 func _gate_hud_left_limit(hud: Rect2) -> float:
 	var vp := get_viewport().get_visible_rect()
-	var min_left := vp.position.x + GATE_HUD_EDGE_MARGIN
+	# Notch/safe area links: zelfde API als de Menu-knop (_build_menu_button gebruikt UiTouch.insets(...).z rechts).
+	var ins := UiTouch.insets(get_viewport())
+	var min_left := vp.position.x + ins.x + GATE_HUD_EDGE_MARGIN
 	var touch := get_node_or_null("TouchControls/Control") as Control
 	if touch != null and touch.has_method("button_rects"):
 		var xf := touch.get_global_transform_with_canvas()
