@@ -55,6 +55,12 @@ const SHEETS: Dictionary = {
 	"downed": {"w": 192, "h": 48, "cw": 48, "ch": 48, "cols": 4, "rows": 1},
 	"revive_channel": {"w": 96, "h": 192, "cw": 48, "ch": 48, "cols": 2, "rows": 4},
 	"revive_getup": {"w": 240, "h": 48, "cw": 48, "ch": 48, "cols": 5, "rows": 1},
+	# MP fase 11 (P11, RPG ART RAAD-20): skill-poses. Lazy: niet in SHEET_LIST en niet in MpPaperdollLook.REQUIRED_ANIMS,
+	# bakken pas bij het eerste gebruik (MpPaperdollSeat.tex).
+	"bash_swing": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"aimed_bow": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"evade_bow": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
+	"cast_forward_caster": {"w": 288, "h": 192, "cw": 48, "ch": 48, "cols": 6, "rows": 4},
 }
 
 const ANCHOR := Vector2i(12, 16)
@@ -72,6 +78,7 @@ const MP_SHEET_LIST: PackedStringArray = [
 	"heavy_charge_prism", "heavy_release_prism", "guard_prism",
 	"guard_hit_prism", "victory_prism", "cast_caster",
 	"downed", "revive_channel", "revive_getup",
+	"bash_swing", "aimed_bow", "evade_bow", "cast_forward_caster",
 ]
 
 const SKIN_ORDER: PackedStringArray = ["licht", "midden", "getint", "donker"]

@@ -1038,6 +1038,7 @@ func _ready() -> void:
 	# MP-split fase 9c optionele anim-staart in de snapshot (round-trip, oude decoder, [n=0], oude host = 9b, budget, solo; runner-only): of  godot -- --mpanimtailtest  (scripts/tests/mp_anim_tail_tests.gd).
 	# MP-split 9d anim-timing (heavy_release 740 ms, Anim.loop_from; runner-only): of  godot -- --mpanimtimingtest  (scripts/tests/mp_anim_timing_tests.gd).
 	# MP-split 9e skill-FX op release-frame, Archer-volleys op cast, remote heavy-lock, [n=0]-nit (runner-only): of  godot -- --mpskillfxtimingtest  (scripts/tests/mp_skill_fx_timing_tests.gd).
+	# MP-split fase 11 skill-poses (bash/aimed/evade/cast_forward, 108 PNG's, lazy-bake, solo-goldens; runner-only): of  godot -- --mpp11posestest  (scripts/tests/mp_p11_poses_tests.gd).
 	# SESSION_END wint van link-lost bij een trage gast (data-frame + host_left tegelijk klaar; runner-only): of  godot -- --sessionendracetest  (scripts/tests/session_end_race_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
@@ -1281,7 +1282,8 @@ func _ready() -> void:
 			["--mppaperdoll9btest", "res://scripts/tests/mp_paperdoll_9b_tests.gd", "MpPaperdoll9bTest", "mppaperdoll9btest"],
 			["--mpanimtailtest", "res://scripts/tests/mp_anim_tail_tests.gd", "MpAnimTailTest", "mpanimtailtest"],
 			["--mpanimtimingtest", "res://scripts/tests/mp_anim_timing_tests.gd", "MpAnimTimingTest", "mpanimtimingtest"],
-			["--mpskillfxtimingtest", "res://scripts/tests/mp_skill_fx_timing_tests.gd", "MpSkillFxTimingTest", "mpskillfxtimingtest"]]:
+			["--mpskillfxtimingtest", "res://scripts/tests/mp_skill_fx_timing_tests.gd", "MpSkillFxTimingTest", "mpskillfxtimingtest"],
+			["--mpp11posestest", "res://scripts/tests/mp_p11_poses_tests.gd", "MpP11PosesTest", "mpp11posestest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):

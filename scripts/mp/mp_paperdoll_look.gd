@@ -43,6 +43,18 @@ const ANIM_SHEET := {
 	"guard": "guard_{fam}", "guard_hit": "guard_hit_{fam}", "victory": "victory_{fam}",
 	"cast": "cast_caster", "downed": "downed",
 	"revive_channel": "revive_channel", "revive_getup": "revive_getup",
+	# MP fase 11 (lazy): vaste sheetnamen i.p.v. "{fam}" (aimed/evade bestaan alleen als bow, bash alleen als swing).
+	"bash": "bash_swing", "aimed": "aimed_bow", "evade": "evade_bow", "cast_forward": "cast_forward_caster",
+}
+
+## MP fase 11 (P11 skill-poses, RPG ART RAAD-20, SPEC §3): lazy anims. NIET in REQUIRED_ANIMS (required_sheets()/lazy_sheets() blijven
+## gelijk, mp_paperdoll_9a_tests onveranderd): de sheet wordt bij het eerste gebruik gebakken (MpPaperdollSeat.tex), nooit bij de start.
+## Klassen per lazy anim = de familie waarvoor de art bestaat; voor andere klassen is er geen sheet en geen terugval.
+const LAZY_ANIM_CLASSES := {
+	"bash": ["warrior", "priest"],
+	"aimed": ["archer"],
+	"evade": ["archer"],
+	"cast_forward": ["mage", "priest", "psytech"],
 }
 
 ## Frame-gegevens (HANDOFF_P7 tabel). axis = waar de richting zit: "rows" (down,left,right,up), "cols" (hurt/dodge: een cel per
@@ -64,6 +76,10 @@ const FRAMES := {
 	"downed": {"frames": 4, "axis": "none", "ms": [320, 200, 280, 200], "loop_from": 0, "release": -1},
 	"revive_channel": {"frames": 2, "axis": "rows", "ms": [200, 200], "loop_from": 0, "release": -1},
 	"revive_getup": {"frames": 5, "axis": "none", "ms": [200, 160, 140, 140, 140], "loop_from": -1, "release": -1},
+	"bash": {"frames": 6, "axis": "rows", "ms": [120, 180, 50, 110, 90, 160], "loop_from": -1, "release": 3},
+	"aimed": {"frames": 6, "axis": "rows", "ms": [120, 160, 240, 100, 120, 160], "loop_from": -1, "release": 3},
+	"evade": {"frames": 6, "axis": "rows", "ms": [100, 140, 80, 110, 90, 160], "loop_from": -1, "release": 3},
+	"cast_forward": {"frames": 6, "axis": "rows", "ms": [160, 180, 200, 120, 160, 200], "loop_from": -1, "release": 3},
 	"victory": {"frames": 6, "axis": "none", "ms": [120, 90, 140, 110, 200, 200], "loop_from": 4, "release": -1},
 }
 
@@ -90,6 +106,11 @@ static func has_cast_sheet(class_id: Variant) -> bool:
 	return CASTERS.has(class_of(class_id))
 
 
+## Lazy anim (P11): sheet wordt pas bij eerste gebruik gebakken.
+static func is_lazy_anim(anim: String) -> bool:
+	return LAZY_ANIM_CLASSES.has(anim)
+
+
 ## Sheet-sleutel voor (anim, klasse) zonder terugval; "" als er voor deze klasse geen art is (bv. cast voor Warrior).
 static func sheet_for(anim: String, class_id: Variant) -> String:
 	if not ANIM_SHEET.has(anim):
@@ -98,6 +119,8 @@ static func sheet_for(anim: String, class_id: Variant) -> String:
 	if cls == "":
 		return ""
 	if anim == "cast" and not CASTERS.has(cls):
+		return ""
+	if LAZY_ANIM_CLASSES.has(anim) and not (LAZY_ANIM_CLASSES[anim] as Array).has(cls):
 		return ""
 	var fam := str(FAMILY.get(cls, ""))
 	var sheet := str(ANIM_SHEET[anim]).replace("{fam}", fam)
