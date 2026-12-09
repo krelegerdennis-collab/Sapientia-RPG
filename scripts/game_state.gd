@@ -1031,6 +1031,7 @@ func _ready() -> void:
 	# Online-run opruimen na sessie-einde (host-pauze / titel; runner-only): of  godot -- --onlineruncleanuptest  (scripts/tests/online_run_cleanup_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# MP-split fase 11 merchant-scherm in de Archive Gate (runner-only): of  godot -- --mpmerchantshoptest  (scripts/tests/mp_merchant_shop_tests.gd).
+	# MP-split fase 12 PR C gast-stat-refresh midden in de lobby (HELLO hergebruikt, runner-only): of  godot -- --mpgueststatrefreshtest  (scripts/tests/mp_guest_stat_refresh_tests.gd).
 	# Gestopte co-op-sessie tikt de arena niet meer (zelfde frame als de scènewissel; runner-only): of  godot -- --sessionstopframetest  (scripts/tests/session_stop_frame_tests.gd).
 	# shutdown tijdens _drain_packets/_drop_peer stopt de rest van het frame (runner-only): of godot -- --sessionstopdraintest (scripts/tests/session_stop_drain_tests.gd).
 	# Kijkrichting van een remote CoopAvatar-stoel (host-sim, slagrichting, gast-decode; runner-only): of  godot -- --coopavatarfacingtest  (scripts/tests/coop_avatar_facing_tests.gd).
@@ -1260,6 +1261,7 @@ func _ready() -> void:
 			["--mpp7nitstest", "res://scripts/tests/mp_p7_nits_tests.gd", "MpP7NitsTest", "mpp7nitstest"],
 			["--mpmerchanttest", "res://scripts/tests/mp_merchant_tests.gd", "MpMerchantTest", "mpmerchanttest"],
 			["--mpmerchantshoptest", "res://scripts/tests/mp_merchant_shop_tests.gd", "MpMerchantShopTest", "mpmerchantshoptest"],
+			["--mpgueststatrefreshtest", "res://scripts/tests/mp_guest_stat_refresh_tests.gd", "MpGuestStatRefreshTest", "mpgueststatrefreshtest"],
 			["--mpcolosseumtest", "res://scripts/tests/mp_colosseum_tests.gd", "MpColosseumTest", "mpcolosseumtest"],
 			["--mpcoloboardtest", "res://scripts/tests/mp_colo_board_tests.gd", "MpColoBoardTest", "mpcoloboardtest"],
 			["--mpgateinteracttest", "res://scripts/tests/mp_gate_interact_tests.gd", "MpGateInteractTest", "mpgateinteracttest"],

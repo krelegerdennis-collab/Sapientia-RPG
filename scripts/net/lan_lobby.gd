@@ -82,6 +82,11 @@ var _display_name := ""
 var _want_character := ""
 var _hello_version := Protocol.VERSION
 var _hello_sent := false
+## PR C: emmer per peer voor stat-verversingen ({"n": tokens, "t": msec}); een burst van 6, daarna 2 per seconde.
+## Ruim genoeg voor snel achter elkaar kopen/uitrusten, krap genoeg tegen een gast die de ROSTER blijft uitlokken.
+var _stat_refresh_bucket: Dictionary = {}
+const STAT_REFRESH_BURST := 6.0
+const STAT_REFRESH_PER_SEC := 2.0
 var _join_wait := 0.0
 var _suppress := false
 var _remotes: Array[int] = []
@@ -643,7 +648,12 @@ func _on_host_v2(from_id: int, msg: Dictionary) -> void:
 
 
 func _on_hello_v2(from_id: int, body: Dictionary) -> void:
-	if from_id == Protocol.HOST_PEER_ID or _peer_slotted(from_id):
+	if from_id == Protocol.HOST_PEER_ID:
+		return
+	if _peer_slotted(from_id):
+		# Fase 12 PR C: een gast met een stoel die nog eens HELLO stuurt = stat-verversing (zie _on_stat_refresh).
+		# Een host van vóór PR C negeert zo'n HELLO stil (zelfde vroege return), dus dit blijft compatibel.
+		_on_stat_refresh(from_id, body)
 		return
 	if slots.size() >= Protocol.MAX_PLAYERS:
 		_refuse(from_id, Protocol.Refuse.FULL)
@@ -667,6 +677,70 @@ func _on_hello_v2(from_id: int, body: Dictionary) -> void:
 	_send_to(from_id, Protocol.Kind.WELCOME, {"slot": slot, "uid": uid}, Protocol.VERSION_ONLINE)
 	_emit_roster()
 	_resend_unacked(from_id, uid)
+
+
+## Fase 12 PR C (gast-stat-refresh): hergebruikt het bestaande HELLO-pakket (geen nieuw pakket/veld, VERSION_ONLINE blijft 2).
+## Alleen de stat-sleutel van een bestaande stoel wordt bijgewerkt, nooit naam, klasse, look of stoel. De HELLO moet
+## geldig zijn (Codec.read_hello_v2), dezelfde uid en klasse hebben als de stoel, en de stat wordt gesaneerd met
+## MpStatKey (zoals bij de eerste HELLO). ROSTER alleen bij een echte wijziging. Een slechte of te snelle HELLO wordt
+## stil genegeerd (geen REFUSE, geen kick). Geeft true als de roster is bijgewerkt.
+func _on_stat_refresh(from_id: int, body: Dictionary) -> bool:
+	if phase != Phase.IN or not body.has("stat"):
+		return false
+	var norm := Codec.read_hello_v2(body)
+	if not bool(norm.get("ok", false)) or not (norm.get("stat", null) is Dictionary):
+		return false
+	if not _stat_refresh_allowed(from_id):
+		return false
+	for row in slots:
+		if int(row.get("peer_id", 0)) != from_id:
+			continue
+		if str(row.get("uid", "")) != str(norm.get("uid", "")) or str(row.get("class", "")) != str(norm.get("class_id", "")):
+			return false
+		var clean: Dictionary = norm["stat"]
+		var had: Variant = row.get("stat", null)
+		if had is Dictionary and (had as Dictionary) == clean:
+			return false
+		row["stat"] = clean
+		_emit_roster()
+		roster_changed.emit()
+		return true
+	return false
+
+
+func _stat_refresh_allowed(peer_id: int) -> bool:
+	var now := _stat_now_msec()
+	var b: Dictionary = _stat_refresh_bucket.get(peer_id, {"n": STAT_REFRESH_BURST, "t": now})
+	var n := minf(STAT_REFRESH_BURST, float(b["n"]) + float(now - int(b["t"])) / 1000.0 * STAT_REFRESH_PER_SEC)
+	var ok := n >= 1.0
+	_stat_refresh_bucket[peer_id] = {"n": n - 1.0 if ok else n, "t": now}
+	return ok
+
+
+func _stat_now_msec() -> int:
+	return Time.get_ticks_msec()
+
+
+## Fase 12 PR C: een gast met een stoel stuurt zijn nieuwe stat-sleutel (level + uitrusting uit de opgeslagen voortgang)
+## naar de host via het bestaande HELLO-pakket. De host saneert en stuurt ROSTER opnieuw; zo zien alle gasten het.
+## Alleen online v2, alleen als gast met een stoel. false = niets verstuurd (geen wijziging of geen stoel).
+func refresh_own_stat(stat: Dictionary) -> bool:
+	if is_host or protocol_version != Protocol.VERSION_ONLINE or _peer == null or phase != Phase.IN or not _hello_sent:
+		return false
+	var class_id := str(_online_profile.get("class_id", ""))
+	if class_id == "" or local_slot == Protocol.NO_SLOT:
+		return false
+	var clean := MpStatKeyC.sanitize(class_id, stat)
+	var had: Variant = _online_profile.get("stat", null)
+	if had is Dictionary and (had as Dictionary) == clean:
+		return false
+	_online_profile["stat"] = clean
+	for row in slots:
+		if int(row.get("seat", row.get("slot", -1))) == local_slot:
+			row["stat"] = clean.duplicate(true)
+	_send_to(Protocol.HOST_PEER_ID, Protocol.Kind.HELLO, Codec.hello_body(_online_profile), Protocol.VERSION_ONLINE)
+	roster_changed.emit()
+	return true
 
 
 func _on_ready_packet(from_id: int, body: Dictionary) -> void:
@@ -1194,6 +1268,7 @@ func _remove_peer(peer_id: int) -> bool:
 			continue
 		next.append(row)
 	if removed:
+		_stat_refresh_bucket.erase(peer_id)
 		slots = next
 		_prune_ready()
 		roster_changed.emit()
@@ -1289,7 +1364,7 @@ func set_host_modes_open(modes: Array) -> bool:
 
 ## Fase 11 (merchant-scherm): de host zet na een aankoop de eigen stat-sleutel (level + gear) op de eigen rij, zodat
 ## de roster (en dus de party-opbouw bij Start) de nieuwe uitrusting kent. Gevalideerd zoals bij HELLO (MpStatKey.sanitize).
-## ROSTER alleen bij een wijziging. Een gast gebruikt dit niet: de verversing van een gast = PR C (nieuwe HELLO).
+## ROSTER alleen bij een wijziging. Een gast gebruikt refresh_own_stat (PR C, HELLO naar de host).
 func set_host_stat(stat: Dictionary) -> bool:
 	if not is_host:
 		return false
