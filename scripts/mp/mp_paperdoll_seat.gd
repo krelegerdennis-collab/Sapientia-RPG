@@ -131,7 +131,7 @@ func release() -> void:
 		task = -1
 
 
-## Textuur voor een animatie (met de terugval uit Look.resolve, bv. cast -> hit2 voor Warrior/Archer), of null als die
+## Textuur voor een animatie (sheet uit Look.resolve: cast is cast_swing, cast_bow of cast_caster), of null als die
 ## sheet nog niet gebakken is. Alleen bij gebeurtenissen aanroepen (niet per frame).
 func tex(anim: String) -> Texture2D:
 	var hit: Variant = texs.get(anim)

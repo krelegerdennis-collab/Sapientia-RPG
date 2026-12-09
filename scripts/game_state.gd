@@ -1036,6 +1036,7 @@ func _ready() -> void:
 	# Gestopte co-op-sessie tikt de arena niet meer (zelfde frame als de scènewissel; runner-only): of  godot -- --sessionstopframetest  (scripts/tests/session_stop_frame_tests.gd).
 	# shutdown tijdens _drain_packets/_drop_peer stopt de rest van het frame (runner-only): of godot -- --sessionstopdraintest (scripts/tests/session_stop_drain_tests.gd).
 	# Kijkrichting van een remote CoopAvatar-stoel (host-sim, slagrichting, gast-decode; runner-only): of  godot -- --coopavatarfacingtest  (scripts/tests/coop_avatar_facing_tests.gd).
+	# MP-split fase 9a2 echte cast-art Warrior/Archer (cast_swing/cast_bow; runner-only): of  godot -- --mppaperdollcasttest  (scripts/tests/mp_paperdoll_cast_tests.gd).
 	# MP-split fase 9a paper-doll baker levert de MP-anims (maten, frames, hub-bake byte-identiek, cache; runner-only): of  godot -- --mppaperdoll9atest  (scripts/tests/mp_paperdoll_9a_tests.gd).
 	# MP-split fase 9b paper-doll-avatar in de run (staten -> sheet/frame/richting, host + gast, terugval, solo ongewijzigd; runner-only): of  godot -- --mppaperdoll9btest  (scripts/tests/mp_paperdoll_9b_tests.gd).
 	# MP-split fase 9c optionele anim-staart in de snapshot (round-trip, oude decoder, [n=0], oude host = 9b, budget, solo; runner-only): of  godot -- --mpanimtailtest  (scripts/tests/mp_anim_tail_tests.gd).
@@ -1284,6 +1285,7 @@ func _ready() -> void:
 			["--sessionstopdraintest", "res://scripts/tests/session_stop_drain_tests.gd", "SessionStopDrainTest", "sessionstopdraintest"],
 			["--coopavatarfacingtest", "res://scripts/tests/coop_avatar_facing_tests.gd", "CoopAvatarFacingTest", "coopavatarfacingtest"],
 			["--mppaperdoll9atest", "res://scripts/tests/mp_paperdoll_9a_tests.gd", "MpPaperdoll9aTest", "mppaperdoll9atest"],
+			["--mppaperdollcasttest", "res://scripts/tests/mp_paperdoll_cast_tests.gd", "MpPaperdollCastTest", "mppaperdollcasttest"],
 			["--mppaperdoll9btest", "res://scripts/tests/mp_paperdoll_9b_tests.gd", "MpPaperdoll9bTest", "mppaperdoll9btest"],
 			["--mpanimtailtest", "res://scripts/tests/mp_anim_tail_tests.gd", "MpAnimTailTest", "mpanimtailtest"],
 			["--mpanimtimingtest", "res://scripts/tests/mp_anim_timing_tests.gd", "MpAnimTimingTest", "mpanimtimingtest"],
