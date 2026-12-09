@@ -18,9 +18,9 @@ Bron: RPG ART RAAD-20 (`/workspace/art_mp/p11_skill_poses/`, SPEC.md §3). Geïn
 | cast_forward | cast_forward_caster | mage, priest, psytech | 160/180/200/120/160/200 |
 
 ## Lazy-bake
-- De 4 anims staan NIET in `REQUIRED_ANIMS`: `required_sheets()`/`lazy_sheets()` (14 voor Warrior/Archer, 15 voor casters) en `mp_paperdoll_9a_tests` (incl. regel 229) blijven gelijk. Niets bakt ze bij de start, de hub of `bake_all`.
+- De 4 anims staan NIET in `REQUIRED_ANIMS`: `required_sheets()`/`lazy_sheets()` (15 per klasse sinds #663 cast_swing/cast_bow) en `mp_paperdoll_9a_tests` (incl. regel 229) blijven gelijk. Niets bakt ze bij de start, de hub of `bake_all`.
 - `MpPaperdollSeat.tex(anim)`: is de sheet nog niet gebakken en is de anim lazy, dan start de eerste aanroep één async-bake (`Baker.bake_sheets_async`, 1 sheet, 1 taak per sheet per stoel) en geeft `null` terug. De aanroeper (arena, `_pd_pose`) valt dan al terug zoals bij elke niet-klare sheet. Latere aanroepen (bij gebeurtenissen, niet per frame) ronden de klare taak af en leveren de textuur; `finish()`/`release()` wachten of weesen de taak.
-- Geen taak bij: `hold_async` (tests), stoel zonder look, klasse zonder art (bash voor Archer, aimed/evade voor niet-Archer, cast_forward voor Warrior/Archer). Geen terugval-anim: `resolve()` geeft `sheet ""`.
+- Geen taak bij: `hold_async` (tests), stoel zonder look, klasse zonder art (bash voor Archer, aimed/evade voor niet-Archer, cast_forward voor Warrior/Archer (die gebruiken `cast` = cast_swing/cast_bow uit #663)). Geen terugval-anim voor de lazy anims: `resolve()` geeft `sheet ""`. Merge met #663: FALLBACK_ANIM blijft leeg, goldens herberekend op 4881c580. Retry: een mislukte taakstart (-1) wordt niet als klaar gemarkeerd.
 
 ## SPEC-conflict (besluit gevraagd)
 SPEC §3.3 wil `overlays.schild.sheets.bash_swing`. De bestaande `mp_paperdoll_9a_tests.gd:146` eist exact 2 overlay-sheets (`guard_swing`, `guard_hit_swing`) en mag niet gewijzigd worden. De overlay-regel is daarom NIET toegevoegd: de Warrior-bash toont voorlopig geen schild-overlay (`schild_bash_swing.png` staat wel in de repo en in handwerk.txt). Oplossing na akkoord: die ene regel in het json + regel 146 in de 9a-test naar 3 sheets.
