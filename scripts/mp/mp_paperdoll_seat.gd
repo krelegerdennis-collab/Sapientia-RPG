@@ -60,6 +60,8 @@ var tail_act := -1
 var tail_hurt := -1
 var tail_guard := false
 var tail_channel := false
+## MP fase 11: lazy sheets (Look.LAZY_ANIM_CLASSES) die bij het eerste gebruik async gebakken worden. sheet -> taak-id (-1 = klaar/afgehandeld).
+var _lazy_tasks: Dictionary = {}
 ## Lussen (guard, revive_channel) op het huidige lichaam; null = uit.
 var guard_node: Node = null
 var channel_node: Node = null
@@ -77,6 +79,7 @@ func configure(p_slot: int, p_class: String, p_look: Dictionary) -> bool:
 	look = p_look.duplicate()
 	key = k
 	texs.clear()
+	_lazy_tasks.clear()
 	walk = null
 	ready = false
 	if _collect():
@@ -112,6 +115,10 @@ func force_bake() -> bool:
 
 ## Blokkerend: lopende taak afronden (arena-teardown, nooit per frame). De set wordt daarna klaar als alles er is.
 func finish() -> void:
+	for sheet in _lazy_tasks:
+		if int(_lazy_tasks[sheet]) >= 0:
+			WorkerThreadPool.wait_for_task_completion(int(_lazy_tasks[sheet]))
+			_lazy_tasks[sheet] = -1
 	if task >= 0:
 		WorkerThreadPool.wait_for_task_completion(task)
 		task = -1
@@ -126,6 +133,10 @@ static func wait_orphans() -> void:
 
 ## Laat een lopende taak los zonder te wachten (wordt later afgerond in poll()).
 func release() -> void:
+	for sheet in _lazy_tasks:
+		if int(_lazy_tasks[sheet]) >= 0:
+			_orphan_tasks.append(int(_lazy_tasks[sheet]))
+	_lazy_tasks.clear()
 	if task >= 0:
 		_orphan_tasks.append(task)
 		task = -1
@@ -143,9 +154,28 @@ func tex(anim: String) -> Texture2D:
 	if sheet == "":
 		return null
 	var t := Baker.peek_key(key, sheet)
+	if t == null and Look.is_lazy_anim(anim):
+		# P11 lazy-bake: eerste gebruik start de bake (async, eenmalig per sheet); tot dan null = de aanroeper valt terug.
+		_lazy_step(sheet)
+		t = Baker.peek_key(key, sheet)
 	if t != null:
 		texs[anim] = t
 	return t
+
+
+## Start de async-bake van een lazy sheet (eenmalig), of rondt een klare taak af. Niet blokkerend. Geen taak in hold_async (tests).
+func _lazy_step(sheet: String) -> void:
+	if not _lazy_tasks.has(sheet):
+		if hold_async or look.is_empty():
+			return
+		var tid_new := Baker.bake_sheets_async(look, PackedStringArray([sheet]))
+		if tid_new >= 0:   # -1 = taak niet gestart: niet als klaar markeren, een volgende tex() probeert opnieuw
+			_lazy_tasks[sheet] = tid_new
+		return
+	var tid := int(_lazy_tasks[sheet])
+	if tid >= 0 and WorkerThreadPool.is_task_completed(tid):
+		WorkerThreadPool.wait_for_task_completion(tid)
+		_lazy_tasks[sheet] = -1
 
 
 ## Effectieve anim (na terugval) voor de frame-tabel.
