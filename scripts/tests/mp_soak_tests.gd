@@ -127,6 +127,7 @@ func _soak(seed_v: int, class_id: String, level: int, steps: int) -> void:
 	if not _tie_checked:
 		_check_equal_distance_ties()
 		_tie_checked = true
+	await _probe_shop_refused()
 	_inv("na setup")
 	var picks: Array[String] = []
 	for k in WEIGHTS.keys():
@@ -395,6 +396,10 @@ func _panel_kinds() -> String:
 ## anders TEMPORARY ASSUMPTION in archive_gate.gd: een open circuit- (O) of moduspaneel (P)
 ## gaat dicht via close_picker (1 -> 0) en de HUD komt terug;
 ## anders opent het doel onder de speler (of near_board als er geen body is).
+## P is hier gelijk aan het modus-deel van _hub_panel_open(): ArchiveGate.open_picker zet
+## _mode_panel zichtbaar en verbergt daarna het basis-_picker. Deze walk roept nooit alleen
+## OnlineHal.open_picker aan, dus picker_open() zonder colo betekent _mode_panel.visible.
+## O is colo_panel_open(). O of P dekt dus _hub_panel_open() voor elke toestand die de walk bereikt.
 func _oracle_kinds_after_interact(before: String) -> String:
 	if before.begins_with("M") or before.substr(1, 1) == "C":
 		return before
@@ -429,6 +434,40 @@ func _oracle_merchant_can_open() -> bool:
 			row = candidate
 			break
 	return str(row.get("uid", "")) != "" and str(row.get("class", row.get("class_id", ""))) != ""
+
+
+## Vast stapje, buiten de geseede walk: merchant met lege uid, en apart met lege klasse.
+## open_merchant weigert dan; de bitmasker blijft ----. De lobbyrij gaat daarna terug.
+func _probe_shop_refused() -> void:
+	var lobby := gate.lobby as LanLobby
+	if lobby == null or lobby.slots.is_empty():
+		_viol("gate_panels", false, "shop_refused: geen lobbyrij")
+		return
+	var saved: Dictionary = (lobby.slots[0] as Dictionary).duplicate(true)
+	var prev_action := _action
+	_action = "shop_refused"
+	_close_panels()
+	await get_tree().process_frame
+	for blank in ["uid", "class"]:
+		var row: Dictionary = saved.duplicate(true)
+		row[blank] = ""
+		lobby.slots[0] = row
+		_close_panels()
+		gate.place_local(GateC.MERCHANT_POINT)
+		await get_tree().process_frame
+		var before := _panel_kinds()
+		var expect := _oracle_kinds_after_interact(before)
+		gate.interact()
+		await get_tree().process_frame
+		var got := _panel_kinds()
+		_cov["gate:shop_refused"] = int(_cov.get("gate:shop_refused", 0)) + 1
+		_viol("gate_panels", got == "----" and expect == "----",
+				"merchant geweigerd (%s leeg): panelen %s, orakel %s (verwacht ----)" % [blank, got, expect])
+		_close_panels()
+	lobby.slots[0] = saved.duplicate(true)
+	_close_panels()
+	await get_tree().process_frame
+	_action = prev_action
 
 
 # --- schermen -----------------------------------------------------------------------------------
@@ -888,7 +927,7 @@ func _viol(tag: String, ok: bool, msg: String) -> void:
 func _coverage() -> void:
 	var need := ["gate", "rules_equip", "rules_unequip", "rules_buy", "rules_sell", "char_equip", "char_unequip", "shop_buy", "shop_sell",
 			"shop_equip", "fill_kinds", "fill_stack", "loot", "grant", "save_load", "buy:ok", "buy:refused", "buy:trade", "sell:ok", "sell:refused",
-			"equip:ok", "equip:refused", "unequip:ok", "unequip:refused", "seen:kinds20", "seen:stack99", "fill:worn99", "gate:only_gate", "gate:only_colo", "gate:only_shop", "gate:none", "gate:nearest", "gate:overlap_nearest"]
+			"equip:ok", "equip:refused", "unequip:ok", "unequip:refused", "seen:kinds20", "seen:stack99", "fill:worn99", "gate:only_gate", "gate:only_colo", "gate:only_shop", "gate:none", "gate:nearest", "gate:overlap_nearest", "gate:shop_refused"]
 	var missing: Array[String] = []
 	for k in need:
 		if int(_cov.get(k, 0)) <= 0:
