@@ -1027,6 +1027,7 @@ func _ready() -> void:
 	# MP-split fase 8f press_equip/press_unequip wacht bij uitgeschakelde knop + can_equip/equip-behoud (runner-only): of godot -- --mppressguardtest (scripts/tests/mp_press_guard_tests.gd).
 	# MP-split fase 10 Archive Gate interact-pads (RAAD-19 option B; runner-only): of godot -- --mpgatepadstest (scripts/tests/mp_gate_pads_tests.gd).
 	# MP-split P10 option A: Archive Gate HUD verborgen bij open Colosseum-/moduspaneel (runner-only): of godot -- --mpgatehudboardtest (scripts/tests/mp_gate_hud_board_tests.gd).
+	# MP-split P10 HUD variant B: Archive Gate HUD naar links, Colosseum-muurbord vrij (runner-only): of godot -- --mpgatehudshifttest (scripts/tests/mp_gate_hud_shift_tests.gd).
 	# Online-run opruimen na sessie-einde (host-pauze / titel; runner-only): of  godot -- --onlineruncleanuptest  (scripts/tests/online_run_cleanup_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# MP-split fase 11 merchant-scherm in de Archive Gate (runner-only): of  godot -- --mpmerchantshoptest  (scripts/tests/mp_merchant_shop_tests.gd).
@@ -1273,6 +1274,7 @@ func _ready() -> void:
 			["--mppressguardtest", "res://scripts/tests/mp_press_guard_tests.gd", "MpPressGuardTest", "mppressguardtest"],
 			["--mpgatepadstest", "res://scripts/tests/mp_gate_pads_tests.gd", "MpGatePadsTest", "mpgatepadstest"],
 			["--mpgatehudboardtest", "res://scripts/tests/mp_gate_hud_board_tests.gd", "MpGateHudBoardTest", "mpgatehudboardtest"],
+			["--mpgatehudshifttest", "res://scripts/tests/mp_gate_hud_shift_tests.gd", "MpGateHudShiftTest", "mpgatehudshifttest"],
 			["--mpdungeonmodetest", "res://scripts/tests/mp_dungeon_mode_tests.gd", "MpDungeonModeTest", "mpdungeonmodetest"],
 			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"],
 			["--sessionendracetest", "res://scripts/tests/session_end_race_tests.gd", "SessionEndRaceTest", "sessionendracetest"],
