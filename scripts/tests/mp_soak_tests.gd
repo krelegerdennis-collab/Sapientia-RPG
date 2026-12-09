@@ -278,10 +278,14 @@ func _step_gate() -> void:
 			and _far(p, GateC.ARCHIVIST_POINT, 1.0)
 	var where := "pos=(%.1f,%.1f)" % [p.x, p.y]
 	var nearest := _nearest_sure(p, pts)
+	# Bitmasker MCOP moet na elke interact gelijk zijn aan het orakel (zelfde regel als ArchiveGate.interact).
+	var before1 := _panel_kinds()
+	var expect1 := _oracle_kinds_after_interact(before1)
 	gate.interact()
 	await get_tree().process_frame
 	var n1 := _panels()
-	_viol("gate_panels", n1 <= 1, "interact opende %d panelen (%s)" % [n1, where])
+	var got1 := _panel_kinds()
+	_viol("gate_panels", got1 == expect1, "interact: panelen %s, orakel %s, n=%d (%s)" % [got1, expect1, n1, where])
 	for pair in [["only_gate", only_gate], ["only_colo", only_colo], ["only_shop", only_shop], ["none", none], ["overlap", near_gate and near_colo or near_gate and near_shop or near_colo and near_shop or near_arch and (near_gate or near_colo or near_shop)]]:
 		if bool(pair[1]):
 			_cov["gate:" + str(pair[0])] = int(_cov.get("gate:" + str(pair[0]), 0)) + 1
@@ -302,10 +306,12 @@ func _step_gate() -> void:
 		var want := {"gate": "-" + "-" + "-" + "P", "colo": "-" + "-" + "O" + "-", "merchant": "M---", "archivist": "----"}
 		_viol("gate_nearest", _panel_kinds() == str(want[nearest]), "dichtstbij=%s maar panelen=%s (%s)" % [nearest, _panel_kinds(), where])
 	var kinds_before := _panel_kinds()
+	var expect2 := _oracle_kinds_after_interact(kinds_before)
 	gate.interact()
 	await get_tree().process_frame
 	var n2 := _panels()
-	_viol("gate_panels", n2 <= 1 and (n1 == 0 or _panel_kinds() == kinds_before), "tweede interact: panelen %d -> %d, soort %s -> %s (%s)" % [n1, n2, kinds_before, _panel_kinds(), where])
+	var got2 := _panel_kinds()
+	_viol("gate_panels", got2 == expect2, "tweede interact: panelen %d -> %d, soort %s -> %s, orakel %s (%s)" % [n1, n2, kinds_before, got2, expect2, where])
 	if gate.merchant_open() and rng.randf() < 0.7:
 		await _shop_actor_step(_gate_private_actor("merchant"))
 	elif rng.randf() < 0.3:
@@ -381,6 +387,48 @@ func _gate_private_actor(kind: String) -> Node:
 func _panel_kinds() -> String:
 	return "%s%s%s%s" % ["M" if gate.merchant_open() else "-", "C" if gate.character_open() else "-",
 			"O" if gate.colo_panel_open() else "-", "P" if (gate.picker_open() and not gate.colo_panel_open()) else "-"]
+
+
+## Verwachte bitmasker (MCOP) ná ArchiveGate.interact(), uit de bitmasker ervóór.
+## Zelfde volgorde als scripts/mp/archive_gate.gd interact():
+## merchant of personage open → return (niets wijzigt);
+## anders TEMPORARY ASSUMPTION in archive_gate.gd: een open circuit- (O) of moduspaneel (P)
+## gaat dicht via close_picker (1 -> 0) en de HUD komt terug;
+## anders opent het doel onder de speler (of near_board als er geen body is).
+func _oracle_kinds_after_interact(before: String) -> String:
+	if before.begins_with("M") or before.substr(1, 1) == "C":
+		return before
+	if before.substr(2, 1) == "O" or before.substr(3, 1) == "P":
+		return "----"
+	var body: Node2D = gate.local_body()
+	if body == null:
+		return "---P" if gate.near_board() else "----"
+	return _oracle_fresh_open(str(gate.interact_target(body.position)))
+
+
+func _oracle_fresh_open(target: String) -> String:
+	match target:
+		"gate":
+			return "---P"
+		"colo":
+			return "--O-"
+		"merchant":
+			return "M---" if _oracle_merchant_can_open() else "----"
+		_:
+			return "----"
+
+
+## Zelfde weigering als ArchiveGate.open_merchant: zonder uid én klasse op de eigen lobbyrij geen scherm.
+func _oracle_merchant_can_open() -> bool:
+	var lobby := gate.lobby as LanLobby
+	if lobby == null:
+		return false
+	var row: Dictionary = {}
+	for candidate in lobby.slots:
+		if int(candidate.get("slot", candidate.get("seat", -1))) == int(lobby.local_slot):
+			row = candidate
+			break
+	return str(row.get("uid", "")) != "" and str(row.get("class", row.get("class_id", ""))) != ""
 
 
 # --- schermen -----------------------------------------------------------------------------------
