@@ -142,7 +142,7 @@ func release() -> void:
 		task = -1
 
 
-## Textuur voor een animatie (met de terugval uit Look.resolve, bv. cast -> hit2 voor Warrior/Archer), of null als die
+## Textuur voor een animatie (sheet uit Look.resolve: cast is cast_swing, cast_bow of cast_caster), of null als die
 ## sheet nog niet gebakken is. Alleen bij gebeurtenissen aanroepen (niet per frame).
 func tex(anim: String) -> Texture2D:
 	var hit: Variant = texs.get(anim)
@@ -168,7 +168,9 @@ func _lazy_step(sheet: String) -> void:
 	if not _lazy_tasks.has(sheet):
 		if hold_async or look.is_empty():
 			return
-		_lazy_tasks[sheet] = Baker.bake_sheets_async(look, PackedStringArray([sheet]))
+		var tid_new := Baker.bake_sheets_async(look, PackedStringArray([sheet]))
+		if tid_new >= 0:   # -1 = taak niet gestart: niet als klaar markeren, een volgende tex() probeert opnieuw
+			_lazy_tasks[sheet] = tid_new
 		return
 	var tid := int(_lazy_tasks[sheet])
 	if tid >= 0 and WorkerThreadPool.is_task_completed(tid):

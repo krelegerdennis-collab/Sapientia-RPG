@@ -327,7 +327,7 @@ func _host_class_tests(cls: String) -> void:
 	check("%s opstaan: revive_getup (5 frames, geen richting)" % tag, _anim(av, "SomKO") == null and gu != null and gu.texture == seat.tex("revive_getup")
 			and gu.seq == [0, 1, 2, 3, 4])
 	_clear_poses(av)
-	# skills: lichaamsanimatie uit skill_anims.json (cast -> hit2 voor Warrior/Archer zolang 9a2 niet gemerged is)
+	# skills: lichaamsanimatie uit skill_anims.json (Warrior cast_swing, Archer cast_bow)
 	var skills := MpClassDataC.skills(cls)
 	for sk in skills:
 		var sid := str(sk.get("id", ""))
@@ -339,8 +339,10 @@ func _host_class_tests(cls: String) -> void:
 		var eff := str(Look.resolve(want_anim, cls)["sheet"])
 		check("%s skill %s -> %s (%s), rij omhoog" % [tag, sid, want_anim, eff], sa != null and sa.texture == seat.tex(want_anim)
 				and sa.texture == Baker.peek_key(seat.key, eff) and int(sa.seq[0]) == int(_want_seq(Look.resolve(want_anim, cls)["anim"], 3)[0]))
-	if cls == "warrior" or cls == "archer":
-		check("%s: cast valt terug op hit2 (9a2 niet gemerged)" % tag, seat.tex("cast") == seat.tex("hit2"))
+	if cls == "warrior":
+		check("%s: cast = cast_swing (geen hit2-terugval)" % tag, seat.tex("cast") == Baker.peek_key(seat.key, "cast_swing") and seat.tex("cast") != seat.tex("hit2"))
+	elif cls == "archer":
+		check("%s: cast = cast_bow (geen hit2-terugval)" % tag, seat.tex("cast") == Baker.peek_key(seat.key, "cast_bow") and seat.tex("cast") != seat.tex("hit2"))
 	else:
 		check("%s: cast = cast_caster" % tag, seat.tex("cast") == Baker.peek_key(seat.key, "cast_caster"))
 	# skill breekt een lopende slag niet af (treffer-timing)

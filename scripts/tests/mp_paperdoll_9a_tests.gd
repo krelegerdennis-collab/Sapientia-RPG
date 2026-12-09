@@ -215,9 +215,10 @@ func _mapping_tests() -> void:
 	check("familie per klasse", Look.family_for("warrior") == "swing" and Look.family_for("priest") == "swing" and Look.family_for("archer") == "bow" and Look.family_for("mage") == "prism" and Look.family_for("psytech") == "prism")
 	check("hit1 swing = bestaande hub-sheet 'attack'", Look.sheet_for("hit1", "warrior") == "attack" and Look.sheet_for("hit1", "priest") == "attack")
 	check("hit1 bow/prism hebben eigen sheet", Look.sheet_for("hit1", "archer") == "hit1_bow" and Look.sheet_for("hit1", "mage") == "hit1_prism" and Look.sheet_for("hit1", "psytech") == "hit1_prism")
-	check("cast-sheet alleen voor casters", Look.sheet_for("cast", "mage") == "cast_caster" and Look.sheet_for("cast", "priest") == "cast_caster" and Look.sheet_for("cast", "psytech") == "cast_caster" and Look.sheet_for("cast", "warrior") == "" and Look.sheet_for("cast", "archer") == "")
+	check("cast-sheet: casters cast_caster, Warrior cast_swing, Archer cast_bow", Look.sheet_for("cast", "mage") == "cast_caster" and Look.sheet_for("cast", "priest") == "cast_caster" and Look.sheet_for("cast", "psytech") == "cast_caster" and Look.sheet_for("cast", "warrior") == "cast_swing" and Look.sheet_for("cast", "archer") == "cast_bow")
 	var fb := Look.resolve("cast", "warrior")
-	check("cast voor Warrior/Archer valt terug op hit2 (TEMPORARY ASSUMPTION)", bool(fb["fallback"]) and fb["anim"] == "hit2" and fb["sheet"] == "hit2_swing" and Look.resolve("cast", "archer")["sheet"] == "hit2_bow")
+	var fb_a := Look.resolve("cast", "archer")
+	check("cast voor Warrior/Archer gebruikt eigen sheet (geen hit2-terugval)", fb["fallback"] == false and fb["anim"] == "cast" and fb["sheet"] == "cast_swing" and fb_a["fallback"] == false and fb_a["anim"] == "cast" and fb_a["sheet"] == "cast_bow")
 	check("onbekende anim/klasse geeft lege sheet", Look.sheet_for("nope", "mage") == "" and Look.sheet_for("hit1", "nope") == "")
 	var every := true
 	for cls in Look.CLASS_IDS:
@@ -226,7 +227,7 @@ func _mapping_tests() -> void:
 				every = false
 	check("elke vereiste sheet is een bekende baker-sheet", every)
 	check("lazy sheets = vereist min hub-sheets", Look.lazy_sheets("warrior").size() + Look.hub_sheets("warrior").size() == Look.required_sheets("warrior").size() and Look.hub_sheets("warrior").size() == 5)
-	check("casters hebben 1 sheet meer (cast_caster); Warrior/Archer 14", Look.required_sheets("mage").size() == 15 and Look.required_sheets("warrior").size() == 14 and Look.required_sheets("archer").size() == 14 and Look.required_sheets("priest").size() == 15)
+	check("alle vijf klassen hebben 15 verplichte sheets", Look.required_sheets("mage").size() == 15 and Look.required_sheets("priest").size() == 15 and Look.required_sheets("psytech").size() == 15 and Look.required_sheets("warrior").size() == 15 and Look.required_sheets("archer").size() == 15)
 	# Framegegevens.
 	var frames_ok := true
 	for anim in Look.FRAMES:

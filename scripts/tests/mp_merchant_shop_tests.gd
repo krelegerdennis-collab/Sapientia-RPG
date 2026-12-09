@@ -4,7 +4,7 @@ extends Node
 ##   godot --path . -- --mpmerchantshoptest [--shots=<map>]
 ## Dekt: interact bij de merchant opent het scherm direct (geen gesprek), touch (ROW_TOUCH, veilig gebied), Engelse
 ## teksten, hogere tiers zichtbaar met slot en unlock-level (niet te koop), kopen/verkopen/uitrusten + meteen opslaan,
-## inruil alleen via de eigen knop, opslagfout, host zet de eigen roster-stat bij (gast pas bij een nieuwe HELLO, PR C),
+## inruil alleen via de eigen knop, opslagfout, host zet de eigen roster-stat bij, gast stuurt de nieuwe stat via HELLO (PR C), te weinig goud = grijs, dubbeltik veilig,
 ## echte relay (ROSTER opnieuw verstuurd), solo onaangetast. Regels/data zelf: --mpmerchanttest.
 ## Schrijft een eigen user://mp/progress.json en zet het oude bestand daarna terug. Zie docs/mp_split/PHASE11.md.
 
@@ -74,6 +74,7 @@ func _run() -> void:
 	await _screen_sell_equip()
 	await _screen_save_failure()
 	await _screen_touch_layout()
+	await _screen_grey_double_tap()
 	await _gate_host()
 	await _gate_guest()
 	_lobby_stat()
@@ -103,9 +104,15 @@ func _data_and_decisions() -> void:
 			not FileAccess.get_file_as_string("res://scripts/coop/online_hal.gd").contains("MerchantScreen")
 			and FileAccess.get_file_as_string("res://scripts/mp/archive_gate.gd").contains("MerchantScreenC"))
 	check("tabs: alleen Buy / Sell / Equip", ScreenC.TABS == ["buy", "sell", "equip"])
-	check("32px-detail is een gemarkeerde PLACEHOLDER (16px nearest 2x), in code en commentaar",
-			FileAccess.get_file_as_string("res://scripts/mp/mp_item_icons.gd").contains("PLACEHOLDER")
-			and FileAccess.get_file_as_string("res://scripts/mp/mp_merchant_screen.gd").contains("PLACEHOLDER"))
+	var ids32: Array = _icon32_ids()
+	check("32px-set: alle 60 ids uit de 16px-set hebben een echt 32x32-bestand", ids32.size() == 60
+			and ids32.all(_has_tex32) and IconsC.has_icon32(SWORD2) and IconsC.tex32(SWORD2).get_width() == 32
+			and IconsC.tex32(SWORD2).get_height() == 32)
+	check("detailkader aanwezig (16x16, 9-slice 3)", IconsC.detail_frame() != null
+			and IconsC.detail_frame().get_width() == 16 and IconsC.detail_frame().get_height() == 16)
+	check("geen PLACEHOLDER-markering meer in icon- of schermcode",
+			not FileAccess.get_file_as_string("res://scripts/mp/mp_item_icons.gd").contains("PLACEHOLDER")
+			and not FileAccess.get_file_as_string("res://scripts/mp/mp_merchant_screen.gd").contains("PLACEHOLDER"))
 
 
 # --- scherm: Buy ---------------------------------------------------------------------------------
@@ -136,11 +143,18 @@ func _screen_buy() -> void:
 			and str(shop.row(SWORD3).get_meta("label")).contains("Lv 14"))
 	shop.row(SWORD2).grab_focus()
 	var tex: Texture2D = shop.detail_icon.texture
-	check("detail bij focus: naam, T2 Weapon + ATK 20, Buy/Sell-prijs; icoon = 16px, 2x in een 32px-vak (placeholder)",
+	check("detail bij focus: naam, T2 Weapon + ATK 20, Buy/Sell-prijs; echt 32px-icoon in een 32px-vak",
 			shop.detail_name.text == "Gate Sword" and shop.detail_desc.text.contains("ATK 20") and shop.detail_desc.text.contains("Weapon")
 			and shop.detail_price.text.contains("Buy 300g") and shop.detail_price.text.contains("Sell 150g")
-			and tex != null and tex.get_width() == 16 and shop.detail_icon.custom_minimum_size == Vector2(32, 32)
+			and tex != null and tex.get_width() == 32 and tex.get_height() == 32 and tex == IconsC.tex32(SWORD2)
+			and shop.detail_icon.custom_minimum_size == Vector2(32, 32)
 			and shop.detail_icon.expand_mode == TextureRect.EXPAND_IGNORE_SIZE and shop.detail_icon.visible)
+	check("detailkader om het paneel (NinePatchRect 9-slice 3, hoogte 38)", shop.detail_frame != null
+			and shop.detail_frame.texture == IconsC.detail_frame()
+			and shop.detail_frame.patch_margin_left == 3 and shop.detail_frame.patch_margin_top == 3
+			and shop.detail_frame.patch_margin_right == 3 and shop.detail_frame.patch_margin_bottom == 3
+			and shop.detail_frame.custom_minimum_size.y == 38.0)
+	await _shot("merchant_detail_32")
 	check("detail van een dichte tier meldt het unlock-level", _detail_after(shop, SWORD3).contains("Unlocks at lv 14"))
 	var saved_uid := [""]
 	shop.saved.connect(func(u: String) -> void: saved_uid[0] = u)
@@ -320,6 +334,56 @@ func _screen_touch_layout() -> void:
 	_free(shop)
 
 
+# --- scherm: grijs bij te weinig goud, dubbeltik (PR C, optioneel) -------------------------------
+
+func _screen_grey_double_tap() -> void:
+	var shield := "mp_zwaar_schild_t2"
+	_write_rec(HOST_UID, 9, 150)
+	var shop = await _shop("warrior")
+	check("te weinig goud (150): het T2-zwaard (300g) is grijs, het schild (100g) niet",
+			bool(shop.row(SWORD2).get_meta("greyed", false)) and not bool(shop.row(shield).get_meta("greyed", false)))
+	check("een dichte tier en een bezit-rij blijven ook grijs", bool(shop.row(SWORD3).get_meta("greyed", false)))
+	shop.row(SWORD2).emit_signal("pressed")
+	check("grijs maar tikbaar: geeft de reden, niets gewijzigd", shop.last_text == "Not enough gold." and shop.c.gold == 150 and not shop.c.bag.has(SWORD2))
+	_free(shop)
+	_write_rec(HOST_UID, 9, 5000)
+	shop = await _shop("warrior")
+	check("genoeg goud: niets grijs behalve dichte tiers", not bool(shop.row(SWORD2).get_meta("greyed", false))
+			and not bool(shop.row(shield).get_meta("greyed", false)) and bool(shop.row(SWORD3).get_meta("greyed", false)))
+	_free(shop)
+	# dubbeltik: twee 'pressed' op dezelfde (net verwijderde) knop in dezelfde frame
+	_write_rec(HOST_UID, 9, 350)
+	shop = await _shop("warrior")
+	var saves := [0]
+	shop.saved.connect(func(_u: String) -> void: saves[0] += 1)
+	var btn: Button = shop.row(SWORD2)
+	btn.emit_signal("pressed")
+	btn.emit_signal("pressed")
+	check("dubbeltik op Buy: eenmaal betaald (350 - 300), eenmaal in de tas, eenmaal opgeslagen",
+			shop.c.gold == 50 and int(shop.c.bag.get(SWORD2, 0)) == 1 and int(MpProgressC.record(HOST_UID)["gold"]) == 50 and saves[0] == 1
+			and shop.last_text == "You already own this.")
+	_free(shop)
+	_write_rec(HOST_UID, 14, 1000, {}, {"wapen": SWORD2})
+	shop = await _shop("warrior")
+	saves[0] = 0
+	shop.saved.connect(func(_u: String) -> void: saves[0] += 1)
+	var tb: Button = shop.row(SWORD3, "trade")
+	tb.emit_signal("pressed")
+	tb.emit_signal("pressed")
+	check("dubbeltik op Trade in: eenmaal ingeruild (goud 550, T3 uitgerust, T2 weg), niet twee keer",
+			shop.c.gold == 550 and str(shop.c.equip["wapen"]) == SWORD3 and not shop.c.bag.has(SWORD2) and not shop.c.bag.has(SWORD3) and saves[0] == 1)
+	_free(shop)
+	_write_rec(HOST_UID, 14, 0, {SWORD2: 1}, {"wapen": SWORD3})
+	shop = await _shop("warrior")
+	shop.show_sell()
+	var sb: Button = shop.row(SWORD2)
+	sb.emit_signal("pressed")
+	sb.emit_signal("pressed")
+	check("dubbeltik op Sell: eenmaal verkocht (+150), de tweede tik vindt niets meer", shop.c.gold == 150 and not shop.c.bag.has(SWORD2)
+			and int(MpProgressC.record(HOST_UID)["gold"]) == 150 and shop.last_text == "You don't have that.")
+	_free(shop)
+
+
 # --- Archive Gate, host --------------------------------------------------------------------------
 
 func _gate_host() -> void:
@@ -387,7 +451,7 @@ func _gate_guest() -> void:
 	gate._merchant.buy(SWORD2)
 	gate._merchant.equip_item(SWORD2)
 	check("gast: opgeslagen onder het eigen uid", (MpProgressC.record(GUEST_UID)["equip"] as Dictionary).get("wapen", "") == SWORD2)
-	check("gast: de roster (wat de host ziet) verandert niet; verversen = PR C (nieuwe HELLO)", not (((lob.slots[1] as Dictionary)["stat"] as Dictionary)["eq"] as Array).has(SWORD2))
+	check("gast zonder echte verbinding (stub): niets te versturen, de roster blijft ongewijzigd", not (((lob.slots[1] as Dictionary)["stat"] as Dictionary)["eq"] as Array).has(SWORD2))
 	check("gast: de volgende HELLO (online_packet) draagt wel de nieuwe uitrusting",
 			(CoopLobbyScreen.online_packet({"uid": GUEST_UID, "name": "Guest", "class": "warrior"})["stat"]["eq"] as Array).has(SWORD2))
 	_free_gate(gate, lob)
@@ -409,7 +473,7 @@ func _lobby_stat() -> void:
 	lob.free()
 
 
-# --- relay: host zet bij, ROSTER opnieuw, gast pas bij nieuwe HELLO ------------------------------
+# --- relay: host zet bij, ROSTER opnieuw; gast stuurt HELLO (PR C), host ziet het ------------------------------
 
 func _relay_flow() -> void:
 	var s: MpSession = MpSessionC.new()
@@ -454,7 +518,7 @@ func _relay_flow() -> void:
 	check("relay: host-rij en gast-roster zijn gelijk (lv 20, T2)", got and (host_row["stat"] as Dictionary)["eq"] == _guest_view_eq(g1, HOST_UID))
 	gate.close_merchant()
 	await get_tree().process_frame
-	# gast winkelt: de host ziet het pas bij een nieuwe HELLO
+	# gast winkelt: de nieuwe stat gaat in een HELLO naar de host (PR C)
 	var gate_g = (load(GATE) as PackedScene).instantiate()
 	gate_g.auto_lobby = false
 	add_child(gate_g)
@@ -467,14 +531,10 @@ func _relay_flow() -> void:
 	var weapon := "mp_mage_wapen_t2"
 	gate_g._merchant.buy(weapon)
 	gate_g._merchant.equip_item(weapon)
-	await get_tree().create_timer(0.5).timeout
-	var guest_row := {}
-	for row in host.slots:
-		if str(row.get("uid", "")) == guest_uid:
-			guest_row = row
-	check("relay: de gast kocht en rustte uit; de host-roster houdt de gast-stat van de HELLO (PR C verversen)",
-			not guest_row.is_empty() and not ((guest_row.get("stat", {}) as Dictionary).get("eq", []) as Array).has(weapon)
-			and (MpProgressC.record(guest_uid)["equip"] as Dictionary).get("wapen", "") == weapon)
+	var host_sees := await _wait(func() -> bool: return _host_view_eq(host, guest_uid).has(weapon))
+	check("relay (PR C): de gast kocht en rustte uit; de host ziet het zonder rejoin (host-roster heeft T2 op de gast-rij)",
+			host_sees and (MpProgressC.record(guest_uid)["equip"] as Dictionary).get("wapen", "") == weapon)
+	check("relay (PR C): de gast ziet het ook op de eigen rij na de ROSTER van de host", await _wait(func() -> bool: return _guest_view_eq(g1, guest_uid).has(weapon)))
 	gate_g.lobby = null
 	remove_child(gate_g)
 	gate_g.free()
@@ -482,6 +542,10 @@ func _relay_flow() -> void:
 	remove_child(gate)
 	gate.free()
 	GameState.exit_mp()
+
+
+func _host_view_eq(host: LanLobby, uid: String) -> Array:
+	return _guest_view_eq(host, uid)
 
 
 func _guest_view_eq(g: LanLobby, uid: String) -> Array:
@@ -513,6 +577,27 @@ func _no_mp_refs(p: String) -> bool:
 
 func _has_icon(id: String) -> bool:
 	return IconsC.has_icon(id)
+
+
+func _icon32_ids() -> Array:
+	var out: Array = []
+	var d := DirAccess.open("res://assets/ui/icons/mp")
+	if d == null:
+		return out
+	d.list_dir_begin()
+	var n := d.get_next()
+	while n != "":
+		if n.ends_with(".png"):
+			out.append(n.get_basename())
+		n = d.get_next()
+	d.list_dir_end()
+	out.sort()
+	return out
+
+
+func _has_tex32(id: String) -> bool:
+	var t: Texture2D = IconsC.tex32(id)
+	return IconsC.has_icon32(id) and t != null and t.get_width() == 32 and t.get_height() == 32
 
 
 func _open_ok(gate) -> bool:

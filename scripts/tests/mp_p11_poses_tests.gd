@@ -3,7 +3,7 @@ extends Node
 ## Runner-only (niet in tests.yml):  godot --path . -- --mpp11posestest
 ## Meet: (1) 108 bestanden laden met maat 288x192 / 6 kolommen x 4 rijen, (2) lazy-bake pas bij eerste gebruik, nooit bij de start,
 ## (3) terugval (null, geen taak) bij ontbrekende/niet-gebakken textuur, onjuiste klasse, hold_async, (4) solo-goldens (sha256 van gebakken
-## hub- en vereiste sheets + gedrag van Look.resolve/sheet_for/required_sheets op base 79c41a08) zijn onveranderd.
+## hub- en vereiste sheets + gedrag van Look.resolve/sheet_for/required_sheets op base 4881c580) zijn onveranderd.
 ## Bestaande tests, tests.yml en mp_paperdoll_9a_tests blijven ongewijzigd.
 
 const Baker := preload("res://scripts/online/paper_doll_baker.gd")
@@ -26,7 +26,7 @@ const LOOKS := [
 ]
 const OLD_ANIMS := ["walk", "hurt", "dodge", "ko", "hit1", "hit2", "finisher", "heavy_charge", "heavy_release", "guard", "guard_hit", "cast", "downed", "revive_channel", "revive_getup", "victory", "nope"]
 
-## Solo-goldens, gedumpt op base 79c41a08 (vóór deze wijziging) met dezelfde berekening als _solo_lines(): sha256 van de gebakken pixels
+## Solo-goldens, gedumpt op base 4881c580 (feature/mp-split incl. #663 cast_swing/cast_bow, vóór de P11-wijziging) met dezelfde berekening als _solo_lines(): sha256 van de gebakken pixels
 ## per klasse x vereiste sheet (hub + lazy) + een digest over het gedrag van Look.resolve/sheet_for/required/hub/lazy_sheets/FRAMES/cell_rect.
 const GOLDEN_SOLO: Array[String] = [
 	"priest/walk 9116155328c1cb88d238cfea7f9b092b0dc6f953c9a6f358a2ff8258510782fd",
@@ -56,6 +56,7 @@ const GOLDEN_SOLO: Array[String] = [
 	"warrior/heavy_release_swing d85bee8be34b691bfb1b9189172ee811eeb0a0b0608b6e653a438260693f2e4a",
 	"warrior/guard_swing 5afaddccb1c4e1b0d4ebc9afb37b02561a6db2da9eea879402dd0233b3f98fc4",
 	"warrior/guard_hit_swing 5d5a6e37fe912b7be45c4233133485c21cbfe735e386b672d60bd406620dfb25",
+	"warrior/cast_swing eda09e7b26fdc368fa99207de3ad51081b1656465ee7d23258e704940dc16e4d",
 	"warrior/downed 359dc2db788fb2173fd9d36f9cc0eac217dfaae721de1e9d36f9994d97f4381d",
 	"warrior/revive_channel 7cfca4a2b1f7ae64ef1d8562b3e1916201719561094f4eed228be02bc1693502",
 	"warrior/revive_getup 4c04a5b8d3139ca416e41f86f3efa53673dd951eb4c825fddf8a8926b00bd8de",
@@ -103,11 +104,12 @@ const GOLDEN_SOLO: Array[String] = [
 	"archer/heavy_release_bow 739128eb8200a4413e549c75abe28d9e2418414572d4cca3115142322aaf0a1a",
 	"archer/guard_bow 295f93a236a79fddd0565cf3506d0a14df19e8e9fbc303cd73bf03157944f5b6",
 	"archer/guard_hit_bow 579a0b83094cebc409edc1cb5a8ed1a55082017c546d4c75514100295e57c42b",
+	"archer/cast_bow 94f12360643ca89bb5151da7d243570603031639ed1a9be6f75c7d82af9063f5",
 	"archer/downed 606e59dbc5a995e75a0c4ba12d1b5efc8b24c1cfdf7acccb2799297a6587050d",
 	"archer/revive_channel 05c5103617dff4cfb3c98dd85572376d89ef658aa951e7eca2b59d8218a42c17",
 	"archer/revive_getup 5b080355b476fdd2f34320e81edd59fbfcaae8849971b151f63e654de35dee53",
 	"archer/victory_bow 116f7187f884765cf6cd7284c48f7677d54ebb230a411521a6b9ffb97506d9f9",
-	"BEHAVIOR 01e1061a36211bac0d722271e90e0f6eb1240bb81010be7ce8bfa825f3af9dac"
+	"BEHAVIOR 570336c761f77ff50898ef14361c9457efd9140f563cc576e552f31bb32117cb"
 ]
 
 var failures := 0
@@ -160,7 +162,7 @@ func _data_tests() -> void:
 			rs_ok = rs_ok and not NEW_SHEETS.has(sheet)
 		for sheet in Look.lazy_sheets(cls, true):
 			rs_ok = rs_ok and not NEW_SHEETS.has(sheet)
-	check("required_sheets/lazy_sheets bevatten geen nieuwe sheet (tellingen 14/15 blijven)", rs_ok and Look.required_sheets("warrior").size() == 14 and Look.required_sheets("mage").size() == 15)
+	check("required_sheets/lazy_sheets bevatten geen nieuwe sheet (tellingen 15 per klasse blijven)", rs_ok and Look.required_sheets("warrior").size() == 15 and Look.required_sheets("archer").size() == 15 and Look.required_sheets("mage").size() == 15)
 	var ms_ok := true
 	var want_ms := {
 		"bash": [120, 180, 50, 110, 90, 160], "aimed": [120, 160, 240, 100, 120, 160],

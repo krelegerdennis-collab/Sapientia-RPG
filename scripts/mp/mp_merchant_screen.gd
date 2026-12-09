@@ -39,6 +39,7 @@ var tab := TAB_BUY
 var last_text := ""
 var tab_buttons: Dictionary = {}
 var detail_row: HBoxContainer
+var detail_frame: NinePatchRect
 var detail_icon: TextureRect
 var detail_name: Label
 var detail_desc: Label
@@ -87,9 +88,27 @@ func _wrap_scroll() -> void:
 
 
 func _ensure_detail() -> void:
+	# ART-voorstel: NinePatchRect 344x38 op (19,151), icoon (22,154), tekst x=57 (384x216, geen inset).
+	# We houden het kader in de bestaande _outer-stroom (veilig gebied, geen overlap met lijst/hint);
+	# hoogte 38, 9-slice 3, icoon 32px, 3px tussen icoon en tekst (zelfde verhouding).
+	detail_frame = NinePatchRect.new()
+	detail_frame.name = "ItemDetailFrame"
+	detail_frame.texture = Icons.detail_frame()
+	detail_frame.patch_margin_left = Icons.FRAME_SLICE
+	detail_frame.patch_margin_top = Icons.FRAME_SLICE
+	detail_frame.patch_margin_right = Icons.FRAME_SLICE
+	detail_frame.patch_margin_bottom = Icons.FRAME_SLICE
+	detail_frame.custom_minimum_size = Vector2(0, 38)
+	detail_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	detail_row = HBoxContainer.new()
 	detail_row.name = "ItemDetail"
-	detail_row.add_theme_constant_override("separation", 4)
+	detail_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	detail_row.offset_left = Icons.FRAME_SLICE
+	detail_row.offset_top = Icons.FRAME_SLICE
+	detail_row.offset_right = -Icons.FRAME_SLICE
+	detail_row.offset_bottom = -Icons.FRAME_SLICE
+	detail_row.add_theme_constant_override("separation", 3)
 	detail_icon = _make_rect(Icons.SIZE32)
 	detail_icon.name = "DetailIcon"
 	detail_row.add_child(detail_icon)
@@ -106,12 +125,13 @@ func _ensure_detail() -> void:
 	col.add_child(detail_desc)
 	col.add_child(detail_price)
 	detail_row.add_child(col)
-	_outer.add_child(detail_row)
-	_outer.move_child(detail_row, hint.get_index())
+	detail_frame.add_child(detail_row)
+	_outer.add_child(detail_frame)
+	_outer.move_child(detail_frame, hint.get_index())
 	_show_detail("")
 
 
-## 32px-vak. PLACEHOLDER: toont het 16px-icoon 2x met nearest (zie MpItemIcons.tex32_placeholder).
+## 32px-vak voor het echte 32px-icoon (nearest). Ontbreekt het bestand, dan 16px 2x (MpItemIcons.tex32).
 static func _make_rect(px: int) -> TextureRect:
 	var r := TextureRect.new()
 	r.custom_minimum_size = Vector2(px, px)
@@ -224,8 +244,8 @@ func _fill_buy() -> void:
 			text = "%s  Owned" % nm
 		var b := _row(text, id, "buy", locked)
 		b.pressed.connect(_on_buy.bind(id))
-		if why == Rules.R_LEVEL or why == Rules.R_OWNED:
-			_grey(b)
+		if why != Rules.OK:
+			_grey(b)  # dicht, in bezit, te weinig goud, tas vol: grijs (tikken geeft nog steeds de reden)
 		content.add_child(b)
 		if why == Rules.R_LEVEL or why == Rules.R_OWNED:
 			continue
@@ -456,7 +476,7 @@ func _show_detail(id: String) -> void:
 	if it.is_empty():
 		_show_detail("")
 		return
-	detail_icon.texture = Icons.tex32_placeholder(id, str(it["slot"]))
+	detail_icon.texture = Icons.tex32(id, str(it["slot"]))
 	detail_icon.visible = detail_icon.texture != null
 	detail_name.text = str(it["name"])
 	var stats: Array[String] = []

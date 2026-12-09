@@ -134,9 +134,10 @@ midden in de lobby blijft PR C** (raakt HELLO/ROSTER-protocol); hier alleen de e
   Zonder eigen personage in de lobby (uid/klasse) blijft de oude melding "The merchant isn't open yet." staan.
 - **Host-rij**: na een opslag zet de host de eigen roster-stat bij (`LanLobby.set_host_stat`, gesaneerd met `MpStatKey.sanitize` zoals bij HELLO)
   en stuurt ROSTER opnieuw, alleen bij een wijziging (kopen alleen in de tas verandert de stat-sleutel niet; uitrusten wel).
-  **Een gast ververst niet**: zijn nieuwe uitrusting gaat mee bij de volgende HELLO (nieuwe lobby / rejoin) = PR C.
+  **Een gast ververst hier nog niet** (dat deed PR C: zie "Fase 12 PR C" onderaan; oorspronkelijk: pas bij de volgende HELLO).
 - `scripts/mp/mp_item_icons.gd`: 16px-iconen uit `assets/ui/icons/mp/` (los van `ItemIcons`/`MAPPING.csv`; solo ongemoeid).
-  **PLACEHOLDER:** het 32px-detailicoon is hetzelfde 16px-icoon 2x (nearest) tot RPG ART 32px levert.
+  **32px-detailiconen** (fase 13): echte art in `assets/ui/icons/mp32/<id>.png` (60 stuks, RPG ART). Ontbreekt een
+  bestand, dan fallback 16px 2x nearest. Optioneel kader `assets/ui/mp_hub/merchant_detail_frame.png` (16x16, 9-slice 3).
 - `assets/ui/icons/mp/MAPPING_mp.csv`: de bijgewerkte versie van RPG ART (via Forge, `art/p7_hub_ahead/uitvoer/`) **ongewijzigd** overgenomen; alleen
   `proposed_name_en` van de 16 harnasstukken verschilt (nu Armor/Cap/Jacket/Hood, gelijk aan `merchant_gear.json`/`startwapens.json`; was Plate/Hood/Jerkin/Cowl).
   Namen blijven een voorstel tot Dennis bevestigt; er is geen code of data door veranderd (alleen die csv, geen PNG's).
@@ -152,8 +153,8 @@ bestaande tests, tests.yml/.github, `coop_playtest*`, game_data.gd, som_data.gd,
 `lan_lobby.gd`: alleen de nieuwe methode `set_host_stat` (geen protocol-/codec-wijziging).
 
 ## Open punten
-1. PR C: stat-sleutel van een gast verversen tijdens de lobby (HELLO-herhaling of nieuw veld).
-2. ART: echte 32px-iconen (60 stuks) en eventueel een eigen merchant-kader; zie PR-tekst. (Het csv-punt uit de follow-up, `proposed_name_en` van de 16 harnasstukken, is met de overgenomen csv opgelost.)
+1. ~~PR C: stat-sleutel van een gast verversen tijdens de lobby~~ opgelost in PR C (zie onder).
+2. ART 32px-iconen + kader: overgenomen in fase 13 (PR merchant-icons32); 16px-lijsticonen blijven. (Het csv-punt uit de follow-up, `proposed_name_en` van de 16 harnasstukken, is met de overgenomen csv opgelost.)
 3. Een gekocht stuk gaat in de tas en moet apart worden uitgerust (Equip-tab); eventueel later "Buy & equip".
 4. `mpmerchantshoptest` staat nog niet in tests.yml/AGENTS.md (Dennis' ja nodig).
 
@@ -161,3 +162,21 @@ bestaande tests, tests.yml/.github, `coop_playtest*`, game_data.gd, som_data.gd,
 ```bash
 .github/scripts/run_suite.sh mpmerchantshoptest
 ```
+
+## Fase 12 PR C: gast-stat-refresh midden in de lobby (zonder rejoin)
+**Doel:** koopt of rust een gast uit in de Archive Gate, dan zien de host en de andere gasten dat meteen in de roster (en dus de party-opbouw bij Start).
+**Geen protocolbreuk, `VERSION_ONLINE` blijft 2, geen nieuw pakket of veld:**
+- De gast stuurt zijn nieuwe stat-sleutel in het **bestaande HELLO-pakket** (zelfde `Codec.hello_body`, zelfde sleutels als de eerste HELLO) naar de host
+  (`LanLobby.refresh_own_stat`, alleen als gast met een stoel in een online-v2-lobby, alleen bij een echte wijziging).
+- De host herkent een HELLO van een peer die al een stoel heeft (`_on_hello_v2` -> `_on_stat_refresh`). Hij accepteert alleen: geldige HELLO
+  (`Codec.read_hello_v2`), zelfde uid en klasse als de stoel, `stat` aanwezig; de stat wordt gesaneerd met `MpStatKey` (zoals bij de eerste HELLO).
+  Naam, klasse, look, caps en stoel veranderen nooit. Daarna ROSTER opnieuw (alleen bij een wijziging); gasten kennen de stat per rij al sinds fase 5.
+  Slechte of vreemde HELLO's worden stil genegeerd (geen REFUSE, geen kick). Een emmer per peer (burst 6, daarna 2/s) begrenst de ROSTER-uitlokking.
+- **Waarom compatibel:** een host van vóór PR C had dezelfde vroege `return` voor een HELLO van een peer met stoel (sinds de v2-introductie, #419) en negeert
+  de herhaling dus stil; een oude gast stuurt nooit een tweede HELLO. Nieuwe gast + oude host = geen verversing (zoals voorheen), geen fout.
+  Geen codec-, kind- of versiewijziging; `mp_p7_nits`/`protocolv2`/`relay`/`net` suites ongemoeid.
+- `archive_gate.gd`: `_on_merchant_saved` kiest per rol (host: `set_host_stat`, gast: `refresh_own_stat`).
+- Merchant-scherm: een Buy-rij is nu ook grijs bij te weinig goud (of volle tas); tikken geeft nog steeds de reden. Dubbeltik-tests voor Buy/Trade in/Sell.
+- Suite **`--mpgueststatrefreshtest`** (`scripts/tests/mp_guest_stat_refresh_tests.gd`, runner-only, één rij in `game_state.gd`): wire-vorm, host-regels
+  (spoof, klasse, kapotte look, sanering, emmer), echte relay met host + 2 gasten. `mpmerchantshoptest` is bijgewerkt (gast ververst nu wel).
+**Open:** een gast met een host van vóór PR C ververst niet (host moet dezelfde build hebben); beide suites staan nog niet in tests.yml/AGENTS.md.

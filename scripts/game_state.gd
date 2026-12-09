@@ -1025,14 +1025,18 @@ func _ready() -> void:
 	# MP-split fase 8d tas weigert bij stapel BAG_MAX_STACK (99) op unequip/equip-swap (runner-only): of godot -- --mpbagstackcaptest (scripts/tests/mp_bag_stackcap_tests.gd).
 	# MP-split fase 8e Unequip/Equip uit bij tas vol (20 soorten of stapel 99) + hint (runner-only): of godot -- --mpbaguxtest (scripts/tests/mp_bag_ux_tests.gd).
 	# MP-split fase 8f press_equip/press_unequip wacht bij uitgeschakelde knop + can_equip/equip-behoud (runner-only): of godot -- --mppressguardtest (scripts/tests/mp_press_guard_tests.gd).
+	# MP-split QA-soak: geseede random walk over de MP-hub-flow, itemtelling/goud/save-load-invarianten (runner-only): of godot -- --mpsoaktest (scripts/tests/mp_soak_tests.gd).
 	# MP-split fase 10 Archive Gate interact-pads (RAAD-19 option B; runner-only): of godot -- --mpgatepadstest (scripts/tests/mp_gate_pads_tests.gd).
 	# MP-split P10 option A: Archive Gate HUD verborgen bij open Colosseum-/moduspaneel (runner-only): of godot -- --mpgatehudboardtest (scripts/tests/mp_gate_hud_board_tests.gd).
+	# MP-split P10 HUD variant B: Archive Gate HUD naar links, Colosseum-muurbord vrij (runner-only): of godot -- --mpgatehudshifttest (scripts/tests/mp_gate_hud_shift_tests.gd).
 	# Online-run opruimen na sessie-einde (host-pauze / titel; runner-only): of  godot -- --onlineruncleanuptest  (scripts/tests/online_run_cleanup_tests.gd).
 	# MP-split fase 11 PR A merchant-kern (regels, data T2-T5, prijzen, equip-opslag; runner-only): of  godot -- --mpmerchanttest  (scripts/tests/mp_merchant_tests.gd).
 	# MP-split fase 11 merchant-scherm in de Archive Gate (runner-only): of  godot -- --mpmerchantshoptest  (scripts/tests/mp_merchant_shop_tests.gd).
+	# MP-split fase 12 PR C gast-stat-refresh midden in de lobby (HELLO hergebruikt, runner-only): of  godot -- --mpgueststatrefreshtest  (scripts/tests/mp_guest_stat_refresh_tests.gd).
 	# Gestopte co-op-sessie tikt de arena niet meer (zelfde frame als de scènewissel; runner-only): of  godot -- --sessionstopframetest  (scripts/tests/session_stop_frame_tests.gd).
 	# shutdown tijdens _drain_packets/_drop_peer stopt de rest van het frame (runner-only): of godot -- --sessionstopdraintest (scripts/tests/session_stop_drain_tests.gd).
 	# Kijkrichting van een remote CoopAvatar-stoel (host-sim, slagrichting, gast-decode; runner-only): of  godot -- --coopavatarfacingtest  (scripts/tests/coop_avatar_facing_tests.gd).
+	# MP-split fase 9a2 echte cast-art Warrior/Archer (cast_swing/cast_bow; runner-only): of  godot -- --mppaperdollcasttest  (scripts/tests/mp_paperdoll_cast_tests.gd).
 	# MP-split fase 9a paper-doll baker levert de MP-anims (maten, frames, hub-bake byte-identiek, cache; runner-only): of  godot -- --mppaperdoll9atest  (scripts/tests/mp_paperdoll_9a_tests.gd).
 	# MP-split fase 9b paper-doll-avatar in de run (staten -> sheet/frame/richting, host + gast, terugval, solo ongewijzigd; runner-only): of  godot -- --mppaperdoll9btest  (scripts/tests/mp_paperdoll_9b_tests.gd).
 	# MP-split fase 9c optionele anim-staart in de snapshot (round-trip, oude decoder, [n=0], oude host = 9b, budget, solo; runner-only): of  godot -- --mpanimtailtest  (scripts/tests/mp_anim_tail_tests.gd).
@@ -1260,6 +1264,7 @@ func _ready() -> void:
 			["--mpp7nitstest", "res://scripts/tests/mp_p7_nits_tests.gd", "MpP7NitsTest", "mpp7nitstest"],
 			["--mpmerchanttest", "res://scripts/tests/mp_merchant_tests.gd", "MpMerchantTest", "mpmerchanttest"],
 			["--mpmerchantshoptest", "res://scripts/tests/mp_merchant_shop_tests.gd", "MpMerchantShopTest", "mpmerchantshoptest"],
+			["--mpgueststatrefreshtest", "res://scripts/tests/mp_guest_stat_refresh_tests.gd", "MpGuestStatRefreshTest", "mpgueststatrefreshtest"],
 			["--mpcolosseumtest", "res://scripts/tests/mp_colosseum_tests.gd", "MpColosseumTest", "mpcolosseumtest"],
 			["--mpcoloboardtest", "res://scripts/tests/mp_colo_board_tests.gd", "MpColoBoardTest", "mpcoloboardtest"],
 			["--mpgateinteracttest", "res://scripts/tests/mp_gate_interact_tests.gd", "MpGateInteractTest", "mpgateinteracttest"],
@@ -1270,8 +1275,10 @@ func _ready() -> void:
 			["--mpbagstackcaptest", "res://scripts/tests/mp_bag_stackcap_tests.gd", "MpBagStackcapTest", "mpbagstackcaptest"],
 			["--mpbaguxtest", "res://scripts/tests/mp_bag_ux_tests.gd", "MpBagUxTest", "mpbaguxtest"],
 			["--mppressguardtest", "res://scripts/tests/mp_press_guard_tests.gd", "MpPressGuardTest", "mppressguardtest"],
+			["--mpsoaktest", "res://scripts/tests/mp_soak_tests.gd", "MpSoakTest", "mpsoaktest"],
 			["--mpgatepadstest", "res://scripts/tests/mp_gate_pads_tests.gd", "MpGatePadsTest", "mpgatepadstest"],
 			["--mpgatehudboardtest", "res://scripts/tests/mp_gate_hud_board_tests.gd", "MpGateHudBoardTest", "mpgatehudboardtest"],
+			["--mpgatehudshifttest", "res://scripts/tests/mp_gate_hud_shift_tests.gd", "MpGateHudShiftTest", "mpgatehudshifttest"],
 			["--mpdungeonmodetest", "res://scripts/tests/mp_dungeon_mode_tests.gd", "MpDungeonModeTest", "mpdungeonmodetest"],
 			["--onlineruncleanuptest", "res://scripts/tests/online_run_cleanup_tests.gd", "OnlineRunCleanupTest", "onlineruncleanuptest"],
 			["--sessionendracetest", "res://scripts/tests/session_end_race_tests.gd", "SessionEndRaceTest", "sessionendracetest"],
@@ -1279,6 +1286,7 @@ func _ready() -> void:
 			["--sessionstopdraintest", "res://scripts/tests/session_stop_drain_tests.gd", "SessionStopDrainTest", "sessionstopdraintest"],
 			["--coopavatarfacingtest", "res://scripts/tests/coop_avatar_facing_tests.gd", "CoopAvatarFacingTest", "coopavatarfacingtest"],
 			["--mppaperdoll9atest", "res://scripts/tests/mp_paperdoll_9a_tests.gd", "MpPaperdoll9aTest", "mppaperdoll9atest"],
+			["--mppaperdollcasttest", "res://scripts/tests/mp_paperdoll_cast_tests.gd", "MpPaperdollCastTest", "mppaperdollcasttest"],
 			["--mppaperdoll9btest", "res://scripts/tests/mp_paperdoll_9b_tests.gd", "MpPaperdoll9bTest", "mppaperdoll9btest"],
 			["--mpanimtailtest", "res://scripts/tests/mp_anim_tail_tests.gd", "MpAnimTailTest", "mpanimtailtest"],
 			["--mpanimtimingtest", "res://scripts/tests/mp_anim_timing_tests.gd", "MpAnimTimingTest", "mpanimtimingtest"],

@@ -8,8 +8,8 @@ class_name MpPaperdollLook
 ##   daarom genegeerd; de look-sleutel verandert niet met gear.
 ## TEMPORARY ASSUMPTION (vraag 2): hier is niets ontworpen voor het herkennen van AI-stoelen. Een stoel zonder look-blob
 ##   (AI) krijgt alleen een vaste standaardlook per klasse (DEFAULT_LOOKS); tint, label of icoon blijven open.
-## TEMPORARY ASSUMPTION: Warrior en Archer hebben geen cast-sheet (alleen casters). Voor "cast" valt hun animatie terug
-##   op "hit2" (zelfde 6x4-opbouw, release op idx 3). Geen nieuwe art; zie FALLBACK_ANIM.
+## Cast: casters delen `cast_caster`; Warrior gebruikt `cast_swing`, Archer `cast_bow` (fase 9a2, ART 4-12-2026).
+## FALLBACK_ANIM is leeg: er is geen animatie meer zonder eigen sheet. (Eerder: cast→hit2 voor Warrior/Archer.)
 
 const Baker := preload("res://scripts/online/paper_doll_baker.gd")
 const AvatarBlobC := preload("res://scripts/net/avatar_blob.gd")
@@ -22,7 +22,7 @@ const DIRS: Array[String] = ["down", "left", "right", "up"]
 const FAMILY := {
 	"warrior": "swing", "priest": "swing", "archer": "bow", "mage": "prism", "psytech": "prism",
 }
-## Cast-sheet ("cast_caster") bestaat alleen voor casters.
+## Gedeelde cast-sheet voor mage/priest/psytech. Warrior/Archer hebben een eigen familie-sheet.
 const CASTERS: Array[String] = ["mage", "priest", "psytech"]
 const CAST_SHEET := "cast_caster"
 
@@ -32,8 +32,8 @@ const REQUIRED_ANIMS: Array[String] = [
 	"guard", "guard_hit", "cast", "downed", "revive_channel", "revive_getup",
 ]
 const OPTIONAL_ANIMS: Array[String] = ["victory"]
-## Anim zonder eigen sheet voor deze klasse -> bestaande anim (TEMPORARY ASSUMPTION, zie boven).
-const FALLBACK_ANIM := {"cast": "hit2"}
+## Anim zonder eigen sheet voor deze klasse -> bestaande anim. Leeg sinds fase 9a2 (cast heeft nu art voor alle klassen).
+const FALLBACK_ANIM := {}
 
 ## Sheetnaam per anim; "{fam}" = familie. "hit1" van de swing-familie is de bestaande hub-sheet "attack".
 const ANIM_SHEET := {
@@ -103,7 +103,11 @@ static func family_for(class_id: Variant) -> String:
 
 
 static func has_cast_sheet(class_id: Variant) -> bool:
-	return CASTERS.has(class_of(class_id))
+	var cls := class_of(class_id)
+	if CASTERS.has(cls):
+		return true
+	var fam := str(FAMILY.get(cls, ""))
+	return fam == "swing" or fam == "bow"
 
 
 ## Lazy anim (P11): sheet wordt pas bij eerste gebruik gebakken.
@@ -111,14 +115,19 @@ static func is_lazy_anim(anim: String) -> bool:
 	return LAZY_ANIM_CLASSES.has(anim)
 
 
-## Sheet-sleutel voor (anim, klasse) zonder terugval; "" als er voor deze klasse geen art is (bv. cast voor Warrior).
+## Sheet-sleutel voor (anim, klasse) zonder terugval; "" als er voor deze klasse geen art is.
 static func sheet_for(anim: String, class_id: Variant) -> String:
 	if not ANIM_SHEET.has(anim):
 		return ""
 	var cls := class_of(class_id)
 	if cls == "":
 		return ""
-	if anim == "cast" and not CASTERS.has(cls):
+	if anim == "cast":
+		if CASTERS.has(cls):
+			return CAST_SHEET
+		var fam := str(FAMILY.get(cls, ""))
+		if fam == "swing" or fam == "bow":
+			return "cast_%s" % fam
 		return ""
 	if LAZY_ANIM_CLASSES.has(anim) and not (LAZY_ANIM_CLASSES[anim] as Array).has(cls):
 		return ""
