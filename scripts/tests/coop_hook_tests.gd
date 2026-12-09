@@ -59,7 +59,7 @@ func _guest_alive() -> bool:
 	return _guest_pid > 0 and OS.is_process_running(_guest_pid)
 
 
-const SLOW := 30.0   # ruime wachttijd per stap (trage VM); alleen een bovengrens, we pollen op toestand
+const SLOW := 30.0   # seconden; bovengrens per stap (we pollen op toestand). Gast-proces start/join flaket onder CPU-belasting.
 const ROOM_WAIT := 45.0
 
 
