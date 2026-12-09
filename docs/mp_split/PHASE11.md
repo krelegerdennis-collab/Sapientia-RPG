@@ -136,7 +136,8 @@ midden in de lobby blijft PR C** (raakt HELLO/ROSTER-protocol); hier alleen de e
   en stuurt ROSTER opnieuw, alleen bij een wijziging (kopen alleen in de tas verandert de stat-sleutel niet; uitrusten wel).
   **Een gast ververst niet**: zijn nieuwe uitrusting gaat mee bij de volgende HELLO (nieuwe lobby / rejoin) = PR C.
 - `scripts/mp/mp_item_icons.gd`: 16px-iconen uit `assets/ui/icons/mp/` (los van `ItemIcons`/`MAPPING.csv`; solo ongemoeid).
-  **PLACEHOLDER:** het 32px-detailicoon is hetzelfde 16px-icoon 2x (nearest) tot RPG ART 32px levert.
+  **32px-detailiconen** (fase 13): echte art in `assets/ui/icons/mp32/<id>.png` (60 stuks, RPG ART). Ontbreekt een
+  bestand, dan fallback 16px 2x nearest. Optioneel kader `assets/ui/mp_hub/merchant_detail_frame.png` (16x16, 9-slice 3).
 - `assets/ui/icons/mp/MAPPING_mp.csv`: de bijgewerkte versie van RPG ART (via Forge, `art/p7_hub_ahead/uitvoer/`) **ongewijzigd** overgenomen; alleen
   `proposed_name_en` van de 16 harnasstukken verschilt (nu Armor/Cap/Jacket/Hood, gelijk aan `merchant_gear.json`/`startwapens.json`; was Plate/Hood/Jerkin/Cowl).
   Namen blijven een voorstel tot Dennis bevestigt; er is geen code of data door veranderd (alleen die csv, geen PNG's).
@@ -153,7 +154,7 @@ bestaande tests, tests.yml/.github, `coop_playtest*`, game_data.gd, som_data.gd,
 
 ## Open punten
 1. PR C: stat-sleutel van een gast verversen tijdens de lobby (HELLO-herhaling of nieuw veld).
-2. ART: echte 32px-iconen (60 stuks) en eventueel een eigen merchant-kader; zie PR-tekst. (Het csv-punt uit de follow-up, `proposed_name_en` van de 16 harnasstukken, is met de overgenomen csv opgelost.)
+2. ART 32px-iconen + kader: overgenomen in fase 13 (PR merchant-icons32); 16px-lijsticonen blijven. (Het csv-punt uit de follow-up, `proposed_name_en` van de 16 harnasstukken, is met de overgenomen csv opgelost.)
 3. Een gekocht stuk gaat in de tas en moet apart worden uitgerust (Equip-tab); eventueel later "Buy & equip".
 4. `mpmerchantshoptest` staat nog niet in tests.yml/AGENTS.md (Dennis' ja nodig).
 

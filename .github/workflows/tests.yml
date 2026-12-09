@@ -41,7 +41,15 @@ jobs:
                 wm1dekkingtest, wm1releasetest, rcchecktest, wm1f3stabilitytest, wm1balanstest, playtestkittest, launchertest, gamefeeltest, gamefeelfase1test, gamefeelfase2test, magentabangtest, telegraphcooptest,
                 coopguestsavetest, hd2dtest, lichtpropstest, androidbacktest, nameentrysafetest, arenatest, arenawavestest,
                 onlineprofiletest, profilecodefuzztest, protocolv2test, paperdolltest, paperdollactionstest, onlinedlsmodetest, coopdlstest, cosmeticstest, solod100guardtest,
-                seatstest, revivetest, pagewardentest, rewardacktest, onlinerewardtest, coopplaytesttest, onlinelobbytest, liveseatloottest, lobbyportraitslottest, portraitbakertest, d100modesimtest, easycoopbalanstest, mpp7gatetest, mpcoloruntest, mpdungeonmodetest, mpp7nitstest, mpcolosseumtest, mpmerchanttest, mpp7preptest, mpcoloboardtest]
+                seatstest, revivetest, pagewardentest, rewardacktest, onlinerewardtest, coopplaytesttest, onlinelobbytest, liveseatloottest, lobbyportraitslottest, portraitbakertest, d100modesimtest, easycoopbalanstest, mpp7gatetest, mpcoloruntest, mpdungeonmodetest, mpp7nitstest, mpcolosseumtest, mpmerchanttest, mpp7preptest, mpcoloboardtest,
+                coopavatarfacingtest, coopguesthudsynctest, coophooktest, cooponlymenutest, heroattackanimtest, lobbyreturntest,
+                mp5b1followuptest, mpanimtailtest, mpanimtimingtest, mpbagstackcaptest, mpbaguxtest, mpcasttest,
+                mpcharscreeniconstest, mpcharscreentest, mpcharscreentouchtest, mpclassskilltest, mpgatehudboardtest,
+                mpgateinteracttest, mpgatepadstest, mphosttest, mpmerchantshoptest, mppaperdoll9atest, mppaperdoll9btest,
+                mppartytest, mppressguardtest, mpquicknitstest, mpquickswaptest, mprewardtest, mpringhidetest,
+                mpskillfxtimingtest, mpskilliconstest, mpsolobaselinetest, mpstoretest, mpswitchtest,
+                onlineruncleanuptest, sessionendracetest, sessionstopdraintest, sessionstopframetest,
+                playerstatefacadetest, worldstatefacadetest]
     steps:
       - uses: actions/checkout@v4
 

@@ -200,18 +200,24 @@ static func _clean_equip(raw: Dictionary) -> Dictionary:
 	var out := {}
 	for s in MpCharacterC.EQUIP_SLOTS:
 		var v: Variant = raw.get(s, "")
-		if v is String and (v as String).begins_with("mp_") and MpRewardRulesC._item_id_ok(v):
+		if v is String and (v as String) == "" and raw.has(s):
+			out[s] = ""
+		elif v is String and (v as String).begins_with("mp_") and MpRewardRulesC._item_id_ok(v):
 			out[s] = v
 	return out
 
 
 ## save_shop (fase 11 PR B, review #637): naast de vorm ook vak, klasse en tier ≤ level (MpClassData.gear_allowed).
 ## Een vak dat niet past wordt niet opgeslagen; bij gebruik geldt dan het startstuk.
+## Leeg vak (na unequip) wordt als "" bewaard, zodat load_character het leeg laat.
 static func _clean_equip_for(class_id: String, level: int, raw: Dictionary) -> Dictionary:
 	var out := {}
-	for s in _clean_equip(raw).keys():
-		var id := str(raw[s])
-		if MpClassDataC.gear_allowed(class_id, id, level) and str(MpClassDataC.gear(id).get("slot", "")) == s:
+	for s in MpCharacterC.EQUIP_SLOTS:
+		var id := str(raw.get(s, ""))
+		if id == "":
+			out[s] = ""
+			continue
+		if s in _clean_equip(raw) and MpClassDataC.gear_allowed(class_id, id, level) and str(MpClassDataC.gear(id).get("slot", "")) == s:
 			out[s] = id
 	return out
 
