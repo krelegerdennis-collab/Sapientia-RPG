@@ -1025,6 +1025,7 @@ func _ready() -> void:
 	# MP-split fase 8d tas weigert bij stapel BAG_MAX_STACK (99) op unequip/equip-swap (runner-only): of godot -- --mpbagstackcaptest (scripts/tests/mp_bag_stackcap_tests.gd).
 	# MP-split fase 8e Unequip/Equip uit bij tas vol (20 soorten of stapel 99) + hint (runner-only): of godot -- --mpbaguxtest (scripts/tests/mp_bag_ux_tests.gd).
 	# MP-split fase 8f press_equip/press_unequip wacht bij uitgeschakelde knop + can_equip/equip-behoud (runner-only): of godot -- --mppressguardtest (scripts/tests/mp_press_guard_tests.gd).
+	# MP-split QA-soak: geseede random walk over de MP-hub-flow, itemtelling/goud/save-load-invarianten (runner-only): of godot -- --mpsoaktest (scripts/tests/mp_soak_tests.gd).
 	# MP-split fase 10 Archive Gate interact-pads (RAAD-19 option B; runner-only): of godot -- --mpgatepadstest (scripts/tests/mp_gate_pads_tests.gd).
 	# MP-split P10 option A: Archive Gate HUD verborgen bij open Colosseum-/moduspaneel (runner-only): of godot -- --mpgatehudboardtest (scripts/tests/mp_gate_hud_board_tests.gd).
 	# MP-split P10 HUD variant B: Archive Gate HUD naar links, Colosseum-muurbord vrij (runner-only): of godot -- --mpgatehudshifttest (scripts/tests/mp_gate_hud_shift_tests.gd).
@@ -1272,6 +1273,7 @@ func _ready() -> void:
 			["--mpbagstackcaptest", "res://scripts/tests/mp_bag_stackcap_tests.gd", "MpBagStackcapTest", "mpbagstackcaptest"],
 			["--mpbaguxtest", "res://scripts/tests/mp_bag_ux_tests.gd", "MpBagUxTest", "mpbaguxtest"],
 			["--mppressguardtest", "res://scripts/tests/mp_press_guard_tests.gd", "MpPressGuardTest", "mppressguardtest"],
+			["--mpsoaktest", "res://scripts/tests/mp_soak_tests.gd", "MpSoakTest", "mpsoaktest"],
 			["--mpgatepadstest", "res://scripts/tests/mp_gate_pads_tests.gd", "MpGatePadsTest", "mpgatepadstest"],
 			["--mpgatehudboardtest", "res://scripts/tests/mp_gate_hud_board_tests.gd", "MpGateHudBoardTest", "mpgatehudboardtest"],
 			["--mpgatehudshifttest", "res://scripts/tests/mp_gate_hud_shift_tests.gd", "MpGateHudShiftTest", "mpgatehudshifttest"],
