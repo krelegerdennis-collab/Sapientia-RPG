@@ -1612,6 +1612,11 @@ func _title_v13_checks(t: Node) -> void:
 				continue
 			android += 1
 			var opt := str(sec) + ".options"
+			if cfg.get_value(sec, "name", "") == "Android Co-op":
+				# MP-split fase 13: aparte co-op-app met eigen label en pakket.
+				ok = ok and cfg.get_value(opt, "package/name", "") == "SAPIENTIA Multiplayer" \
+						and cfg.get_value(opt, "package/unique_name", "") == "com.dennis.rpgprototype.coop"
+				continue
 			ok = ok and cfg.get_value(opt, "package/name", "") == "SAPIENTIA" \
 					and cfg.get_value(opt, "package/unique_name", "") == "com.dennis.rpgprototype"
 		check("Android-label SAPIENTIA, pakket blijft com.dennis.rpgprototype (update over de oude APK)", ok and android >= 1)
