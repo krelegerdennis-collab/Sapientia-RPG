@@ -30,7 +30,7 @@ SPEC §3.3 wil `overlays.schild.sheets.bash_swing`. De bestaande `mp_paperdoll_9
 - Geen wijzigingen in `som_arena.gd`, `net_codec.gd`, `battle.gd`, tests.yml/workflows, `VERSION_ONLINE` (blijft 2) of de wire. Solo/Classic/LAN raken de seat nooit.
 
 ## Solo byte-identiek
-`scripts/tests/mp_p11_poses_tests.gd` (runner-only, `--mpp11posestest`) bewaart sha256-goldens (gedumpt op base 79c41a08 vóór de wijziging): per klasse x vereiste sheet (hub + lazy, 5 looks) de gebakken pixels, plus een digest over `Look.resolve/sheet_for/required/hub/lazy_sheets/FRAMES/cell_rect` voor de oude anims. Identiek voor en na.
+`scripts/tests/mp_p11_poses_tests.gd` (runner-only, `--mpp11posestest`) bewaart sha256-goldens (gedumpt op base 4881c580, na de merge van #663 met feature/mp-split): per klasse x vereiste sheet (hub + lazy, 5 looks) de gebakken pixels, plus een digest over `Look.resolve/sheet_for/required/hub/lazy_sheets/FRAMES/cell_rect` voor de oude anims. Solo is identiek aan die base (4881c580); #663 zelf wijzigde de cast-sheets van Warrior/Archer al.
 
 ## TEMPORARY ASSUMPTION
 - `ANIM_SHEET` gebruikt vaste sheetnamen (`aimed_bow`, `evade_bow`, `bash_swing`, `cast_forward_caster`) i.p.v. `aimed_{fam}`/`bash_{fam}` uit SPEC: de bestaande 9a-test vervangt `{fam}` door `swing` voor elke anim in `FRAMES`; `aimed_swing` bestaat niet en zou die (onveranderde) test breken. Klasse-beperking zit in `LAZY_ANIM_CLASSES`.
