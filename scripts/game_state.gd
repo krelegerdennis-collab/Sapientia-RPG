@@ -1265,6 +1265,7 @@ func _ready() -> void:
 			["--mpmerchanttest", "res://scripts/tests/mp_merchant_tests.gd", "MpMerchantTest", "mpmerchanttest"],
 			["--mpmerchantshoptest", "res://scripts/tests/mp_merchant_shop_tests.gd", "MpMerchantShopTest", "mpmerchantshoptest"],
 			["--mpgueststatrefreshtest", "res://scripts/tests/mp_guest_stat_refresh_tests.gd", "MpGuestStatRefreshTest", "mpgueststatrefreshtest"],
+			["--mpaiseattest", "res://scripts/tests/mp_ai_seat_tests.gd", "MpAiSeatTest", "mpaiseattest"],
 			["--mpcolosseumtest", "res://scripts/tests/mp_colosseum_tests.gd", "MpColosseumTest", "mpcolosseumtest"],
 			["--mpcoloboardtest", "res://scripts/tests/mp_colo_board_tests.gd", "MpColoBoardTest", "mpcoloboardtest"],
 			["--mpgateinteracttest", "res://scripts/tests/mp_gate_interact_tests.gd", "MpGateInteractTest", "mpgateinteracttest"],
