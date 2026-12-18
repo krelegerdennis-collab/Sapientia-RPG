@@ -151,6 +151,10 @@ func _export(cfg: ConfigFile, android: Array[String]) -> void:
 		check("preset '%s' heeft geen signing-velden ingevuld (%s)" % [pn, gevuld], gevuld.is_empty())
 		check("preset '%s' bouwt arm64-v8a" % pn, bool(cfg.get_value(o, "architectures/arm64-v8a", false)))
 		var p := str(cfg.get_value(o, "package/unique_name", ""))
+		if pn == "Android Co-op":
+			# MP-split fase 13: de co-op-app staat naast de solo-app en heeft een eigen pakket.
+			check("preset '%s' pakketnaam com.dennis.rpgprototype.coop (%s)" % [pn, p], p == "com.dennis.rpgprototype.coop")
+			continue
 		if pakket == "":
 			pakket = p
 		check("preset '%s' pakketnaam gelijk aan de andere presets (%s)" % [pn, p], p != "" and p == pakket)
