@@ -1,7 +1,7 @@
 extends Node
 ## P5c PR 1+2: Colosseum-data (baas-HP per circuit, tint), spawn-HP/tint, colo-schade-factor
 ## en zegels Control/Tank (host telt). Runner-only:  godot --path . -- --mpcoloafwerkingtest
-## status blijft "stub". Solo, DLS en Classic houden het oude schade-pad.
+## status is "ready". Solo, DLS en Classic houden het oude schade-pad.
 
 const Protocol := preload("res://scripts/net/net_protocol.gd")
 const DataC := preload("res://scripts/mp/mp_colo_data.gd")
@@ -75,7 +75,7 @@ func _run() -> void:
 	await _zegels_arena()
 	await _mp_technique_control()
 	await _solo_baseline()
-	check("status blijft stub en is_ready is false", str(_data.get("status", "")) == "stub" and not DataC.is_ready(_data))
+	check("status is ready en is_ready is true", str(_data.get("status", "")) == "ready" and DataC.is_ready(_data))
 	check("VERSION_ONLINE en SNAPSHOT_CODEC_VERSION blijven 2",
 			Protocol.VERSION_ONLINE == 2 and Protocol.SNAPSHOT_CODEC_VERSION == 2)
 	RunC.stop()

@@ -1,6 +1,6 @@
 {
  "version": 1,
- "status": "stub",
+ "status": "ready",
  "_note": "Stub for RPG COMBAT to fill. Rewards are NOT here: MpRewardRules.COLO_WAVES (D16, docs/mp_split/PHASE6.md) is the single source. Gates 3/20/60 live in MpColoRules. Keys starting with _ are ignored by the loader.",
  "_todo_combat": [
   "TODO COMBAT: per-archetype target rules (field 'target'); values here are stub names, only READ by the plumbing, never interpreted in PR A.",
