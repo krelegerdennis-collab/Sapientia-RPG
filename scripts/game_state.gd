@@ -160,12 +160,14 @@ func enter_mp(session: MpSession, allow_title := false) -> bool:
 	if mp != null:
 		push_warning("enter_mp: sessie was al actief — oude sessie wordt beëindigd")
 		exit_mp()
+	# C1: solo vasthouden VÓÓR de facade-switch. gold/party lezen _facade_player();
+	# ná mp/active/world zou de snapshot MP-state (goud 0) vastleggen.
+	# Online-hal zet coop_role ook op "guest" (online_hal.gd), niet alleen LAN.
+	if coop_is_guest():
+		_mp_hold_lan_guest_solo()
 	mp = session
 	active = session.player
 	world = session.world
-	# C1: LAN-gast houdt solo-voortgang vast bij MP-ingang. Online-sessies hebben geen gast-rol.
-	if coop_is_guest():
-		_mp_hold_lan_guest_solo()
 	return true
 
 

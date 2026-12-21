@@ -104,6 +104,37 @@ func _c1_wrappers() -> void:
 	check("wrapper restore wist snapshot", GameState._coop_guest_solo_snapshot.is_empty())
 
 
+func _c1_enter_mp_as_guest() -> void:
+	GameState.coop_role = ""
+	GameState._coop_guest_solo_snapshot = {}
+	GameState._coop_guest_solo_paths = {}
+	_story_ready()
+	GameState.gold = 2468
+	var party_n := GameState.party.size()
+	var party_ids: Array[String] = []
+	for h in GameState.party:
+		party_ids.append(str(h.get("id", "")))
+	check("gast-enter: geen snapshot vooraf", GameState._coop_guest_solo_snapshot.is_empty())
+	check("gast-enter: solo goud 2468", GameState.gold == 2468)
+	check("gast-enter: party niet leeg", party_n >= 2)
+	GameState.coop_role = "guest"
+	check("gast-enter: enter_mp", GameState.enter_mp(MpSessionC.new(), true))
+	check("gast-enter: in_mp", GameState.in_mp())
+	check("gast-enter: snapshot goud blijft 2468", int(GameState._coop_guest_solo_snapshot.get("gold", -1)) == 2468)
+	check("gast-enter: solo_player goud 2468 tijdens MP", GameState.solo_player.gold == 2468)
+	GameState.exit_mp()
+	check("gast-enter: niet in_mp na exit", not GameState.in_mp())
+	check("gast-enter: solo goud 2468 na exit", GameState.gold == 2468)
+	check("gast-enter: party-grootte intact", GameState.party.size() == party_n)
+	var ids_na: Array[String] = []
+	for h in GameState.party:
+		ids_na.append(str(h.get("id", "")))
+	check("gast-enter: party-ids intact", ids_na == party_ids)
+	GameState.coop_role = ""
+	GameState._coop_guest_solo_snapshot = {}
+	GameState._coop_guest_solo_paths = {}
+
+
 func _story_mp_run_reward_continue() -> void:
 	_wipe_mp()
 	_story_ready()
@@ -161,6 +192,8 @@ func _run() -> void:
 	_c7_aliases()
 	print("=== B: LAN-gast wrappers (C1) ===")
 	_c1_wrappers()
+	print("=== B2: enter_mp/exit_mp als gast zonder eerdere snapshot ===")
+	_c1_enter_mp_as_guest()
 	print("=== C: story → MP → run → reward → titel → Continue ===")
 	await _story_mp_run_reward_continue()
 	print("RESULT %s (%d goed, %d fouten)" % ["OK" if failures == 0 else "FAIL", passes, failures])
