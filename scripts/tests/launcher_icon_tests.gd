@@ -6,6 +6,11 @@ extends Node
 const EXPECTED_MAIN := "res://assets/ui/launcher/launcher_main_192.png"
 const EXPECTED_FG := "res://assets/ui/launcher/launcher_adaptive_fg_432.png"
 const EXPECTED_BG := "res://assets/ui/launcher/launcher_adaptive_bg_432.png"
+## MP-split fase 13: preset "Android Co-op" gebruikt de eigen co-op-icoonset (RPG ART).
+const COOP_PRESET := "Android Co-op"
+const COOP_MAIN := "res://assets/ui/launcher/launcher_coop_main_192.png"
+const COOP_FG := "res://assets/ui/launcher/launcher_coop_adaptive_fg_432.png"
+const COOP_BG := "res://assets/ui/launcher/launcher_coop_adaptive_bg_432.png"
 
 var failures := 0
 var passes := 0
@@ -65,8 +70,16 @@ func _preset_tests() -> void:
 	var cfg := ConfigFile.new()
 	check("export_presets.cfg laadt", cfg.load("res://export_presets.cfg") == OK)
 	var presets := _android_presets(cfg)
-	check("drie Android-presets (nu %d)" % presets.size(), presets.size() == 3)
+	var solo: Array[String] = []
+	var coop: Array[String] = []
 	for sec in presets:
+		if str(cfg.get_value(sec, "name", sec)) == COOP_PRESET:
+			coop.append(sec)
+		else:
+			solo.append(sec)
+	check("drie Android-presets (nu %d)" % solo.size(), solo.size() == 3)
+	check("hoogstens één preset '%s' (nu %d)" % [COOP_PRESET, coop.size()], coop.size() <= 1)
+	for sec in solo:
 		var opt := sec + ".options"
 		var naam := str(cfg.get_value(sec, "name", sec))
 		var main := str(cfg.get_value(opt, "launcher_icons/main_192x192", ""))
@@ -75,3 +88,11 @@ func _preset_tests() -> void:
 		check("%s: main_192x192 == %s" % [naam, EXPECTED_MAIN], main == EXPECTED_MAIN)
 		check("%s: adaptive_foreground == %s" % [naam, EXPECTED_FG], fg == EXPECTED_FG)
 		check("%s: adaptive_background == %s" % [naam, EXPECTED_BG], bg == EXPECTED_BG)
+	for sec in coop:
+		var opt := sec + ".options"
+		check("%s: main_192x192 == %s" % [COOP_PRESET, COOP_MAIN],
+				str(cfg.get_value(opt, "launcher_icons/main_192x192", "")) == COOP_MAIN)
+		check("%s: adaptive_foreground == %s" % [COOP_PRESET, COOP_FG],
+				str(cfg.get_value(opt, "launcher_icons/adaptive_foreground_432x432", "")) == COOP_FG)
+		check("%s: adaptive_background == %s" % [COOP_PRESET, COOP_BG],
+				str(cfg.get_value(opt, "launcher_icons/adaptive_background_432x432", "")) == COOP_BG)

@@ -4143,7 +4143,26 @@ func nearest_living_player_pos(from: Vector2) -> Vector2:
 			best_d = d
 			best = body.position
 			found = true
-	return best if found else fallback
+	if found:
+		return best
+	# MP AI-stoelen: geen levende mens meer -> anker op de dichtstbijzijnde levende AI-stoel,
+	# anders blijven AI-stoelen > 72 px van het gevallen speler-lichaam zonder vijand.
+	# Solo komt hier nooit (seat_controller == null geeft hierboven al fallback).
+	return _nearest_living_ai_pos(from, fallback)
+
+
+## Geen levende mens: anker = dichtstbijzijnde levende AI-stoel met lichaam (anders fallback).
+func _nearest_living_ai_pos(from: Vector2, fallback: Vector2) -> Vector2:
+	var best := fallback
+	var best_d := INF
+	for slot in seat_controller.ai_slots():
+		if seat_controller.hp_of(slot) <= 0 or not _ai_body_locked(slot):
+			continue
+		var d := from.distance_to((_ai_bodies[slot] as Node2D).position)
+		if d < best_d:
+			best_d = d
+			best = (_ai_bodies[slot] as Node2D).position
+	return best
 
 
 func _human_body(slot: int) -> Node2D:
