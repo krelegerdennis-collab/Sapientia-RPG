@@ -78,9 +78,13 @@ func _stub() -> void:
 	check("stub: baas alleen op golf 5 (Chain Hound) en 10 (The Redactor)", boss_ok)
 	var a5 := DataC.archetype(_data, "chain_hound")
 	var a10 := DataC.archetype(_data, "the_redactor")
-	check("stub: bazen zijn placeholders (naam, hp null, tint null)", str(a5.get("name", "")) == "Chain Hound"
-			and str(a10.get("name", "")) == "The Redactor" and a5.get("hp", 1) == null and a10.get("hp", 1) == null
-			and a5.get("tint", 1) == null)
+	check("stub: bazen hebben circuit-HP en tint (naam, hp-object, hex)", str(a5.get("name", "")) == "Chain Hound"
+			and str(a10.get("name", "")) == "The Redactor" and a5.get("hp") is Dictionary
+			and int((a5["hp"] as Dictionary).get("easy", -1)) == 20100 and int((a5["hp"] as Dictionary).get("normal", -1)) == 46400
+			and int((a5["hp"] as Dictionary).get("hard", -1)) == 65200 and a10.get("hp") is Dictionary
+			and int((a10["hp"] as Dictionary).get("easy", -1)) == 34600 and int((a10["hp"] as Dictionary).get("normal", -1)) == 86300
+			and int((a10["hp"] as Dictionary).get("hard", -1)) == 156600
+			and str(a5.get("tint", "")) == "#FFB070" and str(a10.get("tint", "")) == "#B866FF")
 	check("stub: max_alive en elke golf <= snapshot-plafond 8", int(_data.get("max_alive", 99)) <= Protocol.SNAPSHOT_ENEMY_BUDGET
 			and _all_waves_cap_ok())
 	check("doelregel wordt alleen gelezen uit de stub (COMBAT vult)", DataC.target_rule(_data, "swarm") == "nearest"
