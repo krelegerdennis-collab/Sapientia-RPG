@@ -744,7 +744,21 @@ func _colo_spawn_one(wave: int, idx: int, entry: Dictionary, tile: Vector2i, eff
 	som.register(m)
 	if som.enemies.has(m):
 		var e: Dictionary = som.enemies[m]
-		var hp := ColoDirector.hp_for_entry(_colo_data(), entry, int(e.get("max_hp", 1)), humans)
+		var data := _colo_data()
+		var hp := ColoDirector.hp_for_entry(data, entry, int(e.get("max_hp", 1)), humans)
+		# Baas: data-HP per circuit x h_factor. hp_mult telt hier niet (blijft 1.0). Troep/elites: oud pad.
+		if entry.get("boss", false) == true:
+			e["colo_boss"] = true
+			var aid := str(entry.get("archetype", ""))
+			var data_hp := MpColoDataC.boss_hp(data, aid, Run.mode)
+			if data_hp >= 1:
+				var t: Variant = data.get("h_factor", [])
+				hp = MpColoRulesC.hp_scaled(data_hp, humans, t if t is Array else [])
+			var tint: Variant = MpColoDataC.boss_tint(data, aid)
+			if tint is Color:
+				e["colo_tint"] = tint
+				if m.sprite != null:
+					m.sprite.modulate = tint
 		e["max_hp"] = hp
 		e["hp"] = hp
 	_colo_mons[_colo_key(wave, idx)] = m

@@ -88,6 +88,8 @@ const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
 const MpQuickSkillsC := preload("res://scripts/mp/mp_quick_skills.gd")
 const MpPaperdollLookC := preload("res://scripts/mp/mp_paperdoll_look.gd")
 const MpPaperdollSeatC := preload("res://scripts/mp/mp_paperdoll_seat.gd")
+const MpColoDataC := preload("res://scripts/mp/mp_colo_data.gd")
+const OnlineDlsRunC := preload("res://scripts/online/online_dls_run.gd")
 const RING_ACTION := "som_ring"
 const SWITCH_ACTION := "som_switch"
 const DODGE_ACTION := "som_dodge"
@@ -2641,7 +2643,9 @@ func _tint(m: Node, e: Dictionary) -> void:
 		var on := fmod(float(e["tele"]), 0.16) < 0.08
 		m.sprite.modulate = Color(1.8, 0.5, 0.5) if on else Color.WHITE     # telegraaf: rood knipperen
 	else:
-		m.sprite.modulate = Color.WHITE
+		# Colo-baas houdt zijn tint in rust; buiten de colo bestaat colo_tint niet (WHITE).
+		var rest: Variant = e.get("colo_tint", Color.WHITE)
+		m.sprite.modulate = rest if rest is Color else Color.WHITE
 
 
 ## Vijand raakt de bestuurde held. src is de aanvallende vijand-node (null = onbekend,
@@ -2651,12 +2655,49 @@ func hit_player(atk: int, _from := Vector2.ZERO, src: Node = null) -> void:
 
 
 ## Troep en adds in online co-op Easy: 1.2. Baasklap en elke andere kamer: enemy_damage_mult (2.2 x gebied).
-func enemy_hit_mult(boss_hit: bool = false) -> float:
+## Colosseum (alleen als room.room.online_colo): eigen basis uit de circuit-data, daarna x gebied.
+func enemy_hit_mult(boss_hit: bool = false, src_node = null) -> float:
 	var rid := str(room.room_id)
 	var tier := int(room.tier())
+	if _online_colo_combat():
+		return _colo_enemy_hit_mult(src_node, rid, tier)
 	if _online_easy_combat() and not boss_hit:
 		return SomData.coop_enemy_damage_mult("easy", rid, tier, false)
 	return SomData.enemy_damage_mult(rid, tier)
+
+
+## Alleen de kamerdata-vlag; room.online_colo bestaat niet als property.
+func _online_colo_combat() -> bool:
+	if room == null:
+		return false
+	var raw: Variant = room.get("room")
+	return raw is Dictionary and (raw as Dictionary).get("online_colo", false) == true
+
+
+## Colo: dmg.boss als de bron een colo-baas is, anders dmg.troop. Zone-DoT heeft geen bron -> troep.
+func _colo_enemy_hit_mult(src_node, rid: String, tier: int) -> float:
+	var colo_data: Dictionary = {}
+	if room != null and "colo_data" in room and room.colo_data is Dictionary:
+		colo_data = room.colo_data
+	if colo_data.is_empty():
+		colo_data = MpColoDataC.load_default().get("data", {})
+	var mode := OnlineDlsRunC.mode
+	if mode == "":
+		var raw: Variant = room.get("room") if room != null else null
+		if raw is Dictionary:
+			mode = str((raw as Dictionary).get("online_mode", ""))
+	var dmg: Variant = MpColoDataC.circuit(colo_data, mode).get("dmg", {})
+	var troop := 1.2
+	var boss := 2.2
+	if dmg is Dictionary:
+		troop = float((dmg as Dictionary).get("troop", troop))
+		boss = float((dmg as Dictionary).get("boss", boss))
+	var is_boss := false
+	var node := _hit_src_node(src_node)
+	if node != null and enemies.has(node):
+		is_boss = (enemies[node] as Dictionary).get("colo_boss", false) == true
+	var base := boss if is_boss else troop
+	return base * SomData.area_rule(rid, tier, "atk")
 
 
 func _online_easy_combat() -> bool:
@@ -2802,7 +2843,7 @@ func hit_member(id: String, atk: int, power: float = 1.0, root_ticks: int = 0, s
 		_dodge(id)
 		return
 	var h := member(id)
-	var mult: float = enemy_hit_mult(_hit_src_boss(src)) * maxf(0.0, power)
+	var mult: float = enemy_hit_mult(_hit_src_boss(src), src_node) * maxf(0.0, power)
 	if mp_seats_live():
 		mult *= _mp_bulwark_mult(id)
 	var dmg := maxi(1, roundi(physical_damage(float(atk), float(GameState.effective_stat(h, "def")), 1.0, rng) * mult))

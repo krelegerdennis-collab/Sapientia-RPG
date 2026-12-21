@@ -61,6 +61,32 @@ static func target_rule(data: Dictionary, archetype_id: String) -> String:
 	return str(archetype(data, archetype_id).get("target", ""))
 
 
+## Baas-HP voor deze modus, of -1 als hp null is of ontbreekt. Getal >= 1 geldt voor elke modus.
+static func boss_hp(data: Dictionary, archetype_id: String, mode: String) -> int:
+	var a := archetype(data, archetype_id)
+	if not a.has("hp") or a["hp"] == null:
+		return -1
+	var hp: Variant = a["hp"]
+	if hp is Dictionary:
+		var v: Variant = (hp as Dictionary).get(mode, null)
+		if _is_int(v) and int(v) >= 1:
+			return int(v)
+		return -1
+	if _is_num(hp) and float(hp) >= 1.0:
+		return int(hp)
+	return -1
+
+
+## Baas-tint als Color, of null als tint null/ontbreekt/ongeldig is.
+static func boss_tint(data: Dictionary, archetype_id: String) -> Variant:
+	var a := archetype(data, archetype_id)
+	if not a.has("tint") or a["tint"] == null:
+		return null
+	if a["tint"] is String and Color.html_is_valid(str(a["tint"])):
+		return Color.html(str(a["tint"]))
+	return null
+
+
 ## Alle vormfouten (leeg = geldig). Geen waarde-oordeel over balans.
 static func validate(raw: Variant) -> Array[String]:
 	var errs: Array[String] = []
@@ -158,10 +184,10 @@ static func _check_archetypes(arch: Dictionary, errs: Array[String]) -> void:
 			errs.append("archetype %s: target (doelregel, van COMBAT) ontbreekt" % key)
 		if a.has("boss") and not (a["boss"] is bool):
 			errs.append("archetype %s: boss moet bool zijn" % key)
-		if a.has("hp") and a["hp"] != null and (not _is_num(a["hp"]) or float(a["hp"]) < 1.0):
-			errs.append("archetype %s: hp moet null of >= 1 zijn" % key)
-		if a.has("tint") and a["tint"] != null and not (a["tint"] is String):
-			errs.append("archetype %s: tint moet null of tekst zijn" % key)
+		if a.has("hp") and not _hp_ok(a["hp"]):
+			errs.append("archetype %s: hp moet null, >= 1, of {easy,normal,hard} met gehele getallen >= 1 zijn" % key)
+		if a.has("tint") and a["tint"] != null and (not (a["tint"] is String) or not Color.html_is_valid(str(a["tint"]))):
+			errs.append("archetype %s: tint moet null of geldige hex-kleur zijn" % key)
 	for n in BOSS_WAVES.keys():
 		var bid := str(BOSS_WAVES[n])
 		if not arch.has(bid) or not (arch[bid] is Dictionary) or (arch[bid] as Dictionary).get("boss", false) != true:
@@ -225,6 +251,23 @@ static func _check_wave(mode: String, n: int, wv: Dictionary, arch: Dictionary, 
 				errs.append("%s: baas '%s' hoort niet op deze golf" % [tag, a])
 	if BOSS_WAVES.has(n) and bosses != 1:
 		errs.append("%s: precies 1 baas (%s) verwacht" % [tag, str(BOSS_WAVES[n])])
+
+
+## null, getal >= 1, of Dictionary met precies easy/normal/hard (elk geheel getal >= 1).
+static func _hp_ok(v: Variant) -> bool:
+	if v == null:
+		return true
+	if _is_num(v) and float(v) >= 1.0:
+		return true
+	if not (v is Dictionary):
+		return false
+	var d: Dictionary = v
+	if d.size() != 3:
+		return false
+	for mode in MpRewardRulesC.MODES:
+		if not d.has(mode) or not _is_int(d[mode]) or int(d[mode]) < 1:
+			return false
+	return true
 
 
 static func _is_num(v: Variant) -> bool:

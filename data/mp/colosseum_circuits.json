@@ -90,8 +90,12 @@
     "hard": "scanline_wolf"
    },
    "hp_mult": 1.0,
-   "hp": null,
-   "tint": null,
+   "hp": {
+    "easy": 20100,
+    "normal": 46400,
+    "hard": 65200
+   },
+   "tint": "#FFB070",
    "target": "threat_else_nearest"
   },
   "the_redactor": {
@@ -104,8 +108,12 @@
     "hard": "aureate_watcher"
    },
    "hp_mult": 1.0,
-   "hp": null,
-   "tint": null,
+   "hp": {
+    "easy": 34600,
+    "normal": 86300,
+    "hard": 156600
+   },
+   "tint": "#B866FF",
    "target": "threat"
   }
  },

@@ -1,0 +1,282 @@
+extends Node
+## P5c PR 1: Colosseum-data (baas-HP per circuit, tint), spawn-HP/tint en colo-schade-factor.
+## Runner-only:  godot --path . -- --mpcoloafwerkingtest
+## status blijft "stub". Solo, DLS en Classic houden het oude schade-pad.
+
+const Protocol := preload("res://scripts/net/net_protocol.gd")
+const DataC := preload("res://scripts/mp/mp_colo_data.gd")
+const RulesC := preload("res://scripts/mp/mp_colo_rules.gd")
+const DirectorC := preload("res://scripts/online/mp_colo_director.gd")
+const ColoFloorC := preload("res://scripts/online/online_colo_floor.gd")
+const RunC := preload("res://scripts/online/online_dls_run.gd")
+const DlsFloorC := preload("res://scripts/online/online_dls_floor.gd")
+const RunSceneC := preload("res://scripts/online/online_run_scene.gd")
+const SomDataC := preload("res://scripts/data/som_data.gd")
+const SomArenaScript := preload("res://scripts/som/som_arena.gd")
+const MpRewardRulesC := preload("res://scripts/mp/mp_reward_rules.gd")
+
+const SEED := 424242
+const HOUND_HP := {"easy": 20100, "normal": 46400, "hard": 65200}
+const REDACTOR_HP := {"easy": 34600, "normal": 86300, "hard": 156600}
+const HOUND_TINT := "#FFB070"
+const REDACTOR_TINT := "#B866FF"
+
+var failures := 0
+var passes := 0
+var _data: Dictionary = {}
+
+
+class _Kamer extends Node:
+	var online_dls := false
+	var room_id := "classic_hal"
+	var room: Dictionary = {}
+	var coop_mode_dummy := false
+
+	func tier() -> int:
+		return 0
+
+	func monsters_active() -> bool:
+		return false
+
+
+func check(label: String, ok: bool) -> void:
+	print(("PASS  " if ok else "FAIL  ") + label)
+	if ok:
+		passes += 1
+	else:
+		failures += 1
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("=== mp_colo_afwerking_tests ===")
+	var loaded: Dictionary = DataC.load_default()
+	_data = loaded.get("data", {})
+	check("load_default().ok is true", bool(loaded.get("ok", false)))
+	_hp_en_tint()
+	_validator()
+	await _spawn_hp_tint()
+	await _schade()
+	check("status blijft stub en is_ready is false", str(_data.get("status", "")) == "stub" and not DataC.is_ready(_data))
+	check("VERSION_ONLINE en SNAPSHOT_CODEC_VERSION blijven 2",
+			Protocol.VERSION_ONLINE == 2 and Protocol.SNAPSHOT_CODEC_VERSION == 2)
+	RunC.stop()
+	print("RESULT %s (%d goed, %d fouten)" % ["OK" if failures == 0 else "FAIL", passes, failures])
+	get_tree().quit(0 if failures == 0 else 1)
+
+
+func _hp_en_tint() -> void:
+	_check_boss_hp("chain_hound", HOUND_HP)
+	_check_boss_hp("the_redactor", REDACTOR_HP)
+	var hound: Dictionary = DataC.archetype(_data, "chain_hound")
+	var red: Dictionary = DataC.archetype(_data, "the_redactor")
+	check("tint Chain Hound is #FFB070 en geldige hex",
+			str(hound.get("tint", "")) == HOUND_TINT and Color.html_is_valid(str(hound.get("tint", ""))))
+	check("tint The Redactor is #B866FF en geldige hex",
+			str(red.get("tint", "")) == REDACTOR_TINT and Color.html_is_valid(str(red.get("tint", ""))))
+	var ht: Variant = DataC.boss_tint(_data, "chain_hound")
+	var rt: Variant = DataC.boss_tint(_data, "the_redactor")
+	check("boss_tint geeft Color voor beide bazen", ht is Color and rt is Color
+			and (ht as Color).is_equal_approx(Color.html(HOUND_TINT))
+			and (rt as Color).is_equal_approx(Color.html(REDACTOR_TINT)))
+
+
+func _check_boss_hp(aid: String, want: Dictionary) -> void:
+	var a: Dictionary = DataC.archetype(_data, aid)
+	var hp: Variant = a.get("hp", null)
+	var dict_ok: bool = hp is Dictionary
+	var keys_ok: bool = dict_ok and (hp as Dictionary).has("easy") and (hp as Dictionary).has("normal") \
+			and (hp as Dictionary).has("hard")
+	var e := int((hp as Dictionary).get("easy", 0)) if dict_ok else 0
+	var n := int((hp as Dictionary).get("normal", 0)) if dict_ok else 0
+	var h := int((hp as Dictionary).get("hard", 0)) if dict_ok else 0
+	check("%s: hp is Dictionary met easy/normal/hard" % aid, dict_ok and keys_ok)
+	check("%s: alle HP > 0 en easy < normal < hard" % aid, e > 0 and n > 0 and h > 0 and e < n and n < h)
+	check("%s: exacte HP %d/%d/%d" % [aid, int(want["easy"]), int(want["normal"]), int(want["hard"])],
+			e == int(want["easy"]) and n == int(want["normal"]) and h == int(want["hard"]))
+	check("%s: boss_hp per modus" % aid,
+			DataC.boss_hp(_data, aid, "easy") == int(want["easy"])
+			and DataC.boss_hp(_data, aid, "normal") == int(want["normal"])
+			and DataC.boss_hp(_data, aid, "hard") == int(want["hard"]))
+
+
+func _validator() -> void:
+	var bad: Dictionary = _data.duplicate(true)
+	bad["archetypes"]["chain_hound"]["hp"] = {"easy": 20100, "normal": 46400}
+	check("validator: hp-object zonder hard geeft een fout", not DataC.validate(bad).is_empty())
+	bad = _data.duplicate(true)
+	bad["archetypes"]["the_redactor"]["hp"] = {"easy": 34600, "normal": 86300, "hard": 0}
+	check("validator: hp-waarde <= 0 geeft een fout", not DataC.validate(bad).is_empty())
+	bad = _data.duplicate(true)
+	bad["archetypes"]["chain_hound"]["tint"] = "blauw"
+	check("validator: ongeldige tint 'blauw' geeft een fout", not DataC.validate(bad).is_empty())
+	check("validator: huidige data blijft geldig", DataC.validate(_data).is_empty())
+
+
+func _spawn_hp_tint() -> void:
+	for mode in MpRewardRulesC.MODES:
+		await _spawn_mode(str(mode))
+
+
+func _spawn_mode(mode: String) -> void:
+	RunC.start_colo(mode, SEED)
+	var node := (load(RunC.SCENE) as PackedScene).instantiate() as OnlineDlsRoom
+	add_child(node)
+	await get_tree().process_frame
+	var som: SomArena = node.som
+	var rs: OnlineRunScene = RunSceneC.new()
+	rs.room = node
+	rs.som = som
+	var hound_tint: Color = Color.html(HOUND_TINT)
+	var red_tint: Color = Color.html(REDACTOR_TINT)
+	for humans in [4, 2]:
+		_spawn_wave_boss(rs, som, mode, 5, "chain_hound", int(HOUND_HP[mode]), humans, hound_tint)
+		_spawn_wave_boss(rs, som, mode, 10, "the_redactor", int(REDACTOR_HP[mode]), humans, red_tint)
+	# Swarm-add in golf 5 houdt de placeholder-HP (hp_for_entry), niet de baas-HP.
+	var order5 := RulesC.spawn_order(_data, mode, 5, SEED)
+	var add_entry: Dictionary = order5[1] if order5.size() > 1 else {}
+	var eff5 := RulesC.wave_eff(DataC.circuit(_data, mode)["eff"], 5)
+	var add: Node = rs._colo_spawn_one(5, 1, add_entry, Vector2i(6, 6), eff5, 4)
+	var add_ok: bool = add != null and som.enemies.has(add) and not add_entry.is_empty() \
+			and str(add_entry.get("archetype", "")) == "swarm"
+	if add_ok:
+		var ae: Dictionary = som.enemies[add]
+		var preview := DlsFloorC.monster_preview(mode, str(add.enemy_id), eff5)
+		var want := DirectorC.hp_for_entry(_data, add_entry, int(preview.get("max_hp", 1)), 4)
+		add_ok = int(ae["max_hp"]) == want and int(ae["hp"]) == want \
+				and ae.get("colo_boss", false) != true
+		som._tint(add, ae)
+		add_ok = add_ok and add.sprite != null and add.sprite.modulate.is_equal_approx(Color.WHITE)
+	check("%s golf 5: Swarm-add houdt placeholder-HP, geen colo_boss, tint WHITE" % mode, add_ok)
+	rs.free()
+	node.queue_free()
+	await get_tree().process_frame
+	RunC.stop()
+
+
+func _spawn_wave_boss(rs: OnlineRunScene, som: SomArena, mode: String, wave: int, aid: String,
+		data_hp: int, humans: int, tint: Color) -> void:
+	var order := RulesC.spawn_order(_data, mode, wave, SEED)
+	var entry: Dictionary = order[0] if not order.is_empty() else {}
+	var eff := RulesC.wave_eff(DataC.circuit(_data, mode)["eff"], wave)
+	var idx := wave * 10 + humans
+	var m: Node = rs._colo_spawn_one(wave, idx, entry, Vector2i(5, 6), eff, humans)
+	var want := RulesC.hp_scaled(data_hp, humans)
+	var ok: bool = m != null and som.enemies.has(m) and entry.get("boss", false) == true \
+			and str(entry.get("archetype", "")) == aid
+	if ok:
+		var e: Dictionary = som.enemies[m]
+		ok = int(e["max_hp"]) == want and int(e["hp"]) == want and e.get("colo_boss", false) == true
+		ok = ok and m.sprite != null and m.sprite.modulate.is_equal_approx(tint)
+		e["flash"] = 0.0
+		e["tele"] = 0.0
+		som._tint(m, e)
+		ok = ok and m.sprite.modulate.is_equal_approx(tint)
+	check("%s golf %d (%s) x %d mensen: baas-HP hp_scaled(%d), colo_boss, tint blijft na _tint" % [
+			mode, wave, aid, humans, data_hp], ok)
+
+
+func _schade() -> void:
+	for mode in MpRewardRulesC.MODES:
+		await _schade_colo(str(mode))
+	await _schade_dls("easy")
+	await _schade_dls("normal")
+	_schade_solo_classic()
+
+
+func _schade_colo(mode: String) -> void:
+	RunC.start_colo(mode, SEED)
+	var node := (load(RunC.SCENE) as PackedScene).instantiate() as OnlineDlsRoom
+	add_child(node)
+	await get_tree().process_frame
+	var som: SomArena = node.som
+	var rs: OnlineRunScene = RunSceneC.new()
+	rs.room = node
+	rs.som = som
+	var order := RulesC.spawn_order(_data, mode, 5, SEED)
+	var eff := RulesC.wave_eff(DataC.circuit(_data, mode)["eff"], 5)
+	var boss: Node = rs._colo_spawn_one(5, 0, order[0], Vector2i(5, 6), eff, 4)
+	var troop: Node = rs._colo_spawn_one(5, 1, order[1], Vector2i(7, 6), eff, 4)
+	var area := SomDataC.area_rule(str(node.room_id), int(node.tier()), "atk")
+	var dmg: Dictionary = DataC.circuit(_data, mode).get("dmg", {})
+	var want_troop := float(dmg.get("troop", 0.0)) * area
+	var want_boss := float(dmg.get("boss", 0.0)) * area
+	var troop_ok: bool = troop != null and is_equal_approx(som.enemy_hit_mult(false, troop), want_troop) \
+			and is_equal_approx(som.enemy_hit_mult(false), want_troop)
+	var boss_ok: bool = boss != null and is_equal_approx(som.enemy_hit_mult(false, boss), want_boss)
+	if mode == "easy":
+		troop_ok = troop_ok and is_equal_approx(want_troop, 1.2)
+		boss_ok = boss_ok and is_equal_approx(want_boss, 2.2)
+	else:
+		troop_ok = troop_ok and is_equal_approx(want_troop, 2.2)
+		boss_ok = boss_ok and is_equal_approx(want_boss, 2.2)
+	check("colo %s: troep/zone-DoT %.1f, baasbron %.1f" % [mode, want_troop, want_boss], troop_ok and boss_ok)
+	rs.free()
+	node.queue_free()
+	await get_tree().process_frame
+	RunC.stop()
+
+
+func _schade_dls(mode: String) -> void:
+	RunC.start(mode, SEED)
+	var node := (load(RunC.SCENE) as PackedScene).instantiate() as OnlineDlsRoom
+	add_child(node)
+	await get_tree().process_frame
+	var som: SomArena = node.som
+	var rid := str(node.room_id)
+	var tier := int(node.tier())
+	var troop := som.enemy_hit_mult(false)
+	var boss := som.enemy_hit_mult(true)
+	var old_troop := SomDataC.coop_enemy_damage_mult(mode, rid, tier, false) if mode == "easy" \
+			else SomDataC.enemy_damage_mult(rid, tier)
+	var old_boss := SomDataC.enemy_damage_mult(rid, tier)
+	var colo_flag := false
+	var raw: Variant = node.room
+	if raw is Dictionary:
+		colo_flag = (raw as Dictionary).get("online_colo", false) == true
+	check("DLS %s: geen online_colo, troep en baasklap zoals vóór de PR" % mode,
+			not colo_flag and is_equal_approx(troop, old_troop) and is_equal_approx(boss, old_boss))
+	if mode == "easy":
+		check("DLS Easy: troep 1.2, baasklap 2.2",
+				is_equal_approx(troop, 1.2) and is_equal_approx(boss, 2.2))
+	else:
+		check("DLS Normal: 2.2 x gebied",
+				is_equal_approx(troop, SomDataC.enemy_damage_mult(rid, tier))
+				and is_equal_approx(boss, troop))
+	node.queue_free()
+	await get_tree().process_frame
+	RunC.stop()
+
+
+func _schade_solo_classic() -> void:
+	var solo_room := _Kamer.new()
+	solo_room.room_id = "woud_1"
+	solo_room.online_dls = false
+	add_child(solo_room)
+	var solo: SomArena = SomArenaScript.new()
+	solo.room = solo_room
+	solo.coop_mode = false
+	var solo_want := SomDataC.enemy_damage_mult(solo_room.room_id, 0)
+	check("solo: 2.2 x gebied, zelfde pad als vóór de PR",
+			is_equal_approx(solo.enemy_hit_mult(false), solo_want)
+			and is_equal_approx(solo.enemy_hit_mult(true), solo_want)
+			and is_equal_approx(solo_want, 2.2 * SomDataC.area_rule("woud_1", 0, "atk")))
+	var classic_room := _Kamer.new()
+	classic_room.room_id = "classic_hal"
+	classic_room.online_dls = false
+	add_child(classic_room)
+	var classic: SomArena = SomArenaScript.new()
+	classic.room = classic_room
+	classic.coop_mode = true
+	var classic_want := SomDataC.enemy_damage_mult(classic_room.room_id, 0)
+	check("Classic: 2.2 x gebied, zelfde pad als vóór de PR",
+			is_equal_approx(classic.enemy_hit_mult(false), classic_want)
+			and is_equal_approx(classic.enemy_hit_mult(true), classic_want))
+	solo.free()
+	classic.free()
+	solo_room.queue_free()
+	classic_room.queue_free()
