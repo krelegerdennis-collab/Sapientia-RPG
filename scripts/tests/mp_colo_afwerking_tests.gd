@@ -554,6 +554,36 @@ func _zegels_arena() -> void:
 		var before_plain := logw.n
 		som.damage_enemy(caster, 1, Vector2i.RIGHT, true)
 		check("gewone treffer (geen stagger-break) -> 0 Control-signalen", logw.n == before_plain)
+	# _land blijft byte-identiek; Control voor melee loopt via _colo_land / damage_enemy.
+	if caster != null and som.enemies.has(caster) and som.player != null:
+		var body: Node2D = som.player
+		var ce3: Dictionary = som.enemies[caster]
+		ce3["max_hp"] = 5000
+		ce3["hp"] = 5000
+		ce3["stg_wankel"] = 0
+		ce3["stg_immune"] = 0
+		var max3 := SomStaggerDataC.max_meter(ce3.get("data", {}), caster)
+		ce3["stg"] = maxi(0, max3 - 1)
+		_start_windup(ce3)
+		body.position = caster.position + Vector2(-20, 0)
+		if "facing" in body:
+			body.facing = Vector2i.RIGHT
+		var before_land := logw.n
+		som._colo_land(hid, body, 1.0, 2, 0)
+		check("_colo_land finisher op colo-Caster in WINDUP -> 1 Control-signaal",
+				logw.n == before_land + 1)
+		if som.enemies.has(caster):
+			ce3 = som.enemies[caster]
+			ce3["hp"] = 5000
+			ce3["stg_wankel"] = 0
+			ce3["stg_immune"] = 0
+			ce3["stg"] = 0
+			_start_windup(ce3)
+			body.position = caster.position + Vector2(-20, 0)
+			var before_plain_land := logw.n
+			som._colo_land(hid, body, 1.0, 0, 0)
+			check("_colo_land zonder stagger-break -> 0 extra Control-signalen",
+					logw.n == before_plain_land)
 
 	# Tank: baas golf 5 + elite golf 9.
 	var order5 := RulesC.spawn_order(_data, "easy", 5, SEED)

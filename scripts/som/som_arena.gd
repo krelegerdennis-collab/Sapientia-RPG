@@ -274,6 +274,8 @@ var page_threat: ThreatTable = null
 var colo_threat: Dictionary = {}
 ## Baas/elite-treffers per stoel (terugval als alle threat 0 is).
 var colo_tank_hits: Array[int] = [0, 0, 0, 0]
+## Tijdens _colo_land: monsters waarvoor Control al via _colo_tg_interrupt ging.
+var _colo_ctl_land_seen: Dictionary = {}
 var page_strike_count := 0
 var page_strike_hits := 0
 var _page_range_scratch: Array = []
@@ -1309,7 +1311,7 @@ func anim_seconds(id: String) -> float:
 ## pd_known: de aanroeper (_heavy_release) heeft _pd_attack_tex al gevraagd; pd_given is dan de uitkomst.
 func _swing(id: String, n: Node2D, mult: float, step := -1, heavy := 0, pd_given: Texture2D = null, pd_known := false) -> int:
 	if not is_instance_valid(n):
-		return _land(id, n, mult, step, heavy)
+		return _colo_land(id, n, mult, step, heavy)
 	if not attack_texs.has(id) and (coop_mode or not _held_ids_nodig().has(id)):
 		_ensure_attack_sheets(id)
 	if attack_texs.has(id):
@@ -1321,10 +1323,10 @@ func _swing(id: String, n: Node2D, mult: float, step := -1, heavy := 0, pd_given
 		if pd_tex != null:
 			tex = pd_tex
 		if tex == null:
-			return _land(id, n, mult, step, heavy)
+			return _colo_land(id, n, mult, step, heavy)
 		var anim: Node = _drive(SomFx.attack_anim(n, tex, def))
 		if anim == null:
-			return _land(id, n, mult, step, heavy)
+			return _colo_land(id, n, mult, step, heavy)
 		if not _pd_seats.is_empty():
 			_pd_note_act(n, step, heavy)       # MP fase 9c: actie voor de anim-staart (gast speelt hem na)
 		if heavy > 0:
@@ -1339,9 +1341,40 @@ func _swing(id: String, n: Node2D, mult: float, step := -1, heavy := 0, pd_given
 		anim.hit.connect(func() -> void:
 			if id != active_id and is_instance_valid(n):
 				n.facing = face0
-			_land(id, n, mult, step, heavy), CONNECT_ONE_SHOT)
+			_colo_land(id, n, mult, step, heavy), CONNECT_ONE_SHOT)
 		return -1
-	return _land(id, n, mult, step, heavy)
+	return _colo_land(id, n, mult, step, heavy)
+
+
+## Host-only schil om _land: _land zelf blijft byte-identiek (perfect-counter doet daar een kale interrupt).
+## Finisher/heavy tellen al via damage_enemy; deze schil vangt de wankel-overgang van _land.
+func _colo_land(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
+	if not _colo_host():
+		return _land(id, n, mult, step, heavy)
+	var watch: Array = []
+	for m in enemies.keys():
+		if not is_instance_valid(m) or not enemies.has(m):
+			continue
+		var e: Dictionary = enemies[m]
+		if str(e.get("colo_arch", "")) != "caster" or not e.has("tg"):
+			continue
+		if int(e.get("stg_wankel", 0)) > 0:
+			continue
+		var tg: TelegraphAttack = e["tg"]
+		if tg.in_windup() and _telegraph_interruptible(tg.attack_id()):
+			watch.append(m)
+	_colo_ctl_land_seen.clear()
+	var hits := _land(id, n, mult, step, heavy)
+	for m in watch:
+		if _colo_ctl_land_seen.has(m):
+			continue
+		if not enemies.has(m):
+			continue
+		var e2: Dictionary = enemies[m]
+		if int(e2.get("stg_wankel", 0)) > 0:
+			colo_windup_interrupted.emit(m)
+	_colo_ctl_land_seen.clear()
+	return hits
 
 
 func _land(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
@@ -1429,7 +1462,7 @@ func _land(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
 				if SomStagger.apply_hit(e, m, e["data"], SomStaggerData.KIND_PERFECT_COUNTER):
 					SomStagger.enter_wankel(e)
 					if e.has("tg"):
-						_colo_tg_interrupt(m, e)
+						(e["tg"] as TelegraphAttack).interrupt()
 					e["tele"] = 0.0
 			if shake_kind != "" and _feel_local_hero(id) and shake != null:
 				shake.kick(shake_kind)
@@ -2637,6 +2670,7 @@ func _colo_tg_interrupt(m: Node, e: Dictionary) -> bool:
 	var ok := tg.interrupt()
 	if ok and _colo_host() and str(e.get("colo_arch", "")) == "caster" and _telegraph_interruptible(aid):
 		colo_windup_interrupted.emit(m)
+		_colo_ctl_land_seen[m] = true
 	return ok
 
 
@@ -5793,7 +5827,7 @@ func _mp_cast_technique(slot: int, hero: Dictionary, sk: Dictionary) -> String:
 	if not MpSkillRulesC.STRICT_SINGLE.has(id):
 		_mp_pay_meter(slot)
 		chain_reset(hid)
-		_land(hid, body, mult)
+		_colo_land(hid, body, mult)
 		return _mp_ok(hero, sk)
 	var target: Node = null
 	var bd := 1e9
