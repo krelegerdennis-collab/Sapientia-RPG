@@ -36,8 +36,13 @@ var pause_left := 0.0
 var paid: Array[int] = []
 var wave_down := false
 var circuit_down := false
-## COMBAT-haak: extra zegel-bits (Control/Tank) voor de huidige golf. Tot COMBAT events levert blijft dit 0.
+## Extra zegel-bits (Control/Tank) voor de huidige golf. Host telt via note_interrupt / note_tank_hit.
 var seal_extra := 0
+## Control: onderbroken gele Caster-windups in deze golf.
+var ctl_interrupts := 0
+## Tank: baas/elite-treffers in deze golf, en hoeveel daarvan op de hoogste-threat-stoel.
+var tank_total := 0
+var tank_on_top := 0
 ## Mensen nu in de kamer (live, `set_humans`). pay_wave rekent hiermee aan het einde van de golf.
 var humans := 1
 ## Mensen waarmee de HUIDIGE golf spawnt (snapshot bij begin_wave): een gast die midden in een golf
@@ -78,6 +83,9 @@ func begin_wave(k: int) -> void:
 	alive.clear()
 	wave_down = false
 	seal_extra = 0
+	ctl_interrupts = 0
+	tank_total = 0
+	tank_on_top = 0
 	pause_left = 0.0
 	spawn_humans = humans
 
@@ -154,12 +162,45 @@ func note_down() -> void:
 	circuit_down = true
 
 
-## COMBAT-haak (Control/Tank). Andere bits worden genegeerd. TODO COMBAT: aanroepen vanuit de
-## gevechtsevents (gele windup onderbroken / treffers op hoogste threat), zie MpColoRules.SEAL_*.
+## Control/Tank-bits. Andere bits worden genegeerd. Tests mogen dit nog direct aanroepen.
 func note_seal(bit: int) -> void:
 	if phase != PHASE_WAVE:
 		return
 	seal_extra |= bit & (MpColoRulesC.SEAL_CONTROL | MpColoRulesC.SEAL_TANK)
+
+
+## Golf heeft minstens één Caster in de spawnvolgorde.
+func wave_has_caster() -> bool:
+	for row_v in order:
+		if row_v is Dictionary and str((row_v as Dictionary).get("archetype", "")) == "caster":
+			return true
+	return false
+
+
+## Host: één gele Caster-windup onderbroken. Alleen in de golf-fase en alleen als de golf een Caster heeft.
+func note_interrupt() -> void:
+	if phase != PHASE_WAVE or not wave_has_caster():
+		return
+	ctl_interrupts += 1
+	if ctl_interrupts == MpColoRulesC.CONTROL_MIN:
+		note_seal(MpColoRulesC.SEAL_CONTROL)
+
+
+## Host: één baas/elite-treffer. on_top = de geraakte stoel had de hoogste threat.
+func note_tank_hit(on_top: bool) -> void:
+	if phase != PHASE_WAVE or not MpColoRulesC.TANK_WAVES.has(wave):
+		return
+	tank_total += 1
+	if on_top:
+		tank_on_top += 1
+
+
+## Tank-zegel: minstens TANK_MIN_HITS treffers en >= TANK_PCT% op de top-stoel (integer, geen float).
+func _maybe_tank_seal() -> void:
+	if tank_total < MpColoRulesC.TANK_MIN_HITS:
+		return
+	if tank_on_top * 100 >= tank_total * MpColoRulesC.TANK_PCT:
+		note_seal(MpColoRulesC.SEAL_TANK)
 
 
 func seal_bits() -> int:
@@ -175,6 +216,7 @@ func wave_cleared() -> bool:
 
 ## Golf gehaald: {wave, seal_bits, no_ko_circuit}. Daarna pauze, of klaar na golf 10.
 func finish_wave() -> Dictionary:
+	_maybe_tank_seal()
 	var res := {"wave": wave, "seal_bits": seal_bits(), "no_ko_circuit": not circuit_down}
 	if not paid.has(wave):
 		paid.append(wave)

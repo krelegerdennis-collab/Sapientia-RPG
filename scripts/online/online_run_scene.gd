@@ -668,6 +668,7 @@ func _colo_boot() -> void:
 			_end_run(END_RETURN, MSG_COLO_BROKEN)
 			return
 		colo.start()
+		_colo_bind_seal_events()
 		_colo_tick(0.0)
 		return
 	if not lobby.colo_state_received.is_connected(_on_colo_state):
@@ -746,6 +747,8 @@ func _colo_spawn_one(wave: int, idx: int, entry: Dictionary, tile: Vector2i, eff
 		var e: Dictionary = som.enemies[m]
 		var data := _colo_data()
 		var hp := ColoDirector.hp_for_entry(data, entry, int(e.get("max_hp", 1)), humans)
+		# Archetype van de spawnrij (spawn_order gebruikt "archetype"; stub-rij gebruikt "a").
+		e["colo_arch"] = str(entry.get("archetype", entry.get("a", "")))
 		# Baas: data-HP per circuit x h_factor. hp_mult telt hier niet (blijft 1.0). Troep/elites: oud pad.
 		if entry.get("boss", false) == true:
 			e["colo_boss"] = true
@@ -761,8 +764,33 @@ func _colo_spawn_one(wave: int, idx: int, entry: Dictionary, tile: Vector2i, eff
 					m.sprite.modulate = tint
 		e["max_hp"] = hp
 		e["hp"] = hp
+		# Threat-tafel pas ná colo_arch/colo_boss: register() kent die vlaggen nog niet.
+		if som.has_method("colo_bind_threat"):
+			som.colo_bind_threat(m)
 	_colo_mons[_colo_key(wave, idx)] = m
 	return m
+
+
+## Host: arena-events naar de director. Gast telt niets; zegels gaan via state_body.
+func _colo_bind_seal_events() -> void:
+	if colo == null or som == null or not is_instance_valid(som):
+		return
+	if lobby == null or not lobby.is_host:
+		return
+	if som.has_signal("colo_windup_interrupted") and not som.colo_windup_interrupted.is_connected(_on_colo_windup_interrupted):
+		som.colo_windup_interrupted.connect(_on_colo_windup_interrupted)
+	if som.has_signal("colo_boss_hit") and not som.colo_boss_hit.is_connected(_on_colo_boss_hit):
+		som.colo_boss_hit.connect(_on_colo_boss_hit)
+
+
+func _on_colo_windup_interrupted(_m: Node) -> void:
+	if colo != null:
+		colo.note_interrupt()
+
+
+func _on_colo_boss_hit(slot: int, top_slot: int) -> void:
+	if colo != null:
+		colo.note_tank_hit(slot == top_slot)
 
 
 ## Host: pauze op EEN representatie (de CoopRevive-rijen van de arena, die zijn in co-op leidend voor down);

@@ -32,6 +32,9 @@ signal action_resolved(text: String)
 signal sim_ticked(tick: int)
 ## Online co-op: de run eindigt pas als elke stoel down is. "wipe" gaat later naar het resultaatscherm.
 signal coop_run_result(kind: String)
+## P5c PR 2: colo-zegels. Alleen geëmit in een online_colo-kamer op de host.
+signal colo_windup_interrupted(monster: Node)
+signal colo_boss_hit(slot: int, top_slot: int)
 
 const SomData := preload("res://scripts/data/som_data.gd")
 const OnlineDlsFloor := preload("res://scripts/online/online_dls_floor.gd")
@@ -267,6 +270,10 @@ var page_events: Array = []
 ## Log voor tests. Oudere entries vallen weg; de verwerking zelf blijft voor elke event.
 const PAGE_EVENT_CAP := 64
 var page_threat: ThreatTable = null
+## Colo-baas/elite: vijand-node -> ThreatTable. Leeg buiten de colo. Doelkeuze blijft ongewijzigd.
+var colo_threat: Dictionary = {}
+## Baas/elite-treffers per stoel (terugval als alle threat 0 is).
+var colo_tank_hits: Array[int] = [0, 0, 0, 0]
 var page_strike_count := 0
 var page_strike_hits := 0
 var _page_range_scratch: Array = []
@@ -575,6 +582,7 @@ func register(m: Node) -> void:
 		tg.configure(SomActionAttacks.attack(aid), SomActionAttacks.cooldown_ms(room.room_id, room.tier()))
 		entry["tg"] = tg
 	enemies[m] = entry
+	colo_bind_threat(m)
 
 
 ## MP-split fase 6: kill-beloning volgens P8 (budget per vloer, baasvloer 40/60) in MpSession.ledger.
@@ -1421,7 +1429,7 @@ func _land(id: String, n: Node2D, mult: float, step := -1, heavy := 0) -> int:
 				if SomStagger.apply_hit(e, m, e["data"], SomStaggerData.KIND_PERFECT_COUNTER):
 					SomStagger.enter_wankel(e)
 					if e.has("tg"):
-						(e["tg"] as TelegraphAttack).interrupt()
+						_colo_tg_interrupt(m, e)
 					e["tele"] = 0.0
 			if shake_kind != "" and _feel_local_hero(id) and shake != null:
 				shake.kick(shake_kind)
@@ -1529,6 +1537,7 @@ func damage_enemy(m: Node, dmg: int, dir: Vector2i, stagger := true, knock_tiles
 			last_enemy_damage = 0
 			return
 		_page_note_damage(last_attacker, dmg)
+		_colo_note_damage(m, last_attacker, dmg)
 	else:
 		if Settings.action_battles():
 			var mult := SomStagger.damage_multiplier(e)
@@ -1539,6 +1548,8 @@ func damage_enemy(m: Node, dmg: int, dir: Vector2i, stagger := true, knock_tiles
 		e["hp"] = int(e["hp"]) - dmg
 	e["flash"] = SomChainData.FINISHER_ENEMY_FLASH_SEC if finisher_flash else SomData.HIT_FLASH_CONTACT
 	last_enemy_damage = dmg
+	if page == null:
+		_colo_note_damage(m, last_attacker, dmg)
 	if not SomFeelData.ENABLED:
 		num_color = Color(1, 1, 1)
 		num_scale = 1.0
@@ -1558,7 +1569,7 @@ func damage_enemy(m: Node, dmg: int, dir: Vector2i, stagger := true, knock_tiles
 		if SomStagger.apply_hit(e, m, e["data"], stg_kind, sg_mult):
 			SomStagger.enter_wankel(e)
 			if e.has("tg"):
-				(e["tg"] as TelegraphAttack).interrupt()
+				_colo_tg_interrupt(m, e)
 			e["tele"] = 0.0
 	if int(e["hp"]) <= 0:
 		# Geen SomHitReact op de doodsslag (bewust); fase 2 vervangt sterfbeeld door glitch-death-sheet.
@@ -1612,6 +1623,7 @@ func _defeat_enemy(m: Node) -> void:
 	elif e.has("tg"):
 		(e["tg"] as TelegraphAttack).cancel()
 	enemies.erase(m)
+	colo_threat.erase(m)
 	SomEnemyRead.cancel_bang(m)
 	if enemies.is_empty():
 		_clear_transient_combat()
@@ -2384,9 +2396,11 @@ func _page_note_damage(hero_id: String, amount: int) -> void:
 
 
 func _page_note_heal(hero_id: String, amount: int) -> void:
-	if page_threat == null or amount <= 0 or hero_id == "":
+	if amount <= 0 or hero_id == "":
 		return
-	page_threat.note_heal(_slot_for_hero(hero_id), amount, _is_tank_id(hero_id))
+	if page_threat != null:
+		page_threat.note_heal(_slot_for_hero(hero_id), amount, _is_tank_id(hero_id))
+	_colo_note_heal(hero_id, amount)
 
 
 ## TODO(M6): taunt-hook. Uitdaging (Dax) roept hier later
@@ -2597,8 +2611,103 @@ func _tick_zones() -> void:
 
 
 func _telegraph_interruptible(attack_id: String) -> bool:
+	# Geel alleen in de colo: enemy_attacks.gd blijft zonder interruptible-vlag (solo/DLS/Classic rood).
+	if _colo_room() and (attack_id == "inktspuw" or attack_id == "inktplas"):
+		return true
 	var def: Dictionary = SomActionAttacks.attack(attack_id)
 	return bool(def.get("interruptible", false))
+
+
+## Kamerdata-vlag online_colo. Solo/DLS/Classic hebben die vlag niet.
+func _colo_room() -> bool:
+	return _online_colo_combat()
+
+
+## Host van de colo-sim: co-op-simhost, of solo-host (buiten co-op).
+func _colo_host() -> bool:
+	return _colo_room() and (not coop_mode or coop_sim_host)
+
+
+## interrupt() plus Control-event. Buiten de colo identiek aan een kale interrupt().
+func _colo_tg_interrupt(m: Node, e: Dictionary) -> bool:
+	if not e.has("tg"):
+		return false
+	var tg: TelegraphAttack = e["tg"]
+	var aid := tg.attack_id()
+	var ok := tg.interrupt()
+	if ok and _colo_host() and str(e.get("colo_arch", "")) == "caster" and _telegraph_interruptible(aid):
+		colo_windup_interrupted.emit(m)
+	return ok
+
+
+## Host: ThreatTable voor colo-baas of elite. Doelkeuze van die vijanden wijzigt niet.
+func colo_bind_threat(m: Node) -> void:
+	if not _colo_host() or m == null or not enemies.has(m):
+		return
+	var e: Dictionary = enemies[m]
+	if e.get("colo_boss", false) != true and str(e.get("colo_arch", "")) != "elite":
+		return
+	if not colo_threat.has(m):
+		colo_threat[m] = ThreatTable.new()
+
+
+func _colo_note_damage(m: Node, hero_id: String, amount: int) -> void:
+	if not _colo_host() or amount <= 0 or hero_id == "" or not colo_threat.has(m):
+		return
+	var table: ThreatTable = colo_threat[m]
+	table.note_damage(_slot_for_hero(hero_id), amount, _is_tank_id(hero_id))
+
+
+func _colo_note_heal(hero_id: String, amount: int) -> void:
+	if not _colo_host() or amount <= 0 or hero_id == "" or colo_threat.is_empty():
+		return
+	var slot := _slot_for_hero(hero_id)
+	var tank := _is_tank_id(hero_id)
+	for table_v in colo_threat.values():
+		if table_v is ThreatTable:
+			(table_v as ThreatTable).note_heal(slot, amount, tank)
+
+
+## Hoogste threat; gelijke score: laagste stoel. Alles 0: stoel met de meeste baas/elite-treffers.
+func _colo_top_slot(src: Node) -> int:
+	var table: ThreatTable = colo_threat.get(src, null) as ThreatTable
+	var best := 0
+	var best_th := -1.0
+	var any := false
+	for s in ThreatTable.SLOTS:
+		var th := table.threat_of(s) if table != null else 0.0
+		if th > 0.0:
+			any = true
+		if th > best_th:
+			best_th = th
+			best = s
+	if any:
+		return best
+	var hit_best := 0
+	var hit_n := -1
+	for s2 in ThreatTable.SLOTS:
+		var n := int(colo_tank_hits[s2]) if s2 < colo_tank_hits.size() else 0
+		if n > hit_n:
+			hit_n = n
+			hit_best = s2
+	return hit_best
+
+
+func _colo_is_tank_src(src_node: Node) -> bool:
+	if src_node == null or not enemies.has(src_node):
+		return false
+	var e: Dictionary = enemies[src_node]
+	return e.get("colo_boss", false) == true or str(e.get("colo_arch", "")) == "elite"
+
+
+func _colo_note_boss_hit(hero_id: String, src_node: Node) -> void:
+	if not _colo_host() or not _colo_is_tank_src(src_node):
+		return
+	var slot := _slot_for_hero(hero_id)
+	if slot >= 0 and slot < colo_tank_hits.size():
+		colo_tank_hits[slot] = int(colo_tank_hits[slot]) + 1
+	var top := _colo_top_slot(src_node)
+	colo_boss_hit.emit(slot, top)
 
 
 func _sync_telegraph_meters(e: Dictionary, tg: TelegraphAttack) -> void:
@@ -2866,6 +2975,7 @@ func hit_member(id: String, atk: int, power: float = 1.0, root_ticks: int = 0, s
 		combat_roots.try_apply_root(id, root_ticks)
 	if int(h["hp"]) <= 0:
 		on_member_hp_zero(id)
+	_colo_note_boss_hit(id, src_node)
 
 
 ## Zone-DoT (T4b): respecteert iframes, zet geen nieuwe hit-invuln.
@@ -5702,7 +5812,7 @@ func _mp_cast_technique(slot: int, hero: Dictionary, sk: Dictionary) -> String:
 			if SomStagger.apply_hit(e2, target, e2["data"], SomStaggerData.KIND_FINISHER, fm):
 				SomStagger.enter_wankel(e2)
 				if e2.has("tg"):
-					(e2["tg"] as TelegraphAttack).interrupt()
+					_colo_tg_interrupt(target, e2)
 				e2["tele"] = 0.0
 		if eff.has("slow_ticks") and not e2.has("golem"):
 			e2["sig_slow"] = int(eff["slow_ticks"])

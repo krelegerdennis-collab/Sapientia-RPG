@@ -26,12 +26,17 @@ const PAUSE_KO_STAND_PCT_DEFAULT := 30
 ## No-KO-bonus (+5%) telt alleen op de laatste golf (D16, P5 §3.7).
 const NO_KO_WAVE := 10
 ## Zegels per golf (host telt): bit 0 No Down, bit 1 Control, bit 2 Tank.
-## TODO COMBAT: Control (>= 2 gele windups onderbroken) en Tank (>= 60% baas/elite-treffers op hoogste
-## threat) hebben events uit de gevechtscode nodig; tot dan blijven die bits 0 (PR B bedraadt No Down).
+## Control: >= CONTROL_MIN gele windups van een Caster onderbroken, alleen golven met een Caster.
+## Tank: >= TANK_PCT% van de baas/elite-treffers op de hoogste threat, alleen TANK_WAVES,
+## en minstens TANK_MIN_HITS treffers (0 treffers = geen zegel). Host telt, deterministisch.
 const SEAL_NO_DOWN := 1
 const SEAL_CONTROL := 2
 const SEAL_TANK := 4
 const SEAL_MASK := 7
+const TANK_WAVES: Array[int] = [5, 9, 10]
+const TANK_MIN_HITS := 5
+const TANK_PCT := 60
+const CONTROL_MIN := 2
 
 
 # --- poort ----------------------------------------------------------------------
