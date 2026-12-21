@@ -1,7 +1,7 @@
 class_name AvatarBlob
 extends RefCounted
 ## Compacte look voor protocol v2 (ONLINE_COOP_DESIGN §5.1). Ongeveer 16 bytes.
-## M1 bouwt OnlineProfile in scripts/online/; die map blijft hier onaangeroerd.
+## Look-bytes volgen het M1-schema. MP leest constanten via MpStore; LAN houdt OnlineProfile.
 ## M5 koppelt het profiel aan deze blob. Tot de paper-doll (M2) tekent de sandbox
 ## de bestaande held-sheet van de klasse, met een placeholder-tint uit de look.
 

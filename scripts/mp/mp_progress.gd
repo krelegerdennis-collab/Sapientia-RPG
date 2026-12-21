@@ -1,7 +1,7 @@
 extends RefCounted
 class_name MpProgress
 ## MP-split fase 6: persistente MP-voortgang per personage (uid) in user://mp/progress.json.
-## Apart van characters.json: dat slot-schema (OnlineProfile, 8 vaste sleutels) blijft ongewijzigd.
+## Apart van characters.json: dat slot-schema (MpStore, zelfde 8 sleutels als legacy OnlineProfile) blijft ongewijzigd.
 ## Schrijft alleen na een geldige bundel, atomisch via MpStore (alleen user://mp/, nooit story-saves).
 ## Idempotent: de grant_key gaat in applied_grants; dezelfde bundel telt nooit twee keer (D9).
 ## colo_best[mode] (D16) staat naast best_floor[mode]; alleen een host-bundel zet hem (max).

@@ -16,6 +16,7 @@ const PORTRAIT_DIR := "res://assets/ui/portret/"
 const SIZE := 32
 ## Bron van de bestandsnamen: de portretlaag heet hetzelfde als de kaart-laag.
 const NAME_SHEET := "walk"
+const MpStoreC := preload("res://scripts/mp/mp_store.gd")
 
 static var _textures: Dictionary = {}
 static var _images: Dictionary = {}
@@ -37,11 +38,11 @@ static func look_from(raw: Variant) -> Dictionary:
 		var bytes: PackedByteArray = raw
 		src = AvatarBlob.decode(bytes)
 		if not bool(src.get("ok", false)):
-			src = OnlineProfile.decode_look(bytes)
+			src = MpStoreC.decode_look(bytes)
 	else:
 		return {}
 	var out := {}
-	for key in OnlineProfile.LOOK_KEYS:
+	for key in MpStoreC.LOOK_KEYS:
 		var v: Variant = src.get(key, null)
 		# JSON levert floats; alleen hele getallen tellen.
 		if v is float and float(v) == floorf(float(v)):
@@ -49,7 +50,7 @@ static func look_from(raw: Variant) -> Dictionary:
 		if not (v is int):
 			return {}
 		var n: int = v
-		if n < 0 or n > int(OnlineProfile.LOOK_MAX[key]):
+		if n < 0 or n > int(MpStoreC.LOOK_MAX[key]):
 			return {}
 		out[key] = n
 	return out
@@ -58,9 +59,9 @@ static func look_from(raw: Variant) -> Dictionary:
 ## Cache-sleutel: alle look-velden, met de look-versie ervoor.
 static func look_key(look: Dictionary) -> String:
 	var parts := PackedStringArray()
-	for key in OnlineProfile.LOOK_KEYS:
+	for key in MpStoreC.LOOK_KEYS:
 		parts.append(str(int(look.get(key, 0))))
-	return "v%d:%s" % [OnlineProfile.LOOK_VERSION, ",".join(parts)]
+	return "v%d:%s" % [MpStoreC.LOOK_VERSION, ",".join(parts)]
 
 
 ## Gebakken portret, of null bij een onbekende/kapotte look of ontbrekende lagen.

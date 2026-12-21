@@ -163,6 +163,9 @@ func enter_mp(session: MpSession, allow_title := false) -> bool:
 	mp = session
 	active = session.player
 	world = session.world
+	# C1: LAN-gast houdt solo-voortgang vast bij MP-ingang. Online-sessies hebben geen gast-rol.
+	if coop_is_guest():
+		_mp_hold_lan_guest_solo()
 	return true
 
 
@@ -172,6 +175,10 @@ func exit_mp() -> void:
 	mp = null
 	active = solo_player
 	world = solo_world
+	# Alleen terugzetten als de LAN-gast-snapshot vastligt. Lege snapshot niet aanraken,
+	# anders zou elke online exit_mp de gastbestanden wissen.
+	if not _coop_guest_solo_snapshot.is_empty():
+		_mp_release_lan_guest_solo()
 
 
 ## user://-paden die nooit MP-voortgang naar verhaal mogen schrijven.
@@ -244,10 +251,12 @@ func coop_end_session(reason: String = "") -> void:
 	coop_role = ""
 	coop_clear_lobby_refs()
 	if was_guest:
-		_coop_restore_guest_solo()
+		_mp_release_lan_guest_solo()
 
 
-func _coop_snapshot_guest_solo() -> void:
+## C1: LAN-gast solo-snapshot hoort bij de MP-switch. Oude namen blijven dunne wrappers
+## tot PR 14b (bestaande coop_guest_save_tests roept ze nog aan).
+func _mp_hold_lan_guest_solo() -> void:
 	if not _coop_guest_solo_snapshot.is_empty():
 		return
 	var map := return_map if return_map != "" else current_map
@@ -261,7 +270,7 @@ func _coop_snapshot_guest_solo() -> void:
 	}
 
 
-func _coop_restore_guest_solo() -> void:
+func _mp_release_lan_guest_solo() -> void:
 	if _coop_guest_solo_snapshot.is_empty():
 		_coop_purge_guest_save_files()
 		return
@@ -277,6 +286,14 @@ func _coop_restore_guest_solo() -> void:
 	in_battle = false
 	changing_map = false
 	_coop_purge_guest_save_files()
+
+
+func _coop_snapshot_guest_solo() -> void:
+	_mp_hold_lan_guest_solo()
+
+
+func _coop_restore_guest_solo() -> void:
+	_mp_release_lan_guest_solo()
 
 
 func _coop_purge_guest_save_files() -> void:
@@ -1045,6 +1062,7 @@ func _ready() -> void:
 	# MP-split 9e skill-FX op release-frame, Archer-volleys op cast, remote heavy-lock, [n=0]-nit (runner-only): of  godot -- --mpskillfxtimingtest  (scripts/tests/mp_skill_fx_timing_tests.gd).
 	# MP-split fase 11 skill-poses (bash/aimed/evade/cast_forward, 108 PNG's, lazy-bake, solo-goldens; runner-only): of  godot -- --mpp11posestest  (scripts/tests/mp_p11_poses_tests.gd).
 	# MP-split fase 13 Android Co-op export-preset (runner-only): of  godot -- --mpp13presettest  (scripts/tests/mp_p13_preset_tests.gd).
+	# MP-split fase 14a opruiming (story → MP → run → reward → titel → Continue, story-bytes gelijk; runner-only): of  godot -- --mpsplitregressiontest  (scripts/tests/mp_split_regression_tests.gd).
 	# SESSION_END wint van link-lost bij een trage gast (data-frame + host_left tegelijk klaar; runner-only): of  godot -- --sessionendracetest  (scripts/tests/session_end_race_tests.gd).
 	# Buit per stoel via de echte lobby (relay v2, 2 gasten, ACK pas na opslaan): of  godot -- --liveseatloottest  (scripts/tests/live_seat_loot_tests.gd).
 	# Play Store-release (versiebron, AAB-preset, bump_version, build-script): of  godot -- --aabtest  (scripts/tests/aab_tests.gd).
@@ -1296,7 +1314,8 @@ func _ready() -> void:
 			["--mpanimtimingtest", "res://scripts/tests/mp_anim_timing_tests.gd", "MpAnimTimingTest", "mpanimtimingtest"],
 			["--mpskillfxtimingtest", "res://scripts/tests/mp_skill_fx_timing_tests.gd", "MpSkillFxTimingTest", "mpskillfxtimingtest"],
 			["--mpp11posestest", "res://scripts/tests/mp_p11_poses_tests.gd", "MpP11PosesTest", "mpp11posestest"],
-			["--mpp13presettest", "res://scripts/tests/mp_p13_preset_tests.gd", "MpP13PresetTest", "mpp13presettest"]]:
+			["--mpp13presettest", "res://scripts/tests/mp_p13_preset_tests.gd", "MpP13PresetTest", "mpp13presettest"],
+			["--mpsplitregressiontest", "res://scripts/tests/mp_split_regression_tests.gd", "MpSplitRegressionTest", "mpsplitregressiontest"]]:
 		if not (t[0] in args) or not ResourceLoader.exists(t[1]):
 			continue
 		if str(t[3]).ends_with("test"):
@@ -3088,7 +3107,7 @@ func start_som_coop_guest(character_id: String) -> void:
 	const SomData := preload("res://scripts/data/som_data.gd")
 	if scene_busy() or not SomData.ENABLED or character_id == "":
 		return
-	_coop_snapshot_guest_solo()
+	_mp_hold_lan_guest_solo()
 	coop_role = "guest"
 	_build_som_state()
 	leader_id = character_id if character_id != "" else MAIN_HERO

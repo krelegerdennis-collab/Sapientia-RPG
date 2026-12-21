@@ -97,7 +97,7 @@ static func is_available(item_id: String, unlocks: Variant, doc: Dictionary = {}
 	return _beschikbaar(it, clean_unlocks(unlocks))
 
 
-## Zelfde, maar met een profielslot (OnlineProfile.get_slot). Leeg/kapot slot = alleen standaard.
+## Zelfde, maar met een profielslot (MpStore.get_slot; LAN: OnlineProfile.get_slot). Leeg/kapot slot = alleen standaard.
 static func is_available_for_slot(item_id: String, slot: Variant, doc: Dictionary = {}) -> bool:
 	var unlocks: Variant = slot.get("unlocks", []) if slot is Dictionary else []
 	return is_available(item_id, unlocks, doc)

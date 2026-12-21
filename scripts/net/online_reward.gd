@@ -99,7 +99,7 @@ const SEAT_KEYS: Array[String] = [
 ]
 const LOOT_KEYS: Array[String] = ["gold", "exp", "items"]
 
-## Zelfde plafonds als M1 (PR #417). Hier nagebootst; OnlineProfile wordt niet aangeroepen.
+## Zelfde plafonds als M1 (PR #417). Hier nagebootst; MpStore/OnlineProfile worden niet aangeroepen.
 const MAX_PROFILE_EXP := 999999
 const MAX_GRANTS := 8
 const MAX_UNLOCKS := 16

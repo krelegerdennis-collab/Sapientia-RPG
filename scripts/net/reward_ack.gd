@@ -8,7 +8,7 @@ extends RefCounted
 const Codec := preload("res://scripts/net/net_codec.gd")
 const Profile := preload("res://scripts/online/online_profile.gd")
 
-## Zelfde plafond als OnlineProfile.MAX_GRANTS. De oudste valt daarna weg.
+## Zelfde plafond als MpStore.MAX_GRANTS (legacy OnlineProfile). De oudste valt daarna weg.
 const MAX_PENDING := 8
 
 ## Injecteerbaar. Standaard leest applied_grants van het M1-profiel (alleen lezen).
