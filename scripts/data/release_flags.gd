@@ -77,7 +77,7 @@ static func online_buttons_visible() -> bool:
 
 
 ## Web-export 'Web Co-op': titel toont alleen multiplayer (feature tag coop_only).
-## Poppetjes: bestaand OnlineProfile (user://online_profile.json), 3 slots, los van verhaal-saves.
+## Poppetjes: MP-slots via MpStore (user://mp/characters.json), 3 slots, los van verhaal-saves. LAN houdt OnlineProfile.
 const COOP_ONLY_PLAYER_LABEL := "Multiplayer"
 static func coop_only_mode() -> bool:
 	if coop_only_override >= 0:

@@ -15,6 +15,7 @@ const UiTouchC := preload("res://scripts/ui/ui_touch.gd")
 const SeatRoles := preload("res://scripts/coop/seat_controller.gd")
 const LobbyPortrait := preload("res://scripts/ui/lobby_portrait_slot.gd")
 const Profile := preload("res://scripts/online/online_profile.gd")
+const MpStoreC := preload("res://scripts/mp/mp_store.gd")
 const ReleaseFlags := preload("res://scripts/data/release_flags.gd")
 
 ## Android 48dp minimum. 1 eenheid = ~1,9 dp op een telefoon in landschap (zie UiTouch), dus 25 eenheden.
@@ -360,10 +361,10 @@ static func _default_online_name() -> String:
 	var out := ""
 	for i in raw.length():
 		var c := raw.unicode_at(i)
-		# Zelfde regel als OnlineProfile: alleen A-Z/a-z, max NAME_MAX.
+		# Zelfde regel als MpStore.NAME_MAX (legacy OnlineProfile): alleen A-Z/a-z.
 		if (c >= 65 and c <= 90) or (c >= 97 and c <= 122):
 			out += raw.substr(i, 1)
-		if out.length() >= Profile.NAME_MAX:
+		if out.length() >= MpStoreC.NAME_MAX:
 			break
 	return out if out != "" else "Hero"
 

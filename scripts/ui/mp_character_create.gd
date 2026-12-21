@@ -1,6 +1,6 @@
 class_name MpCharacterCreate
 extends CanvasLayer
-## Co-op-only: naam + klasse voor een nieuw online-profielslot (OnlineProfile).
+## Co-op-only: naam + klasse voor een nieuw MP-slot (MpStore). Legacy OnlineProfile alleen via setup().
 
 signal finished(created: bool)
 signal cancelled()
@@ -51,7 +51,7 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 4)
 	col.add_child(row)
 	_edit = LineEdit.new()
-	_edit.max_length = OnlineProfile.NAME_MAX
+	_edit.max_length = MpStore.NAME_MAX
 	_edit.virtual_keyboard_enabled = true
 	_edit.custom_minimum_size = Vector2(100, 28)
 	_edit.placeholder_text = "Name"
@@ -113,7 +113,7 @@ func _filter_name(raw: String) -> String:
 		var c := raw.unicode_at(i)
 		if (c >= 65 and c <= 90) or (c >= 97 and c <= 122):
 			out += raw.substr(i, 1)
-		if out.length() >= OnlineProfile.NAME_MAX:
+		if out.length() >= MpStore.NAME_MAX:
 			break
 	return out
 

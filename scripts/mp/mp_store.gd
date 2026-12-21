@@ -1,7 +1,8 @@
 class_name MpStore
 extends RefCounted
 ## MP-personages persistent in user://mp/characters.json. Geen migratie van online_profile.json (D3).
-## Zelfde slot-schema als OnlineProfile; writes alleen onder user://mp/ (nooit verhaal-slots).
+## Zelfde slot-schema als het legacy OnlineProfile (LAN); writes alleen onder user://mp/ (nooit verhaal-slots).
+## Fase 14a: MP-code leest constanten/helpers hier; OnlineProfile blijft de schema-bron tot 14b/LAN-uitfasering.
 
 signal profile_changed(index: int)
 
@@ -16,6 +17,13 @@ const QUICK_SLOTS_PATH := "user://mp/quick_slots.json"
 const QUICK_SLOTS_CORRUPT_PATH := "user://mp/quick_slots.corrupt.json"
 const SLOT_COUNT := OnlineProfile.SLOT_COUNT
 const NAME_MAX := OnlineProfile.NAME_MAX
+const UID_HEX := OnlineProfile.UID_HEX
+const LOOK_VERSION := OnlineProfile.LOOK_VERSION
+const LOOK_BYTES := OnlineProfile.LOOK_BYTES
+const LOOK_KEYS := OnlineProfile.LOOK_KEYS
+const LOOK_MAX := OnlineProfile.LOOK_MAX
+const CLASS_INFO := OnlineProfile.CLASS_INFO
+const MAX_GRANTS := OnlineProfile.MAX_GRANTS
 
 ## Alleen runner (cooponlymenutest): lees legacy online_profile.json als mp-bestand ontbreekt (geen schrijfmigratie).
 static var allow_legacy_read := false
@@ -32,6 +40,18 @@ static func role_for(class_id: String) -> String:
 
 static func base_hero_for(class_id: String) -> String:
 	return OnlineProfile.base_hero_for(class_id)
+
+
+static func default_look() -> Dictionary:
+	return OnlineProfile.default_look()
+
+
+static func encode_look(look: Dictionary) -> PackedByteArray:
+	return OnlineProfile.encode_look(look)
+
+
+static func decode_look(data: PackedByteArray) -> Dictionary:
+	return OnlineProfile.decode_look(data)
 
 
 func load_profile() -> Dictionary:
