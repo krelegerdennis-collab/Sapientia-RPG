@@ -2640,6 +2640,11 @@ func _colo_tg_interrupt(m: Node, e: Dictionary) -> bool:
 	return ok
 
 
+## Nieuwe golf: Tank-terugval telt alleen treffers van déze golf.
+func colo_reset_wave() -> void:
+	colo_tank_hits = [0, 0, 0, 0]
+
+
 ## Host: ThreatTable voor colo-baas of elite. Doelkeuze van die vijanden wijzigt niet.
 func colo_bind_threat(m: Node) -> void:
 	if not _colo_host() or m == null or not enemies.has(m):
@@ -5802,6 +5807,11 @@ func _mp_cast_technique(slot: int, hero: Dictionary, sk: Dictionary) -> String:
 	var e2: Dictionary = enemies[target]
 	var dir := Vector2i(body.facing) if "facing" in body else _mp_strike_dir(from, target)
 	last_attacker = hid
+	# damage_enemy (KIND_NONE) doet al een kale interrupt(); vang de gele Caster-WINDUP daarvóór.
+	var colo_ctl_windup := false
+	if _colo_host() and str(e2.get("colo_arch", "")) == "caster" and e2.has("tg"):
+		var tg_pre: TelegraphAttack = e2["tg"]
+		colo_ctl_windup = tg_pre.in_windup() and _telegraph_interruptible(tg_pre.attack_id())
 	damage_enemy(target, physical_damage(atk, float(e2["def"]), mult, rng), dir, true, knock)
 	if enemies.has(target):
 		e2 = enemies[target]
@@ -5811,8 +5821,12 @@ func _mp_cast_technique(slot: int, hero: Dictionary, sk: Dictionary) -> String:
 			var fm := 1.0 if fill > 0 else MpSkillRulesC.OVERLOAD_FILL_MULT
 			if SomStagger.apply_hit(e2, target, e2["data"], SomStaggerData.KIND_FINISHER, fm):
 				SomStagger.enter_wankel(e2)
+				var tg_broke := false
 				if e2.has("tg"):
-					_colo_tg_interrupt(target, e2)
+					tg_broke = _colo_tg_interrupt(target, e2)
+				# Windup was al weg door damage_enemy: toch één Control-event, geen dubbel als interrupt nog lukte.
+				if colo_ctl_windup and not tg_broke:
+					colo_windup_interrupted.emit(target)
 				e2["tele"] = 0.0
 		if eff.has("slow_ticks") and not e2.has("golem"):
 			e2["sig_slow"] = int(eff["slow_ticks"])

@@ -94,6 +94,8 @@ var _colo_tiles: Dictionary = {}
 var _colo_order: Array = []
 var _colo_wave_humans := 1
 var _colo_order_wave := 0
+## Laatst geziene golf, om colo_tank_hits bij een golfwissel te wissen.
+var _colo_arena_wave := 0
 var _colo_last_body: Dictionary = {}
 var _colo_beat := 0.0
 var _colo_banner: Label
@@ -669,6 +671,8 @@ func _colo_boot() -> void:
 			return
 		colo.start()
 		_colo_bind_seal_events()
+		_colo_arena_wave = colo.wave
+		_colo_reset_arena_wave()
 		_colo_tick(0.0)
 		return
 	if not lobby.colo_state_received.is_connected(_on_colo_state):
@@ -684,9 +688,17 @@ func _colo_recount() -> void:
 		colo.set_humans(ColoDirector.count_humans(lobby.slots))
 
 
+func _colo_reset_arena_wave() -> void:
+	if som != null and is_instance_valid(som) and som.has_method("colo_reset_wave"):
+		som.colo_reset_wave()
+
+
 func _colo_tick(delta: float) -> void:
 	if colo == null or som == null or not is_instance_valid(som) or room == null:
 		return
+	if colo.wave != _colo_arena_wave:
+		_colo_arena_wave = colo.wave
+		_colo_reset_arena_wave()
 	for idx in colo.alive.duplicate():
 		var m: Variant = _colo_mons.get(_colo_key(colo.wave, idx), null)
 		if m == null or not is_instance_valid(m) or not som.enemies.has(m):

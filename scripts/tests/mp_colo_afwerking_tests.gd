@@ -21,6 +21,9 @@ const TelegraphAttackC := preload("res://scripts/som/telegraph_attack.gd")
 const TelegraphStateC := preload("res://scripts/som/telegraph_state.gd")
 const ThreatTableC := preload("res://scripts/som/threat_table.gd")
 const LobbyC := preload("res://scripts/net/lan_lobby.gd")
+const SessionC := preload("res://scripts/net/action_coop_session.gd")
+const MpSkillRulesC := preload("res://scripts/mp/mp_skill_rules.gd")
+const MpClassDataC := preload("res://scripts/mp/mp_class_data.gd")
 
 const SEED := 424242
 const HOUND_HP := {"easy": 20100, "normal": 46400, "hard": 65200}
@@ -70,6 +73,7 @@ func _run() -> void:
 	await _schade()
 	_zegels_director()
 	await _zegels_arena()
+	await _mp_technique_control()
 	await _solo_baseline()
 	check("status blijft stub en is_ready is false", str(_data.get("status", "")) == "stub" and not DataC.is_ready(_data))
 	check("VERSION_ONLINE en SNAPSHOT_CODEC_VERSION blijven 2",
@@ -376,6 +380,21 @@ func _zegels_director() -> void:
 		d3.note_tank_hit(true)
 	d3.finish_wave()
 	check("Tank golf 3: 10/10 -> geen zegel (geen Tank-golf)", not _tank_bit(d3) and d3.tank_total == 0)
+	for tw in [9, 10]:
+		var dw := _director_at(int(tw))
+		for _h in 6:
+			dw.note_tank_hit(true)
+		for _k in 4:
+			dw.note_tank_hit(false)
+		dw.finish_wave()
+		check("Tank golf %d: 6/10 (60%%) -> SEAL_TANK" % int(tw), _tank_bit(dw) and dw.tank_total == 10)
+		dw = _director_at(int(tw))
+		for _z in 5:
+			dw.note_tank_hit(true)
+		for _y in 5:
+			dw.note_tank_hit(false)
+		dw.finish_wave()
+		check("Tank golf %d: 5/10 (50%%) -> geen SEAL_TANK" % int(tw), not _tank_bit(dw))
 
 	var dcomb := _director_at(4)
 	dcomb.note_interrupt()
@@ -607,6 +626,15 @@ func _zegels_arena() -> void:
 	rs._colo_bind_seal_events()
 	check("gast telt niets extra via bind (connect alleen host)", rs.colo.ctl_interrupts == guest_before)
 
+	som.colo_tank_hits = [7, 3, 1, 0]
+	check("colo_tank_hits gevuld vóór golfwissel", int(som.colo_tank_hits[0]) == 7)
+	rs.colo.begin_wave(9)
+	rs._colo_tick(0.0)
+	check("golfwissel wist colo_tank_hits (geen lek van golf 5 naar 9)",
+			som.colo_tank_hits == [0, 0, 0, 0])
+	som.colo_reset_wave()
+	check("colo_reset_wave zet alle stoelen op 0", som.colo_tank_hits == [0, 0, 0, 0])
+
 	rs.free()
 	lob.free()
 	node.queue_free()
@@ -625,6 +653,88 @@ func _zegels_arena() -> void:
 	dls.queue_free()
 	await get_tree().process_frame
 	RunC.stop()
+
+
+func _mp_technique_control() -> void:
+	_ensure_action()
+	check("MpClassData geladen voor schildstoot", MpClassDataC.ensure_loaded())
+	if GameState.in_mp():
+		GameState.exit_mp()
+	var sess_mp: MpSession = MpSessionC.new()
+	var hero := BuilderC.build_hero(0, "warrior", "P0", {"lv": 25, "eq": MpClassDataC.starter_gear("warrior")})
+	sess_mp.set_seat_hero(0, hero, true)
+	GameState.enter_mp(sess_mp, true)
+	RunC.start_colo("easy", SEED)
+	var node := (load(RunC.SCENE) as PackedScene).instantiate() as OnlineDlsRoom
+	add_child(node)
+	await get_tree().process_frame
+	var som: SomArena = node.som
+	var coop := SessionC.new()
+	coop.is_host = true
+	add_child(coop)
+	coop.set_process(false)
+	som.setup_coop(coop, [{"slot": 0, "uid": "aaaa0000", "hero_id": "dennis", "controller": "local",
+			"room_code": "KAMER", "x": 80, "y": 96}], 0)
+	som.coop_sim_host = true
+	var rs: OnlineRunScene = RunSceneC.new()
+	rs.room = node
+	rs.som = som
+	var order4 := RulesC.spawn_order(_data, "easy", 4, SEED)
+	var caster_entry := _entry_of(order4, "caster")
+	var eff4 := RulesC.wave_eff(DataC.circuit(_data, "easy")["eff"], 4)
+	var caster: Node = rs._colo_spawn_one(4, 0, caster_entry, Vector2i(6, 6), eff4, 1)
+	var body: Node2D = som._coop_body(0)
+	var logw := _SigLog.new()
+	som.colo_windup_interrupted.connect(logw.on_windup)
+	var setup_ok: bool = caster != null and som.enemies.has(caster) and body != null
+	if setup_ok:
+		body.position = caster.position + Vector2(-20, 0)
+		if "facing" in body:
+			body.facing = Vector2i.RIGHT
+		var ce: Dictionary = som.enemies[caster]
+		# Warrior lv25 Shield Bash doodt de golf-4-Caster; zonder overlevende geen wankel/Control.
+		ce["max_hp"] = 5000
+		ce["hp"] = 5000
+		ce["stg_wankel"] = 0
+		ce["stg_immune"] = 0
+		var max_v := SomStaggerDataC.max_meter(ce.get("data", {}), caster)
+		ce["stg"] = maxi(0, max_v - 1)
+		setup_ok = _start_windup(ce) and (ce["tg"] as TelegraphAttack).in_windup()
+		som._mp_st(0)["meter_ticks"] = MpSkillRulesC.METER_FULL_TICKS
+		som._coop_swing_lock[0] = 0.0
+	check("MP-techniek: colo-Caster in WINDUP, stagger bijna vol", setup_ok)
+	var cast_res := ""
+	if setup_ok:
+		cast_res = som.mp_cast(0, "schildstoot")
+	var alive_after := caster != null and som.enemies.has(caster)
+	var wankel_after := alive_after and int((som.enemies[caster] as Dictionary).get("stg_wankel", 0)) > 0
+	check("schildstoot op colo-Caster in WINDUP emit colo_windup_interrupted precies 1x",
+			setup_ok and cast_res != "" and alive_after and wankel_after and logw.n == 1)
+	# Zelfde pad zonder windup: geen extra Control-signaal.
+	var no_windup_ok := false
+	if alive_after:
+		var ce2: Dictionary = som.enemies[caster]
+		ce2["hp"] = 5000
+		ce2["stg_wankel"] = 0
+		ce2["stg_immune"] = 0
+		var max2 := SomStaggerDataC.max_meter(ce2.get("data", {}), caster)
+		ce2["stg"] = maxi(0, max2 - 1)
+		_idle_tg(ce2)
+		som._mp_st(0)["meter_ticks"] = MpSkillRulesC.METER_FULL_TICKS
+		som._coop_swing_lock[0] = 0.0
+		if body != null:
+			body.position = caster.position + Vector2(-20, 0)
+		var before := logw.n
+		var res2 := som.mp_cast(0, "schildstoot")
+		no_windup_ok = res2 != "" and logw.n == before
+	check("schildstoot zonder WINDUP -> geen extra Control-signaal", no_windup_ok)
+	rs.free()
+	coop.free()
+	node.queue_free()
+	await get_tree().process_frame
+	RunC.stop()
+	if GameState.in_mp():
+		GameState.exit_mp()
 
 
 func _solo_run(seed: int) -> Dictionary:
