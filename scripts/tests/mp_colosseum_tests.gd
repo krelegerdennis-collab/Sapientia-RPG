@@ -61,7 +61,7 @@ func _stub() -> void:
 	check("stub laadt en valideert (geen vormfouten)", bool(res["ok"]) and (res["errors"] as Array).is_empty())
 	if not bool(res["ok"]):
 		print("    ", res["errors"])
-	check("stub: status 'stub' = Colosseum nog uit", str(_data.get("status", "")) == "stub" and not DataC.is_ready(_data))
+	check("data: status 'ready' = Colosseum actief", str(_data.get("status", "")) == "ready" and DataC.is_ready(_data))
 	var shape_ok := true
 	var boss_ok := true
 	for mode in MpRewardRulesC.MODES:
