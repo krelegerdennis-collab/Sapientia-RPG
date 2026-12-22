@@ -34,10 +34,8 @@ const MSG_COLO_BROKEN := "The Colosseum could not start."
 ## Host: COLO_STATE ook zonder wijziging zo vaak opnieuw (seconden), voor wie net klaar is met laden.
 const COLO_HEARTBEAT_SEC := 1.0
 
-const HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 ## Run → hub: GameState.mp_resolve_destination("archive_gate") (host-routing; gast volgt
-## dezelfde resolver, geen protocolwijziging). archive_gate.tscn bestaat: het pad is
-## Archive Gate. Fallback naar de hal alleen als de scene ontbreekt (defensief).
+## dezelfde resolver, geen protocolwijziging). Het pad is Archive Gate.
 const END_HOST_LEFT := "host_left"
 const END_RUN_DONE := Protocol.SESSION_END_RUN_DONE
 const END_RETURN := Protocol.SESSION_END_RETURN_TO_LOBBY
@@ -370,12 +368,12 @@ func _end_run(reason: String, message: String) -> void:
 		_back_to_hall(message, false)
 
 
-## Host-authoritatieve hub-bestemming via mp_resolve_destination. Bij weigering: mp_hub_scene().
+## Host-authoritatieve hub-bestemming via mp_resolve_destination. Bij weigering: Archive Gate.
 func _hub_return_path() -> String:
 	var d: Dictionary = GameState.mp_resolve_destination("archive_gate")
 	var p := str(d.get("path", "")) if bool(d.get("ok", false)) else ""
-	# ok=false / leeg pad: alleen defensief. "archive_gate" is altijd ok (hub of fallback).
-	return p if p != "" else GameState.mp_hub_scene()
+	# "archive_gate" is altijd ok. Geen fallback naar online_hal.tscn.
+	return p if p != "" else GameState.ARCHIVE_GATE_SCENE
 
 
 ## Zacht: alleen de run stopt. De lobby (verbinding, stoelen, kamercode) blijft bij GameState;
@@ -424,7 +422,7 @@ func _unhook(lob: LanLobby) -> void:
 			sig.disconnect(pair[1])
 
 
-## Alles netjes dicht en naar de hub (`_hub_return_path`, Archive Gate; fallback de hal).
+## Alles netjes dicht en naar de hub (`_hub_return_path`, Archive Gate).
 func _back_to_hall(message: String, send_leave: bool) -> void:
 	if leaving:
 		return
