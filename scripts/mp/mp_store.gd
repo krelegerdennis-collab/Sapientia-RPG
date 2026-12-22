@@ -2,7 +2,7 @@ class_name MpStore
 extends RefCounted
 ## MP-personages persistent in user://mp/characters.json. Geen migratie van online_profile.json (D3).
 ## Zelfde slot-schema als het legacy OnlineProfile (LAN); writes alleen onder user://mp/ (nooit verhaal-slots).
-## Fase 14a: MP-code leest constanten/helpers hier; OnlineProfile blijft de schema-bron tot 14b/LAN-uitfasering.
+## Fase 14b: MP leest alleen user://mp/characters.json (D3). OnlineProfile blijft de schema-bron en het LAN-pad.
 
 signal profile_changed(index: int)
 
@@ -24,9 +24,6 @@ const LOOK_KEYS := OnlineProfile.LOOK_KEYS
 const LOOK_MAX := OnlineProfile.LOOK_MAX
 const CLASS_INFO := OnlineProfile.CLASS_INFO
 const MAX_GRANTS := OnlineProfile.MAX_GRANTS
-
-## Alleen runner (cooponlymenutest): lees legacy online_profile.json als mp-bestand ontbreekt (geen schrijfmigratie).
-static var allow_legacy_read := false
 
 var _slots: Array = [null, null, null]
 var _geladen := false
@@ -58,12 +55,6 @@ func load_profile() -> Dictionary:
 	_ensure_mp_dir()
 	_geladen = true
 	if not FileAccess.file_exists(PATH):
-		if allow_legacy_read and FileAccess.file_exists(OnlineProfile.PATH):
-			var legacy := FileAccess.get_file_as_bytes(OnlineProfile.PATH)
-			var oud := OnlineProfile._beoordeel_bytes(legacy)
-			if bool(oud.get("ok", false)):
-				_slots = (oud.get("slots", _lege_slots()) as Array).duplicate(true)
-				return OnlineProfile._goed()
 		_slots = _lege_slots()
 		return OnlineProfile._goed()
 	var ruw := FileAccess.get_file_as_bytes(PATH)

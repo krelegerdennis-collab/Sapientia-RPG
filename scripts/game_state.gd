@@ -41,7 +41,6 @@ const PartyLimiet := preload("res://scripts/party_limiet.gd")   # v0.22 max 4 he
 const PlayerStateC := preload("res://scripts/mp/player_state.gd")   # MP-split fase 1: solo-voortgang
 const WorldStateC := preload("res://scripts/mp/world_state.gd")   # MP-split fase 2: solo-wereld
 const MpSessionC := preload("res://scripts/mp/mp_session.gd")   # MP-split fase 3: sessie + switch
-const MpStoreC := preload("res://scripts/mp/mp_store.gd")   # MP-split fase 4: MP-personages
 const ONLINE_HALL_SCENE := "res://scenes/coop/online_hal.tscn"
 ## Fase 7-hub (PLAN §7, D10). Scene bestaat in deze branch; mp_hub_scene() wijst ernaar.
 const ARCHIVE_GATE_SCENE := "res://scenes/mp/archive_gate.tscn"
@@ -107,27 +106,23 @@ func mp_hub_exists() -> bool:
 
 
 ## Host-authoritatieve hub-bestemming. Gast gebruikt dezelfde resolver (geen protocolwijziging).
-## archive_gate.tscn bestaat: dit geeft ARCHIVE_GATE_SCENE. Fallback naar online_hal.tscn alleen als de scene ontbreekt (defensief).
+## Fase 14b: altijd ARCHIVE_GATE_SCENE. Geen fallback naar online_hal.tscn.
 func mp_hub_scene() -> String:
-	if mp_hub_exists():
-		return ARCHIVE_GATE_SCENE
-	return ONLINE_HALL_SCENE
+	return ARCHIVE_GATE_SCENE
 
 
 ## Bestemming voor een host-scene-wissel. Gast volgt hetzelfde pad.
 ## Productie: OnlineRunScene-run → hub (`_hub_return_path`). Titel/lobby blijven op `mp_hub_scene()`.
-## archive_gate.tscn bestaat: beide kiezen Archive Gate.
-## Onbekende/onveilige paden worden geweigerd (ok=false). Ontbrekende Archive Gate → fallback naar de hal.
+## Hub-verzoeken lossen op naar Archive Gate. Expliciet online_hal.tscn blijft een geldige LAN/hal-bestemming.
+## Onbekende/onveilige paden worden geweigerd (ok=false).
 func mp_resolve_destination(requested: String, allow_title := false) -> Dictionary:
 	var raw := requested.strip_edges()
 	if raw == "" or raw == "hub" or raw == "archive_gate" or raw == ARCHIVE_GATE_SCENE:
-		var path := mp_hub_scene()
-		var missing := not mp_hub_exists()
 		return {
 			"ok": true,
-			"path": path,
-			"fallback": missing,
-			"reason": "missing_archive_gate" if missing else "",
+			"path": ARCHIVE_GATE_SCENE,
+			"fallback": false,
+			"reason": "",
 		}
 	if raw == ONLINE_HALL_SCENE:
 		return {"ok": true, "path": ONLINE_HALL_SCENE, "fallback": false, "reason": ""}
@@ -1322,8 +1317,6 @@ func _ready() -> void:
 			continue
 		if str(t[3]).ends_with("test"):
 			_zet_testmodus(str(t[3]))
-		if str(t[3]) == "cooponlymenutest":
-			MpStoreC.allow_legacy_read = true
 		# eigen bestanden: de tests raken je echte save/autosave niet
 		save_path = "user://%s_save_1.json" % t[3]
 		autosave_path = "user://%s_autosave.json" % t[3]

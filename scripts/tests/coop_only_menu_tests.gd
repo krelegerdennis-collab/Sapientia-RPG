@@ -4,6 +4,7 @@ extends Node
 
 const ReleaseFlags := preload("res://scripts/data/release_flags.gd")
 const Profile := preload("res://scripts/online/online_profile.gd")
+const MpStoreC := preload("res://scripts/mp/mp_store.gd")
 const CoopLobbyScreen := preload("res://scripts/ui/coop_lobby_screen.gd")
 const OnlineHalScript := preload("res://scripts/coop/online_hal.gd")
 const MpCharacterCreate := preload("res://scripts/ui/mp_character_create.gd")
@@ -60,6 +61,16 @@ func _wipe_profile() -> void:
 		var pad: String = Profile.PATH + suf
 		if FileAccess.file_exists(pad):
 			DirAccess.remove_absolute(pad)
+	# Titelmenu leest MpStore (D3); geen legacy-read van online_profile.json.
+	for mp_pad in [MpStoreC.PATH, MpStoreC.PATH + ".tmp", MpStoreC.PATH + ".bak"]:
+		if FileAccess.file_exists(mp_pad):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(mp_pad))
+
+
+func _seed_mp_slot(index: int, avatar_name: String, class_id: String) -> bool:
+	var store := MpStoreC.new()
+	store.load_profile()
+	return bool(store.create_slot(index, avatar_name, class_id).get("ok", false))
 
 
 func _export_preset_tests() -> void:
@@ -115,9 +126,7 @@ func _empty_name_create_test() -> void:
 
 func _delete_confirm_test(t: Node) -> void:
 	_wipe_profile()
-	var profiel: OnlineProfile = Profile.new()
-	profiel.load_profile()
-	check("delete-test: slot aanmaken", bool(profiel.create_slot(0, "Zed", "warrior").get("ok", false)))
+	check("delete-test: slot aanmaken", _seed_mp_slot(0, "Zed", "warrior"))
 	t._mp_profile.load_profile()
 	t.mp_slots.refresh()
 	t._on_mp_delete(0)
@@ -256,6 +265,10 @@ func _suite() -> void:
 	_export_preset_tests()
 	await _empty_name_create_test()
 	_profile_slot_tests()
+	# Titel leest MpStore, niet OnlineProfile. Zelfde slot 0 als de LAN-proef hierboven.
+	check("mp store slot 0 voor titel", _seed_mp_slot(0, "Aaa", "warrior"))
+	check("mp store slot 1 voor titel", _seed_mp_slot(1, "Bbb", "mage"))
+	check("mp store slot 2 voor titel", _seed_mp_slot(2, "Ccc", "priest"))
 	check("multiplayer data: OnlineProfile pad", Profile.PATH == "user://online_profile.json")
 	check("standaard: geen co-op-only zonder feature", not ReleaseFlags.coop_only_mode())
 	var t: Node = await _wait_titel()
